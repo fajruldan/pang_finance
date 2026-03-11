@@ -1,6 +1,21 @@
-// Tanggal lokal (bukan UTC) — hindari geser timezone
+// Tanggal lokal sesuai timezone browser — hindari geser UTC
 function localDateStr(d) {
-  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  // Pakai Intl untuk format tanggal sesuai timezone lokal user
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit'
+    }).formatToParts(d);
+    const get = type => parts.find(p=>p.type===type).value;
+    return get('year') + '-' + get('month') + '-' + get('day');
+  } catch(e) {
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+}
+
+// Tanggal hari ini sesuai timezone lokal
+function todayStr() {
+  return localDateStr(new Date());
 }
 
 const BULAN_PENDEK  = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -182,9 +197,20 @@ function bootApp() {
   setupScriptTemplate();
   checkOffline();
   updateSyncUI();
-  document.getElementById('toggle-hide').classList.add('on'); // selalu hidden saat login
+  document.getElementById('toggle-hide').classList.add('on');
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
   window.addEventListener('offline', ()=>  checkOffline());
+
+  // Restore tab terakhir
+  const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
+  goScreen(lastScreen);
+
+  // Detect timezone otomatis dari browser
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if(tz) localStorage.setItem('xdape_tz', tz);
+  } catch(e) {}
+
   // Auto load dari Sheets saat buka app
   if(localStorage.getItem('mm_gs_url')) setTimeout(loadFromSheets, 500);
 }
@@ -199,6 +225,7 @@ function goScreen(name) {
   });
   if(name==='recap')   { buildRecapSelectors(); renderRecap(); }
   if(name==='history') renderHistory();
+  localStorage.setItem('xdape_last_screen', name);
   window.scrollTo(0,0);
 }
 
@@ -720,7 +747,7 @@ async function saveTx() {
   const now = new Date();
   const tx = { id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
     type:txType, desc, cat, icon, amount,
-    date:now.toISOString().slice(0,10),
+    date:localDateStr(now),
     time:now.toTimeString().slice(0,5), synced:false };
   state.transactions.unshift(tx);
   save();
