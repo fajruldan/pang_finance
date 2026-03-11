@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>x-dape</title>
-<link rel="icon" href="/img/logo.png" type="image/png" />
+<link rel="icon" href="/logo.png" type="image/png" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,27 +30,28 @@
     const app  = initializeApp(firebaseConfig);
     const auth = getAuth(app);
 
-    // Expose ke global supaya app.js bisa pakai
     window._fbAuth    = auth;
     window._fbSignIn  = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
     window._fbSignOut = () => signOut(auth);
-    window._fbOnAuth  = (cb) => onAuthStateChanged(auth, cb);
 
-    // Cek status login saat load
+    function masukApp() {
+      document.getElementById('pin-screen').style.display = 'none';
+      document.getElementById('app').classList.add('visible');
+      if(!window._appBooted) {
+        window._appBooted = true;
+        // Tunggu app.js siap
+        if(typeof bootApp === 'function') bootApp();
+        else window.addEventListener('load', () => bootApp && bootApp());
+      }
+    }
+
     onAuthStateChanged(auth, user => {
       if (user) {
-        // Sudah login — simpan session
         localStorage.setItem('xdape_session', '1');
-        localStorage.setItem('xdape_fb_email', user.email);
-        if(typeof bootApp === 'function' && !window._appBooted) {
-          window._appBooted = true;
-          bootApp();
-        }
-        document.getElementById('pin-screen').style.display = 'none';
-        document.getElementById('app').classList.add('visible');
+        masukApp();
       } else {
-        // Belum login
         localStorage.removeItem('xdape_session');
+        window._appBooted = false;
         document.getElementById('pin-screen').style.display = 'flex';
         document.getElementById('app').classList.remove('visible');
       }
