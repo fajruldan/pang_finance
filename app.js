@@ -328,7 +328,7 @@ function getChartData(period) {
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=d.toISOString().slice(0,10);
-      labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]);
+      labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
       const dx=state.transactions.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
@@ -340,7 +340,7 @@ function getChartData(period) {
     for(let i=29;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=d.toISOString().slice(0,10);
-      labels.push(i%5===0?d.getDate()+'/'+(d.getMonth()+1):'');
+      labels.push(i%4===0 ? ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate() : '');
       const dx=state.transactions.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
