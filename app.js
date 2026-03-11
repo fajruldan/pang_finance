@@ -181,7 +181,11 @@ function goScreen(name) {
 }
 
 /* ─── FORMAT ─── */
-const fmt      = n => 'Rp '+Number(n).toLocaleString('id-ID');
+const fmt = n => {
+  const abs = Math.abs(Number(n));
+  const str = abs.toLocaleString('id-ID');
+  return 'Rp ' + str;
+};
 const fmtShort = n => n>=1000000?'Rp '+(n/1000000).toFixed(1)+'jt':n>=1000?'Rp '+(n/1000).toFixed(0)+'rb':'Rp '+n;
 
 /* ─── PERIOD ─── */
@@ -526,14 +530,23 @@ function saveGoal() {
 /* ─── MODAL ─── */
 /* ─── KALKULATOR ─── */
 function formatAmountInput(el) {
-  const raw = el.value.replace(/\D/g,'');
+  const raw = el.value.replace(/[^0-9]/g,'');
   const num = parseInt(raw) || 0;
   document.getElementById('tx-amount').value = num;
+  // Update placeholder dengan preview format
+  if(num > 0) {
+    el.setAttribute('placeholder', num.toLocaleString('id-ID'));
+  }
 }
 
 function openModal() {
-  resetCalc();
+  const inp = document.getElementById('tx-amount-input');
+  if(inp) { inp.value = ''; inp.focus(); }
+  document.getElementById('tx-amount').value = '';
+  document.getElementById('tx-desc').value = '';
+  setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
+  setTimeout(()=>{ if(inp) inp.focus(); }, 300);
 }
 function closeOverlay(e,id) { if(e.target===document.getElementById(id)) document.getElementById(id).classList.remove('open'); }
 
