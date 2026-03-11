@@ -271,6 +271,14 @@
           <div class="settings-item">
             <div class="settings-left"><span class="s-item-ico">👤</span><div><div class="s-item-text">Akun</div><div class="s-item-sub">xdape</div></div></div>
           </div>
+          <div class="settings-item" onclick="openChangePass()">
+            <div class="settings-left"><span class="s-item-ico">🔑</span><div><div class="s-item-text">Ganti Password</div><div class="s-item-sub">Ubah password login</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+          <div class="settings-item" onclick="doLogout()">
+            <div class="settings-left"><span class="s-item-ico">🚪</span><div><div class="s-item-text" style="color:var(--red);">Logout</div><div class="s-item-sub">Keluar dari aplikasi</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
           <div class="settings-item">
             <div class="settings-left"><span class="s-item-ico">👁</span><div><div class="s-item-text">Sembunyikan Saldo</div><div class="s-item-sub">Tersembunyi saat buka app</div></div></div>
             <div class="toggle" id="toggle-hide" onclick="toggleHideDefault(this)"></div>
@@ -378,6 +386,28 @@
 </div>
 
 <div class="toast" id="toast-el"></div>
+
+<!-- MODAL GANTI PASSWORD -->
+<div class="overlay" id="pass-overlay" onclick="closeOverlay(event,'pass-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Ganti Password</div>
+    <div class="form-group">
+      <label class="form-label">Password Lama</label>
+      <input class="form-input" id="pass-old" type="password" placeholder="Password saat ini"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password Baru</label>
+      <input class="form-input" id="pass-new" type="password" placeholder="Password baru"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Konfirmasi Password Baru</label>
+      <input class="form-input" id="pass-confirm" type="password" placeholder="Ulangi password baru" onkeydown="if(event.key==='Enter') saveChangePass()"/>
+    </div>
+    <div id="pass-error" style="font-size:12px;color:var(--red);text-align:center;min-height:16px;"></div>
+    <button class="submit-btn" onclick="saveChangePass()">Simpan Password</button>
+  </div>
+</div>
 
 <script src="app.js"></script>
 </body>
