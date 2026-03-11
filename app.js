@@ -18,7 +18,21 @@ let state = {
 };
 
 const save = () => localStorage.setItem(SK, JSON.stringify(state));
-const load = () => { const d = localStorage.getItem(SK); if(d) state = {...state,...JSON.parse(d)}; };
+const load = () => {
+  const d = localStorage.getItem(SK);
+  if(d) {
+    const parsed = JSON.parse(d);
+    if(parsed.transactions) {
+      const seen = new Set();
+      parsed.transactions = parsed.transactions.filter(t => {
+        const key = t.id || (t.desc + '_' + t.date + '_' + t.amount);
+        if(seen.has(key)) return false;
+        seen.add(key); return true;
+      });
+    }
+    state = {...state, ...parsed};
+  }
+};
 
 /* ─── PIN ─── */
 // ─── LOGIN ───────────────────────────────
@@ -703,6 +717,17 @@ function markSynced(id) { const tx=state.transactions.find(t=>t.id===id); if(tx)
 async function autoSync() { if(state.transactions.filter(t=>!t.synced).length>0) await manualSync(); }
 
 // ─── LOAD DATA DARI SHEETS ───────────────────
+function dedupTransaksi(txs) {
+  const seen = new Set();
+  return txs.filter(t => {
+    // Pakai ID jika ada, fallback ke desc+date+amount
+    const key = t.id || (t.desc + '_' + t.date + '_' + t.amount);
+    if(seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 async function loadFromSheets() {
   const url = localStorage.getItem(GK);
   if(!url||!navigator.onLine) return;
@@ -712,10 +737,15 @@ async function loadFromSheets() {
     const res  = await fetch(url+'?action=get_all');
     const data = await res.json();
 
-    // Sheets = sumber utama penuh, timpa localStorage
-    if(Array.isArray(data.transactions)) state.transactions = data.transactions;
-    if(Array.isArray(data.goals) && data.goals.length > 0)     state.goals    = data.goals;
-    if(Array.isArray(data.budgets) && data.budgets.length > 0) state.budgets  = data.budgets;
+    if(Array.isArray(data.transactions)) {
+      // Sheets = sumber utama, hapus duplikat otomatis
+      const sheetIds = new Set(data.transactions.map(t => t.id).filter(Boolean));
+      const localOnly = state.transactions.filter(t => !t.synced && !sheetIds.has(t.id));
+      const merged = [...data.transactions, ...localOnly];
+      state.transactions = dedupTransaksi(merged).sort((a,b) => b.date.localeCompare(a.date));
+    }
+    if(Array.isArray(data.goals)   && data.goals.length > 0)   state.goals   = data.goals;
+    if(Array.isArray(data.budgets) && data.budgets.length > 0) state.budgets = data.budgets;
 
     save(); renderAll(); updateSyncUI('online');
     showToast('✓ Data dimuat dari Sheets');
