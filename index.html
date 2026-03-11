@@ -230,11 +230,11 @@
         </div>
         <div class="form-group">
           <label class="form-label">Target (Rp)</label>
-          <input type="number" class="form-input" id="goal-target" placeholder="0" inputmode="numeric"/>
+          <input type="text" class="form-input" id="goal-target" placeholder="0" inputmode="numeric" oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
         </div>
         <div class="form-group">
           <label class="form-label">Sudah Terkumpul (Rp)</label>
-          <input type="number" class="form-input" id="goal-current" placeholder="0" inputmode="numeric"/>
+          <input type="text" class="form-input" id="goal-current" placeholder="0" inputmode="numeric" oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
         </div>
         <div class="form-group">
           <label class="form-label">Deadline</label>
@@ -339,9 +339,9 @@
     </div>
     <div class="form-group">
       <label class="form-label">Jumlah</label>
-      <input class="form-input" id="tx-amount-input" type="number" inputmode="numeric"
+      <input class="form-input" id="tx-amount-input" type="text" inputmode="numeric"
         placeholder="0" oninput="formatAmountInput(this)"
-        style="font-size:22px;font-weight:bold;letter-spacing:1px;"/>
+        style="font-size:22px;font-weight:bold;text-align:right;"/>
       <input type="hidden" id="tx-amount"/>
     </div>
     <div class="form-group">
