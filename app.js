@@ -287,7 +287,7 @@ function txCard(t) {
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</div>
       <div class="tx-sync${t.synced?' ok':''}"></div>
     </div>
-    <button class="tx-del-btn" onclick="deleteTx('${id}')" title="Hapus transaksi">···</button>
+    <button class="tx-del-btn" onclick="event.stopPropagation();deleteTx('${id}')" title="Hapus">⋯</button>
   </div>`;
 }
 
@@ -410,7 +410,7 @@ function getChartData(period) {
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
-      labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
+      labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]);
       const dx=state.transactions.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
@@ -422,7 +422,7 @@ function getChartData(period) {
     for(let i=29;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
-      labels.push(i%4===0 ? ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate() : '');
+      labels.push(i%4===0 ? ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()] : '');
       const dx=state.transactions.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
