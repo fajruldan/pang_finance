@@ -276,17 +276,67 @@ function renderBalance() {
 }
 
 function txCard(t) {
-  return `<div class="tx-item" onclick="showToast('${t.icon} ${t.desc} — ${fmt(t.amount)}')">
+  const id = t.id;
+  return `<div class="tx-item" id="tx-${id}">
     <div class="tx-ico">${t.icon}</div>
     <div class="tx-meta">
       <div class="tx-name">${t.desc}</div>
-      <div class="tx-sub">${t.date} · ${t.cat}</div>
+      <div class="tx-sub">${fmtTanggal(t.date)} · ${t.cat}</div>
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</div>
-      <div class="tx-sync${t.synced?' ok':''}">${t.synced?'synced':'pending'}</div>
+      <div class="tx-sync${t.synced?' ok':''}"></div>
     </div>
+    <button class="tx-del-btn" onclick="deleteTx('${id}')" title="Hapus transaksi">···</button>
   </div>`;
+}
+
+function deleteTx(id) {
+  const tx = state.transactions.find(t => String(t.id) === String(id));
+  if(!tx) return;
+  // Dialog konfirmasi
+  const old = document.getElementById('del-dialog');
+  if(old) old.remove();
+  const div = document.createElement('div');
+  div.id = 'del-dialog';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:flex-end;justify-content:center;';
+  div.innerHTML = `
+    <div style="background:var(--surface);border-radius:20px 20px 0 0;padding:24px;width:100%;max-width:480px;border-top:1px solid var(--border);">
+      <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">Hapus Transaksi?</div>
+      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${tx.desc} · ${fmt(tx.amount)}</div>
+      <div style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:20px;opacity:.7;">Apakah Anda yakin ingin menghapus data ini?<br>Data yang dihapus tidak bisa dikembalikan.</div>
+      <div style="display:flex;gap:10px;">
+        <button onclick="document.getElementById('del-dialog').remove()"
+          style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
+        <button onclick="confirmDeleteTx('${id}')"
+          style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+}
+
+async function confirmDeleteTx(id) {
+  state.transactions = state.transactions.filter(t => String(t.id) !== String(id));
+  save();
+  document.getElementById('del-dialog')?.remove();
+  renderAll();
+  showToast('Menghapus...');
+  // Sync hapus ke Google Sheets
+  const url = localStorage.getItem(GK);
+  if(url && navigator.onLine) {
+    try {
+      await fetch(url, {
+        method:'POST', mode:'no-cors',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ action:'delete_transaction', id: String(id) })
+      });
+      showToast('Transaksi dihapus & tersinkron ✓');
+    } catch(e) {
+      showToast('Dihapus lokal — sync gagal');
+    }
+  } else {
+    showToast('Dihapus — akan sync saat online');
+  }
 }
 
 function renderHomeTx() {
