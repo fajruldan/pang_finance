@@ -403,7 +403,7 @@ function buildRecapSelectors() {
       const [y,mo] = m.split('-');
       const chip = document.createElement('div');
       chip.className = 'rc-chip' + (m===activeYm ? ' active' : '');
-      chip.innerHTML = '<span class="rc-chip-month">' + BULAN_PANJANG[parseInt(mo)] + '</span><span class="rc-chip-year">' + y + '</span>';
+      chip.innerHTML = '<span class="rc-chip-month">' + BULAN_PANJANG[parseInt(mo)] + '</span>';
       chip.addEventListener('click', function() {
         currentRecapPeriod = 'ym:' + m;
         buildRecapSelectors();
