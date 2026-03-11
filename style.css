@@ -417,20 +417,18 @@ pre.script-block {
 .rc-chips         { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .rc-chip {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 10px 16px; border-radius: 12px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  padding: 9px 18px; border-radius: 100px; cursor: pointer;
   border: 1.5px solid var(--border); background: var(--surface);
-  transition: all .15s; min-width: 80px;
+  transition: all .15s; white-space: nowrap;
 }
 .rc-chip:hover { border-color: var(--sub); background: var(--raised); }
 .rc-chip.active {
   border-color: var(--sub); background: var(--raised);
   box-shadow: 0 0 0 1px var(--subDark);
 }
-.rc-chip .rc-chip-month { font-size: 13px; font-weight: 600; color: var(--text); line-height: 1.2; }
-.rc-chip .rc-chip-year  { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.rc-chip .rc-chip-month { font-size: 13px; font-weight: 600; color: var(--text); }
 .rc-chip.active .rc-chip-month { color: var(--sub); }
-.rc-chip.active .rc-chip-year  { color: var(--subDark); }
 
 .rc-chip-year-only {
   font-size: 15px; font-weight: 700; color: var(--text);
