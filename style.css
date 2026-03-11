@@ -55,9 +55,16 @@ body::before {
   position: fixed; inset: 0;
   background: var(--bg);
   z-index: 1000;
-  display: flex; flex-direction: column;
+  display: none;
+  flex-direction: column;
   align-items: center; justify-content: center;
   gap: 24px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+#pin-screen.visible {
+  display: flex;
+  opacity: 1;
 }
 .pin-logo {
   font-family: var(--font);
@@ -707,3 +714,54 @@ select.form-input option { background: var(--raised); }
   text-align: center;
   margin-bottom: 4px;
 }
+
+/* ── Loading Screen ── */
+#loading-screen {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  transition: opacity 0.4s ease;
+}
+#loading-screen.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-logo {
+  font-family: var(--font);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 1px;
+}
+.loading-logo em {
+  color: var(--sub);
+  font-style: italic;
+}
+.loader {
+  font-weight: bold;
+  font-family: monospace;
+  font-size: 30px;
+  color: var(--text);
+  display: inline-grid;
+  overflow: hidden;
+}
+.loader:before,
+.loader:after {
+  content: "Loading...";
+  grid-area: 1/1;
+  clip-path: inset(0 -200% 50%);
+  text-shadow: -10ch 0 0;
+  animation: l13 2s infinite;
+}
+.loader:after {
+  clip-path: inset(50% -200% 0%);
+  text-shadow: 10ch 0 0;
+  --s: -1;
+  animation-delay: 1s;
+}
+@keyframes l13 {25%,100%{transform: translateX(calc(var(--s,1)*100%));}}
