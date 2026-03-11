@@ -76,6 +76,13 @@ const load = () => {
 const CRED_KEY = 'xdape_cred';
 const CREDENTIALS = JSON.parse(localStorage.getItem(CRED_KEY) || '{"user":"xdape","pass":"P2x7eT2__"}');
 
+// ─── EMAIL helper — map username ke email Firebase ───
+function usernameToEmail(user) {
+  // Kalau sudah format email pakai langsung, kalau tidak tambah domain
+  if(user.includes('@')) return user;
+  return user + '@track.com';
+}
+
 function openChangePass() {
   document.getElementById('pass-old').value = '';
   document.getElementById('pass-new').value = '';
@@ -136,11 +143,13 @@ function doLogin() {
 
 function doLogout() {
   localStorage.removeItem(SESSION_KEY);
+  if(window._fbSignOut) window._fbSignOut();
   document.getElementById('app').classList.remove('visible');
   document.getElementById('pin-screen').style.display = 'flex';
   document.getElementById('login-user').value = '';
   document.getElementById('login-pass').value = '';
   document.getElementById('login-error').textContent = '';
+  window._appBooted = false;
   setTimeout(() => document.getElementById('login-user').focus(), 100);
 }
 
