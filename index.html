@@ -6,6 +6,9 @@
 <title>x-dape</title>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,100..900;1,17..18,100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"/>
 </head>
 <body>
@@ -253,8 +256,18 @@
           <div class="settings-head">Google Sheets</div>
           <div class="card-sm" style="margin-bottom:10px;">
             <label class="form-label">URL Google Apps Script</label>
-            <input class="gs-input" id="gs-url" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveGsUrl()"/>
-            <div class="gs-note">Deploy script sebagai Web App, paste URL di sini.<br>Body POST: <code>{ type, desc, cat, amount, date, time }</code></div>
+            <div id="gs-url-display" class="gs-url-display" onclick="editGsUrl()">
+              <span id="gs-url-text">Belum diatur</span>
+              <span class="gs-edit-btn">✏️ Edit</span>
+            </div>
+            <div id="gs-url-edit" style="display:none;">
+              <input class="gs-input" id="gs-url" placeholder="https://script.google.com/macros/s/.../exec"/>
+              <div style="display:flex;gap:8px;margin-top:8px;">
+                <button class="gs-save-btn" onclick="confirmGsUrl()">✓ Simpan</button>
+                <button class="gs-cancel-btn" onclick="cancelGsUrl()">✕ Batal</button>
+              </div>
+            </div>
+            <div class="gs-note">Deploy script sebagai Web App, paste URL di sini.</div>
           </div>
           <div class="settings-item" onclick="testConnection()">
             <div class="settings-left"><span class="s-item-ico">🧪</span><div><div class="s-item-text">Test Koneksi</div><div class="s-item-sub">Kirim data uji ke Google Sheet</div></div></div>
@@ -316,6 +329,7 @@
     <div class="nav-item"        id="mnav-recap"    onclick="goScreen('recap')">   <span class="nav-icon">📊</span><span class="nav-label">Rekap</span></div>
     <div class="nav-item"        id="mnav-history"  onclick="goScreen('history')"> <span class="nav-icon">📋</span><span class="nav-label">Riwayat</span></div>
     <div class="nav-item"        id="mnav-budget"   onclick="goScreen('budget')">  <span class="nav-icon">🎯</span><span class="nav-label">Budget</span></div>
+    <div class="nav-item"        id="mnav-goals"    onclick="goScreen('goals')">   <span class="nav-icon">💰</span><span class="nav-label">Tabungan</span></div>
     <div class="nav-item"        id="mnav-settings" onclick="goScreen('settings')"><span class="nav-icon">⚙️</span><span class="nav-label">Setting</span></div>
   </nav>
 
