@@ -155,7 +155,6 @@ function bootApp() {
   const el = document.getElementById('gs-url');
   if(el) el.value = localStorage.getItem(GK)||'';
   initGsUrlDisplay();
-  buildEmojiRow();
   renderAll();
   initCharts();
   setupScriptTemplate();
@@ -526,86 +525,10 @@ function saveGoal() {
 
 /* ─── MODAL ─── */
 /* ─── KALKULATOR ─── */
-let calcExpr = '0';
-let calcHasResult = false;
-
-function focusCalc() {} // display sudah selalu tampil
-
-function calcPress(k) {
-  if(calcHasResult) {
-    // Kalau habis tekan =, lanjut operasi atau mulai baru
-    if(['+','-','×'].includes(k)) { calcHasResult = false; }
-    else { calcExpr = '0'; calcHasResult = false; }
-  }
-  if(k === '000') {
-    if(calcExpr === '0') return;
-    calcExpr += '000';
-  } else if(['+','-','×'].includes(k)) {
-    // Ganti operator kalau yang terakhir sudah operator
-    if(['+','-','×'].includes(calcExpr.slice(-1))) {
-      calcExpr = calcExpr.slice(0,-1) + k;
-    } else {
-      calcExpr += k;
-    }
-  } else {
-    if(calcExpr === '0') calcExpr = k;
-    else calcExpr += k;
-  }
-  updateCalcDisplay();
-}
-
-function calcDel() {
-  if(calcExpr.length <= 1) { calcExpr = '0'; }
-  else { calcExpr = calcExpr.slice(0,-1); }
-  calcHasResult = false;
-  updateCalcDisplay();
-}
-
-function calcEqual() {
-  try {
-    // Ganti × dengan * untuk eval
-    const expr = calcExpr.replace(/×/g,'*');
-    const result = Function('"use strict"; return (' + expr + ')')();
-    const rounded = Math.round(result);
-    calcExpr = String(rounded > 0 ? rounded : 0);
-    calcHasResult = true;
-    updateCalcDisplay();
-  } catch(e) { showToast('Ekspresi tidak valid'); }
-}
-
-function updateCalcDisplay() {
-  document.getElementById('calc-expr').textContent = formatCalcExpr(calcExpr);
-  // Update hidden input dan display
-  try {
-    const expr = calcExpr.replace(/×/g,'*');
-    // Ambil angka terakhir untuk preview (setelah operator terakhir)
-    const parts = calcExpr.split(/[+\-×]/);
-    const lastNum = parts[parts.length-1];
-    const num = parseInt(lastNum) || 0;
-    // Kalau sudah ada hasil, tampilkan hasil
-    if(calcHasResult) {
-      const total = Math.round(Function('"use strict"; return (' + expr + ')')());
-      document.getElementById('amount-display').textContent = 'Rp ' + total.toLocaleString('id-ID');
-      document.getElementById('tx-amount').value = total;
-    } else if(parts.length === 1) {
-      const n = parseInt(calcExpr) || 0;
-      document.getElementById('amount-display').textContent = 'Rp ' + n.toLocaleString('id-ID');
-      document.getElementById('tx-amount').value = n;
-    }
-  } catch(e) {}
-}
-
-function formatCalcExpr(expr) {
-  // Format angka dalam ekspresi dengan titik ribuan
-  return expr.replace(/(\d+)/g, n => parseInt(n).toLocaleString('id-ID'));
-}
-
-function resetCalc() {
-  calcExpr = '0';
-  calcHasResult = false;
-  document.getElementById('calc-expr').textContent = '0';
-  document.getElementById('amount-display').textContent = 'Rp 0';
-  document.getElementById('tx-amount').value = '';
+function formatAmountInput(el) {
+  const raw = el.value.replace(/\D/g,'');
+  const num = parseInt(raw) || 0;
+  document.getElementById('tx-amount').value = num;
 }
 
 function openModal() {
@@ -620,29 +543,26 @@ function setTxType(t) {
   document.getElementById('tb-inc').classList.toggle('on', t==='income');
 }
 
-function buildEmojiRow() {
-  document.getElementById('emoji-row').innerHTML = EMOJIS.map(e=>`
-    <div class="emoji-btn${e===txEmoji?' on':''}" onclick="selectEmoji(this,'${e}')">${e}</div>
-  `).join('');
-}
-function selectEmoji(el,e) {
-  txEmoji=e;
-  document.querySelectorAll('.emoji-btn').forEach(b=>b.classList.remove('on'));
-  el.classList.add('on');
-}
+
 
 async function saveTx() {
-  const amount = parseInt(document.getElementById('tx-amount').value);
+  const amount = parseInt(document.getElementById('tx-amount').value) || 0;
   const desc   = document.getElementById('tx-desc').value.trim();
   const cat    = document.getElementById('tx-cat').value;
+  const icon   = cat.split(' ')[0] || '💸';
   if(!amount||amount<=0) { showToast('Masukkan jumlah yang valid'); return; }
   if(!desc)              { showToast('Masukkan keterangan'); return; }
   const now = new Date();
-  const tx = { id:Date.now(), type:txType, desc, cat, icon:txEmoji, amount, date:now.toISOString().slice(0,10), time:now.toTimeString().slice(0,5), synced:false };
+  const tx = { id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+    type:txType, desc, cat, icon, amount,
+    date:now.toISOString().slice(0,10),
+    time:now.toTimeString().slice(0,5), synced:false };
   state.transactions.unshift(tx);
   save();
   document.getElementById('tx-overlay').classList.remove('open');
-  resetCalc();
+  const inp = document.getElementById('tx-amount-input');
+  if(inp) inp.value = '';
+  document.getElementById('tx-amount').value = '';
   document.getElementById('tx-desc').value = '';
   renderAll();
   showToast('Disimpan' + (navigator.onLine ? ' — menyinkron...' : ' — sync saat online'));
