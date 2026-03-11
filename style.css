@@ -385,7 +385,8 @@ pre.script-block {
 }
 
 /* ─── RECAP ──────────────────────────── */
-.recap-tabs   { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+.recap-tabs   { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; flex-wrap: nowrap; }
+.recap-tabs::-webkit-scrollbar { display: none; }
 .recap-tab    { padding: 6px 16px; border-radius: 100px; font-size: 12px; cursor: pointer; background: transparent; border: 1px solid var(--border); color: var(--muted); transition: all .15s; }
 .recap-tab.active { color: var(--text); background: var(--raised); border-color: var(--border-2); }
 
@@ -407,6 +408,13 @@ pre.script-block {
 .recap-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 20px; }
 @media(min-width:900px) { .recap-grid { grid-template-columns: 1fr 1fr; gap: 20px; } }
 
+.recap-select { width:100%; padding:10px 14px; background:var(--surface); border:1.5px solid var(--border);
+  border-radius:12px; color:var(--text); font-size:14px; font-family:inherit; cursor:pointer; appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235A8A5A' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+.recap-select:focus { outline: none; border-color: var(--sub); }
+.recap-group-row { background: var(--raised) !important; }
+.recap-group-row td { font-weight:700; color:var(--sub); padding:10px 8px !important; letter-spacing:.3px; }
 .recap-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .recap-table th { text-align: left; padding: 8px 0; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
 .recap-table td { padding: 10px 0; border-bottom: 1px solid var(--border); color: var(--text); }
