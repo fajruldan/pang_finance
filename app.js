@@ -21,83 +21,42 @@ const save = () => localStorage.setItem(SK, JSON.stringify(state));
 const load = () => { const d = localStorage.getItem(SK); if(d) state = {...state,...JSON.parse(d)}; };
 
 /* ─── PIN ─── */
-let pinBuffer='', pinMode='login', pinNew='';
+// ─── LOGIN ───────────────────────────────
+const CREDENTIALS = { user: 'xdape', pass: 'P2x7eT2__' };
 
 function initPin() {
-  const stored = localStorage.getItem(PK);
-  if(!stored) {
-    pinMode = 'setup';
-    document.getElementById('pin-title-text').textContent = 'Buat PIN 4 digit';
-    document.getElementById('pin-setup-hint').style.display = 'block';
-    document.getElementById('pin-skip').style.display = 'block';
+  // Fokus ke field username saat screen muncul
+  setTimeout(() => {
+    const u = document.getElementById('login-user');
+    if(u) u.focus();
+  }, 100);
+}
+
+function doLogin() {
+  const user = (document.getElementById('login-user').value || '').trim();
+  const pass = (document.getElementById('login-pass').value || '');
+  const errEl = document.getElementById('login-error');
+  if(user === CREDENTIALS.user && pass === CREDENTIALS.pass) {
+    errEl.textContent = '';
+    unlockApp();
   } else {
-    document.getElementById('pin-skip').style.display = 'none';
+    errEl.textContent = 'Username atau password salah';
+    document.getElementById('login-pass').value = '';
+    document.getElementById('login-pass').focus();
   }
 }
 
-function pinPress(d) {
-  if(pinBuffer.length >= 4) return;
-  pinBuffer += d;
-  updatePinDots();
-  if(pinBuffer.length === 4) setTimeout(checkPin, 120);
-}
-function pinDel() { pinBuffer = pinBuffer.slice(0,-1); updatePinDots(); }
-function updatePinDots(err) {
-  for(let i=0;i<4;i++) {
-    const el = document.getElementById('pd'+i);
-    el.className = 'pin-dot'+(i<pinBuffer.length?' filled':'')+(err?' error':'');
-  }
-}
-function checkPin() {
-  if(pinMode==='setup') {
-    if(!pinNew) { pinNew=pinBuffer; pinBuffer=''; document.getElementById('pin-title-text').textContent='Ulangi PIN'; updatePinDots(); }
-    else if(pinBuffer===pinNew) { localStorage.setItem(PK,pinNew); showToast('✓ PIN dibuat'); unlockApp(); }
-    else { pinError('PIN tidak cocok'); pinNew=''; }
-  } else if(pinMode==='login') {
-    if(pinBuffer===localStorage.getItem(PK)) unlockApp();
-    else pinError('PIN salah');
-  } else if(pinMode==='change_old') {
-    if(pinBuffer===localStorage.getItem(PK)) { pinMode='change_new'; pinBuffer=''; document.getElementById('pin-title-text').textContent='PIN baru'; updatePinDots(); }
-    else pinError('PIN lama salah');
-  } else if(pinMode==='change_new') {
-    if(!pinNew) { pinNew=pinBuffer; pinBuffer=''; document.getElementById('pin-title-text').textContent='Konfirmasi PIN baru'; updatePinDots(); }
-    else if(pinBuffer===pinNew) {
-      localStorage.setItem(PK,pinNew); pinNew='';
-      _restoreApp();
-      showToast('✓ PIN diubah'); pinBuffer='';
-    }
-    else { pinError('PIN tidak cocok'); pinNew=''; }
-  }
-}
-function pinError(msg) {
-  updatePinDots(true);
-  document.getElementById('pin-title-text').textContent = msg;
-  setTimeout(()=>{ pinBuffer=''; updatePinDots(); document.getElementById('pin-title-text').textContent=pinMode==='login'?'Masukkan PIN':'Buat PIN'; }, 900);
-}
 function unlockApp() {
-  document.getElementById('pin-screen').style.display='none';
-  document.getElementById('app').classList.add('visible');
-  pinBuffer=''; bootApp();
-}
-function skipPin() {
-  document.getElementById('pin-screen').style.display='none';
+  document.getElementById('pin-screen').style.display = 'none';
   document.getElementById('app').classList.add('visible');
   bootApp();
 }
-function changePIN() {
-  pinBuffer=''; pinNew='';
-  document.getElementById('pin-screen').style.display='flex';
-  document.getElementById('app').classList.remove('visible');
-  pinMode = localStorage.getItem(PK) ? 'change_old' : 'setup';
-  document.getElementById('pin-title-text').textContent = localStorage.getItem(PK) ? 'Masukkan PIN lama' : 'Buat PIN baru';
-  document.getElementById('pin-skip').style.display='none';
-  updatePinDots();
-}
 
 function _restoreApp() {
-  document.getElementById('pin-screen').style.display='none';
+  document.getElementById('pin-screen').style.display = 'none';
   document.getElementById('app').classList.add('visible');
 }
+
 
 /* ─── BALANCE VISIBILITY ─── */
 // Selalu sembunyikan saldo saat pertama login
@@ -499,7 +458,93 @@ function saveGoal() {
 }
 
 /* ─── MODAL ─── */
-function openModal() { document.getElementById('tx-overlay').classList.add('open'); setTimeout(()=>document.getElementById('tx-amount').focus(),300); }
+/* ─── KALKULATOR ─── */
+let calcExpr = '0';
+let calcHasResult = false;
+
+function focusCalc() {} // display sudah selalu tampil
+
+function calcPress(k) {
+  if(calcHasResult) {
+    // Kalau habis tekan =, lanjut operasi atau mulai baru
+    if(['+','-','×'].includes(k)) { calcHasResult = false; }
+    else { calcExpr = '0'; calcHasResult = false; }
+  }
+  if(k === '000') {
+    if(calcExpr === '0') return;
+    calcExpr += '000';
+  } else if(['+','-','×'].includes(k)) {
+    // Ganti operator kalau yang terakhir sudah operator
+    if(['+','-','×'].includes(calcExpr.slice(-1))) {
+      calcExpr = calcExpr.slice(0,-1) + k;
+    } else {
+      calcExpr += k;
+    }
+  } else {
+    if(calcExpr === '0') calcExpr = k;
+    else calcExpr += k;
+  }
+  updateCalcDisplay();
+}
+
+function calcDel() {
+  if(calcExpr.length <= 1) { calcExpr = '0'; }
+  else { calcExpr = calcExpr.slice(0,-1); }
+  calcHasResult = false;
+  updateCalcDisplay();
+}
+
+function calcEqual() {
+  try {
+    // Ganti × dengan * untuk eval
+    const expr = calcExpr.replace(/×/g,'*');
+    const result = Function('"use strict"; return (' + expr + ')')();
+    const rounded = Math.round(result);
+    calcExpr = String(rounded > 0 ? rounded : 0);
+    calcHasResult = true;
+    updateCalcDisplay();
+  } catch(e) { showToast('Ekspresi tidak valid'); }
+}
+
+function updateCalcDisplay() {
+  document.getElementById('calc-expr').textContent = formatCalcExpr(calcExpr);
+  // Update hidden input dan display
+  try {
+    const expr = calcExpr.replace(/×/g,'*');
+    // Ambil angka terakhir untuk preview (setelah operator terakhir)
+    const parts = calcExpr.split(/[+\-×]/);
+    const lastNum = parts[parts.length-1];
+    const num = parseInt(lastNum) || 0;
+    // Kalau sudah ada hasil, tampilkan hasil
+    if(calcHasResult) {
+      const total = Math.round(Function('"use strict"; return (' + expr + ')')());
+      document.getElementById('amount-display').textContent = 'Rp ' + total.toLocaleString('id-ID');
+      document.getElementById('tx-amount').value = total;
+    } else if(parts.length === 1) {
+      const n = parseInt(calcExpr) || 0;
+      document.getElementById('amount-display').textContent = 'Rp ' + n.toLocaleString('id-ID');
+      document.getElementById('tx-amount').value = n;
+    }
+  } catch(e) {}
+}
+
+function formatCalcExpr(expr) {
+  // Format angka dalam ekspresi dengan titik ribuan
+  return expr.replace(/(\d+)/g, n => parseInt(n).toLocaleString('id-ID'));
+}
+
+function resetCalc() {
+  calcExpr = '0';
+  calcHasResult = false;
+  document.getElementById('calc-expr').textContent = '0';
+  document.getElementById('amount-display').textContent = 'Rp 0';
+  document.getElementById('tx-amount').value = '';
+}
+
+function openModal() {
+  resetCalc();
+  document.getElementById('tx-overlay').classList.add('open');
+}
 function closeOverlay(e,id) { if(e.target===document.getElementById(id)) document.getElementById(id).classList.remove('open'); }
 
 function setTxType(t) {
@@ -530,8 +575,8 @@ async function saveTx() {
   state.transactions.unshift(tx);
   save();
   document.getElementById('tx-overlay').classList.remove('open');
-  document.getElementById('tx-amount').value = '';
-  document.getElementById('tx-desc').value   = '';
+  resetCalc();
+  document.getElementById('tx-desc').value = '';
   renderAll();
   showToast('Disimpan' + (navigator.onLine ? ' — menyinkron...' : ' — sync saat online'));
   if(navigator.onLine) await syncSingleTx(tx);
@@ -605,18 +650,65 @@ const SCRIPT = `function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var months = ['Januari','Februari','Maret','April','Mei','Juni',
       'Juli','Agustus','September','Oktober','November','Desember'];
-    var d = new Date(data.date);
-    var year = String(d.getFullYear()).slice(-2);
-    var name = months[d.getMonth()] + ' ' + year;
+
+    // Parse tanggal dari string yyyy-mm-dd
+    var parts = data.date.split('-');
+    var tgl = parts[2];
+    var bln = parts[1];
+    var thn = parts[0].slice(-2);
+    var tanggal = tgl + '-' + bln + '-' + thn;
+    var monthIndex = parseInt(parts[1]) - 1;
+
+    var name = months[monthIndex] + ' ' + thn;
     var sheet = ss.getSheetByName(name);
+
     if (!sheet) {
       sheet = ss.insertSheet(name);
-      sheet.appendRow(['ID','Tanggal','Waktu',
-        'Tipe','Keterangan','Kategori','Ikon','Jumlah']);
+      var headers = ['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Jumlah'];
+      sheet.appendRow(headers);
+      var hRange = sheet.getRange(1, 1, 1, headers.length);
+      hRange.setFontWeight('bold');
+      hRange.setBackground('#FFC300');
+      hRange.setFontColor('#000000');
+      hRange.setHorizontalAlignment('center');
+      sheet.setFrozenRows(1);
+      sheet.setColumnWidth(1, 160);
+      sheet.setColumnWidth(2, 100);
+      sheet.setColumnWidth(3, 70);
+      sheet.setColumnWidth(4, 90);
+      sheet.setColumnWidth(5, 180);
+      sheet.setColumnWidth(6, 130);
+      sheet.setColumnWidth(7, 120);
     }
-    sheet.appendRow([data.id, data.date, data.time,
-      data.type, data.desc, data.cat,
-      data.icon, data.amount]);
+
+    // Cek duplikat berdasarkan ID
+    var lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      var ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < ids.length; i++) {
+        if (String(ids[i][0]) === String(data.id)) {
+          return ContentService
+            .createTextOutput(JSON.stringify({status:'duplicate'}))
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+    }
+
+    // Tambah baris baru
+    var newRow = lastRow + 1;
+    sheet.appendRow([
+      data.id, tanggal, data.time,
+      data.type, data.desc, data.cat, data.amount
+    ]);
+
+    // Warna baris: hijau = income, merah muda = expense
+    var rowColor = data.type === 'income' ? '#E8F5E9' : '#FFEBEE';
+    sheet.getRange(newRow, 1, 1, 7).setBackground(rowColor);
+
+    // Format jumlah Rupiah + bold
+    sheet.getRange(newRow, 7).setNumberFormat('"Rp "#,##0');
+    sheet.getRange(newRow, 7).setFontWeight('bold');
+
     return ContentService
       .createTextOutput(JSON.stringify({status:'ok'}))
       .setMimeType(ContentService.MimeType.JSON);
