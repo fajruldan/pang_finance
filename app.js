@@ -712,24 +712,13 @@ async function loadFromSheets() {
     const res  = await fetch(url+'?action=get_all');
     const data = await res.json();
 
-    // Merge transactions: Sheets sebagai sumber utama
-    if(Array.isArray(data.transactions) && data.transactions.length > 0) {
-      const sheetIds = new Set(data.transactions.map(t=>t.id));
-      const localOnly = state.transactions.filter(t=>!sheetIds.has(t.id));
-      state.transactions = [...data.transactions, ...localOnly]
-        .sort((a,b)=>b.date.localeCompare(a.date));
-    }
-
-    // Goals & Budgets dari Sheets
-    if(Array.isArray(data.goals) && data.goals.length > 0)   state.goals   = data.goals;
-    if(Array.isArray(data.budgets) && data.budgets.length > 0) state.budgets = data.budgets;
+    // Sheets = sumber utama penuh, timpa localStorage
+    if(Array.isArray(data.transactions)) state.transactions = data.transactions;
+    if(Array.isArray(data.goals) && data.goals.length > 0)     state.goals    = data.goals;
+    if(Array.isArray(data.budgets) && data.budgets.length > 0) state.budgets  = data.budgets;
 
     save(); renderAll(); updateSyncUI('online');
     showToast('✓ Data dimuat dari Sheets');
-
-    // Kirim local yang belum sync
-    const pending = state.transactions.filter(t=>!t.synced);
-    if(pending.length > 0) await manualSync();
   } catch(e) {
     showToast('Gagal memuat dari Sheets');
     updateSyncUI('offline');
