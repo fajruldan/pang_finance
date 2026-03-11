@@ -22,10 +22,46 @@ const load = () => { const d = localStorage.getItem(SK); if(d) state = {...state
 
 /* ─── PIN ─── */
 // ─── LOGIN ───────────────────────────────
-const CREDENTIALS = { user: 'xdape', pass: 'P2x7eT2__' };
+const CRED_KEY = 'xdape_cred';
+const CREDENTIALS = JSON.parse(localStorage.getItem(CRED_KEY) || '{"user":"xdape","pass":"P2x7eT2__"}');
+
+function openChangePass() {
+  document.getElementById('pass-old').value = '';
+  document.getElementById('pass-new').value = '';
+  document.getElementById('pass-confirm').value = '';
+  document.getElementById('pass-error').textContent = '';
+  document.getElementById('pass-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('pass-old').focus(), 300);
+}
+
+function saveChangePass() {
+  const oldPass  = document.getElementById('pass-old').value;
+  const newPass  = document.getElementById('pass-new').value;
+  const confirm  = document.getElementById('pass-confirm').value;
+  const errEl    = document.getElementById('pass-error');
+
+  if(oldPass !== CREDENTIALS.pass) {
+    errEl.textContent = 'Password lama salah'; return;
+  }
+  if(newPass.length < 4) {
+    errEl.textContent = 'Password baru minimal 4 karakter'; return;
+  }
+  if(newPass !== confirm) {
+    errEl.textContent = 'Konfirmasi password tidak cocok'; return;
+  }
+
+  CREDENTIALS.pass = newPass;
+  localStorage.setItem(CRED_KEY, JSON.stringify(CREDENTIALS));
+  document.getElementById('pass-overlay').classList.remove('open');
+  showToast('✓ Password berhasil diubah');
+}
+const SESSION_KEY = 'xdape_session';
 
 function initPin() {
-  // Fokus ke field username saat screen muncul
+  if(localStorage.getItem(SESSION_KEY) === '1') {
+    unlockApp();
+    return;
+  }
   setTimeout(() => {
     const u = document.getElementById('login-user');
     if(u) u.focus();
@@ -38,12 +74,23 @@ function doLogin() {
   const errEl = document.getElementById('login-error');
   if(user === CREDENTIALS.user && pass === CREDENTIALS.pass) {
     errEl.textContent = '';
+    localStorage.setItem(SESSION_KEY, '1');
     unlockApp();
   } else {
     errEl.textContent = 'Username atau password salah';
     document.getElementById('login-pass').value = '';
     document.getElementById('login-pass').focus();
   }
+}
+
+function doLogout() {
+  localStorage.removeItem(SESSION_KEY);
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('pin-screen').style.display = 'flex';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-error').textContent = '';
+  setTimeout(() => document.getElementById('login-user').focus(), 100);
 }
 
 function unlockApp() {
