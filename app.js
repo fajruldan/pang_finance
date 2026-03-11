@@ -465,15 +465,26 @@ function renderRecap() {
   donutChart.data.datasets[0].backgroundColor=cats.map((_,i)=>COLS[i%COLS.length]);
   donutChart.update();
 
-  // Tren chart
+  // Tren chart — label judul dinamis
   const r = getDateRange(currentRecapPeriod)||{from:'2020-01-01',to:new Date().toISOString().slice(0,10)};
   let tL=[],tI=[],tE=[];
   const from=new Date(r.from), to=new Date(r.to);
   const diffDays = (to-from)/86400000;
 
+  let trendTitle = 'Tren Harian';
+  if(currentRecapPeriod==='week') trendTitle = 'Tren Per Hari (7 Hari)';
+  else if(currentRecapPeriod==='month') trendTitle = 'Tren Per Hari (Bulan Ini)';
+  else if(currentRecapPeriod==='prev') trendTitle = 'Tren Per Hari (Bulan Lalu)';
+  else if(currentRecapPeriod.startsWith('ym:')) {
+    const [y,mo] = currentRecapPeriod.slice(3).split('-');
+    trendTitle = 'Tren Harian — ' + BULAN_PANJANG[parseInt(mo)];
+  }
+  else if(currentRecapPeriod.startsWith('yr:')) trendTitle = 'Tren Per Bulan — ' + currentRecapPeriod.slice(3);
+  const trendTitleEl = document.getElementById('trend-chart-title');
+  if(trendTitleEl) trendTitleEl.textContent = trendTitle;
+
   if(currentRecapPeriod.startsWith('yr:') || diffDays > 60) {
-    // Per bulan (untuk tahun penuh atau range panjang)
-    const year = currentRecapPeriod.startsWith('yr:') ? currentRecapPeriod.slice(3) : null;
+    // Per bulan
     const mI=new Array(12).fill(0), mE=new Array(12).fill(0);
     txs.forEach(t=>{
       const m=parseInt(t.date.slice(5,7))-1;
@@ -484,6 +495,8 @@ function renderRecap() {
     // Per hari
     for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
       const ds=d.toISOString().slice(0,10);
+      const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+      const dayName = HARI[d.getDay()];
       tL.push(d.getDate()+'/'+(d.getMonth()+1));
       const dx=txs.filter(t=>t.date===ds);
       tI.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
