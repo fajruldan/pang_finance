@@ -1,1 +1,1 @@
-# pang_finance
+# pencatat keuangan
