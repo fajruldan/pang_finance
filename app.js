@@ -1,3 +1,8 @@
+// Tanggal lokal (bukan UTC) — hindari geser timezone
+function localDateStr(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
 const BULAN_PENDEK  = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const BULAN_PANJANG = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
@@ -327,7 +332,7 @@ function getChartData(period) {
     const labels=[],inc=[],exp=[];
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
-      const ds=d.toISOString().slice(0,10);
+      const ds=localDateStr(d);
       labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
       const dx=state.transactions.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
@@ -339,7 +344,7 @@ function getChartData(period) {
     const labels=[],inc=[],exp=[];
     for(let i=29;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
-      const ds=d.toISOString().slice(0,10);
+      const ds=localDateStr(d);
       labels.push(i%4===0 ? ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate() : '');
       const dx=state.transactions.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
@@ -494,7 +499,7 @@ function renderRecap() {
   } else {
     // Per hari
     for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
-      const ds=d.toISOString().slice(0,10);
+      const ds=localDateStr(d);
       const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
       tL.push(HARI[d.getDay()]+'/'+d.getDate());
       const dx=txs.filter(t=>t.date===ds);
