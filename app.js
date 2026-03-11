@@ -389,25 +389,43 @@ function setRecapPeriod(el, p) {
 function buildRecapSelectors() {
   const months = [...new Set(state.transactions.map(t=>t.date.slice(0,7)))].sort().reverse();
   const years  = [...new Set(state.transactions.map(t=>t.date.slice(0,4)))].sort().reverse();
-
-  // Nilai aktif sekarang
   const activeYm = currentRecapPeriod.startsWith('ym:') ? currentRecapPeriod.slice(3) : (months[0]||'');
   const activeYr = currentRecapPeriod.startsWith('yr:') ? currentRecapPeriod.slice(3) : (years[0]||'');
 
   const ms = document.getElementById('recap-month-select');
-  if(ms && months.length) ms.innerHTML = `
-    <select class="recap-select" onchange="currentRecapPeriod='ym:'+this.value; renderRecap();">
-      ${months.map(m => {
-        const [y,mo] = m.split('-');
-        return `<option value="${m}" ${m===activeYm?'selected':''}>${BULAN_PANJANG[parseInt(mo)]} ${y}</option>`;
-      }).join('')}
-    </select>`;
+  if(ms && months.length) {
+    const activeLabel = (() => {
+      const [y,mo] = activeYm.split('-');
+      return BULAN_PANJANG[parseInt(mo)] + ' ' + y;
+    })();
+    ms.innerHTML = `
+      <div class="rc-picker-wrap">
+        <div class="rc-picker-label">Pilih Bulan</div>
+        <div class="rc-chips">
+          ${months.map(m => {
+            const [y,mo] = m.split('-');
+            return `<div class="rc-chip ${m===activeYm?'active':''}" onclick="currentRecapPeriod='ym:${m}'; buildRecapSelectors(); renderRecap();">
+              <span class="rc-chip-month">${BULAN_PANJANG[parseInt(mo)]}</span>
+              <span class="rc-chip-year">${y}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }
 
   const ys = document.getElementById('recap-year-select');
-  if(ys && years.length) ys.innerHTML = `
-    <select class="recap-select" onchange="currentRecapPeriod='yr:'+this.value; renderRecap();">
-      ${years.map(y => `<option value="${y}" ${y===activeYr?'selected':''}>${y}</option>`).join('')}
-    </select>`;
+  if(ys && years.length) {
+    ys.innerHTML = `
+      <div class="rc-picker-wrap">
+        <div class="rc-picker-label">Pilih Tahun</div>
+        <div class="rc-chips">
+          ${years.map(y => `
+            <div class="rc-chip rc-chip-year-only ${y===activeYr?'active':''}" onclick="currentRecapPeriod='yr:${y}'; buildRecapSelectors(); renderRecap();">
+              ${y}
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
 }
 
 const BULAN_PENDEK = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
