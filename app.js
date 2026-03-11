@@ -140,6 +140,7 @@ function bootApp() {
   applyBalVis();
   const el = document.getElementById('gs-url');
   if(el) el.value = localStorage.getItem(GK)||'';
+  initGsUrlDisplay();
   buildEmojiRow();
   renderAll();
   initCharts();
@@ -630,6 +631,36 @@ async function saveTx() {
 }
 
 /* ─── SYNC ─── */
+function initGsUrlDisplay() {
+  const saved = localStorage.getItem(GK) || '';
+  const txt = document.getElementById('gs-url-text');
+  if(txt) txt.textContent = saved ? saved : 'Belum diatur';
+}
+
+function editGsUrl() {
+  const saved = localStorage.getItem(GK) || '';
+  document.getElementById('gs-url').value = saved;
+  document.getElementById('gs-url-display').style.display = 'none';
+  document.getElementById('gs-url-edit').style.display = 'block';
+  document.getElementById('gs-url').focus();
+}
+
+function confirmGsUrl() {
+  const val = document.getElementById('gs-url').value.trim();
+  if(!val) { showToast('URL tidak boleh kosong'); return; }
+  if(!val.startsWith('https://')) { showToast('URL tidak valid'); return; }
+  localStorage.setItem(GK, val);
+  document.getElementById('gs-url-text').textContent = val;
+  document.getElementById('gs-url-display').style.display = 'flex';
+  document.getElementById('gs-url-edit').style.display = 'none';
+  showToast('✓ URL disimpan');
+}
+
+function cancelGsUrl() {
+  document.getElementById('gs-url-display').style.display = 'flex';
+  document.getElementById('gs-url-edit').style.display = 'none';
+}
+
 function saveGsUrl() { localStorage.setItem(GK, document.getElementById('gs-url').value.trim()); }
 
 async function syncSingleTx(tx) {
