@@ -248,12 +248,12 @@ function initCharts() {
   mainChart = new Chart(ctx, {
     type:'bar',
     data:{ labels:d.labels, datasets:[
-      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false },
-      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false }
+      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false, barPercentage:0.6, categoryPercentage:0.8 },
+      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.6, categoryPercentage:0.8 }
     ]},
     options:{ ...chartBase(), scales:{
       y:{ display:false },
-      x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} }, offset:true }
+      x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} }, offset:false }
     }}
   });
 
