@@ -1,3 +1,7 @@
+const BULAN_PENDEK  = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const BULAN_PANJANG = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
+
 // ─── FORMAT INPUT RIBUAN OTOMATIS ────────────────
 function fmtInput(el) {
   const raw = el.value.replace(/\./g,'').replace(/[^0-9]/g,'');
@@ -172,7 +176,6 @@ function bootApp() {
   initCharts();
   setupScriptTemplate();
   checkOffline();
-  buildRecapSelectors();
   updateSyncUI();
   document.getElementById('toggle-hide').classList.add('on'); // selalu hidden saat login
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
@@ -189,7 +192,7 @@ function goScreen(name) {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
   });
-  if(name==='recap')   renderRecap();
+  if(name==='recap')   { buildRecapSelectors(); renderRecap(); }
   if(name==='history') renderHistory();
   window.scrollTo(0,0);
 }
@@ -394,42 +397,41 @@ function buildRecapSelectors() {
 
   const ms = document.getElementById('recap-month-select');
   if(ms && months.length) {
-    const activeLabel = (() => {
-      const [y,mo] = activeYm.split('-');
-      return BULAN_PANJANG[parseInt(mo)] + ' ' + y;
-    })();
-    ms.innerHTML = `
-      <div class="rc-picker-wrap">
-        <div class="rc-picker-label">Pilih Bulan</div>
-        <div class="rc-chips">
-          ${months.map(m => {
-            const [y,mo] = m.split('-');
-            return `<div class="rc-chip ${m===activeYm?'active':''}" onclick="currentRecapPeriod='ym:${m}'; buildRecapSelectors(); renderRecap();">
-              <span class="rc-chip-month">${BULAN_PANJANG[parseInt(mo)]}</span>
-              <span class="rc-chip-year">${y}</span>
-            </div>`;
-          }).join('')}
-        </div>
-      </div>`;
+    ms.innerHTML = '<div class="rc-picker-wrap"><div class="rc-picker-label">Pilih Bulan</div><div class="rc-chips" id="rc-month-chips"></div></div>';
+    const container = document.getElementById('rc-month-chips');
+    months.forEach(m => {
+      const [y,mo] = m.split('-');
+      const chip = document.createElement('div');
+      chip.className = 'rc-chip' + (m===activeYm ? ' active' : '');
+      chip.innerHTML = '<span class="rc-chip-month">' + BULAN_PANJANG[parseInt(mo)] + '</span><span class="rc-chip-year">' + y + '</span>';
+      chip.addEventListener('click', function() {
+        currentRecapPeriod = 'ym:' + m;
+        buildRecapSelectors();
+        renderRecap();
+      });
+      container.appendChild(chip);
+    });
   }
 
   const ys = document.getElementById('recap-year-select');
   if(ys && years.length) {
-    ys.innerHTML = `
-      <div class="rc-picker-wrap">
-        <div class="rc-picker-label">Pilih Tahun</div>
-        <div class="rc-chips">
-          ${years.map(y => `
-            <div class="rc-chip rc-chip-year-only ${y===activeYr?'active':''}" onclick="currentRecapPeriod='yr:${y}'; buildRecapSelectors(); renderRecap();">
-              ${y}
-            </div>`).join('')}
-        </div>
-      </div>`;
+    ys.innerHTML = '<div class="rc-picker-wrap"><div class="rc-picker-label">Pilih Tahun</div><div class="rc-chips" id="rc-year-chips"></div></div>';
+    const container = document.getElementById('rc-year-chips');
+    years.forEach(y => {
+      const chip = document.createElement('div');
+      chip.className = 'rc-chip rc-chip-year-only' + (y===activeYr ? ' active' : '');
+      chip.textContent = y;
+      chip.addEventListener('click', function() {
+        currentRecapPeriod = 'yr:' + y;
+        buildRecapSelectors();
+        renderRecap();
+      });
+      container.appendChild(chip);
+    });
   }
 }
 
-const BULAN_PENDEK = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-const BULAN_PANJANG = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+
 
 function fmtTanggal(ds) {
   const [y,m,d] = ds.split('-');
@@ -493,50 +495,22 @@ function renderRecap() {
   trendChart.data.datasets[1].data=tI;
   trendChart.update();
 
-  // Tabel detail — group by bulan kalau mode tahun
-  let tbodyHtml = '';
-  if(currentRecapPeriod.startsWith('yr:')) {
-    // Group per bulan
-    const byMonth = {};
-    txs.forEach(t=>{
-      const ym = t.date.slice(0,7);
-      if(!byMonth[ym]) byMonth[ym]={txs:[],inc:0,exp:0};
-      byMonth[ym].txs.push(t);
-      if(t.type==='income') byMonth[ym].inc+=t.amount;
-      else byMonth[ym].exp+=t.amount;
-    });
-    Object.keys(byMonth).sort().reverse().forEach(ym=>{
-      const [y,m]=ym.split('-');
-      const mb=byMonth[ym];
-      tbodyHtml += `<tr style="background:var(--surface-2,#162316);">
-        <td colspan="2" style="font-weight:700;color:var(--sub);padding:10px 12px;">${BULAN_PANJANG[parseInt(m)]} ${y}</td>
-        <td style="color:var(--green);font-weight:600;text-align:right;padding:10px 12px;">${fmt(mb.inc)}</td>
-        <td style="color:var(--red);font-weight:600;text-align:right;padding:10px 12px;">${fmt(mb.exp)}</td>
-      </tr>`;
-      mb.txs.slice().reverse().forEach(t=>{
-        tbodyHtml += `<tr>
-          <td style="color:var(--muted);font-size:11px;">${fmtTanggal(t.date)}</td>
-          <td>${t.desc}</td>
-          <td style="font-size:10px;color:var(--muted);">${t.cat}</td>
-          <td style="font-family:'Courier New',monospace;font-size:12px;color:${t.type==='income'?'var(--green)':'var(--red)'};">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</td>
-        </tr>`;
-      });
-    });
-    // Update header tabel
-    document.querySelector('#recap-tbody').closest('table').querySelector('thead tr').innerHTML =
-      '<th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Jumlah</th>';
-  } else {
-    tbodyHtml = txs.slice().reverse().map(t=>`
-      <tr>
-        <td style="color:var(--muted);font-size:11px;">${fmtTanggal(t.date)}</td>
-        <td>${t.desc}</td>
-        <td style="font-size:10px;color:var(--muted);">${t.cat}</td>
-        <td style="font-family:'Courier New',monospace;font-size:12px;color:${t.type==='income'?'var(--green)':'var(--red)'};">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</td>
-      </tr>`).join('');
-  }
+  // Tabel detail — selalu tampilkan bulan ini saja
+  const now2 = new Date();
+  const ymNow = now2.getFullYear() + '-' + String(now2.getMonth()+1).padStart(2,'0');
+  const txsMonth = state.transactions.filter(t => t.date.slice(0,7) === ymNow);
+  const tbodyHtml = txsMonth.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t =>
+    '<tr>'
+    + '<td style="color:var(--muted);font-size:11px;">' + fmtTanggal(t.date) + '</td>'
+    + '<td style="font-size:13px;">' + t.desc + '</td>'
+    + '<td style="font-size:10px;color:var(--muted);">' + t.cat + '</td>'
+    + '<td style="font-family:monospace;font-size:12px;text-align:right;color:' + (t.type==='income'?'var(--green)':'var(--red)') + ';">'
+    + (t.type==='income'?'+':'-') + ' ' + fmt(t.amount)
+    + '</td></tr>'
+  ).join('');
 
   document.getElementById('recap-tbody').innerHTML = tbodyHtml ||
-    '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Tidak ada data</td></tr>';
+    '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Tidak ada transaksi bulan ini</td></tr>';
 }
 
 /* ─── BUDGET ─── */
