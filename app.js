@@ -315,6 +315,22 @@ function deleteTx(id) {
   document.body.appendChild(div);
 }
 
+async function formatSheet() {
+  const url = localStorage.getItem(GK);
+  if(!url) { showToast('URL Sheets belum diatur'); return; }
+  showToast('Memformat sheet...');
+  try {
+    const res = await fetch(url, {
+      method:'POST', mode:'no-cors',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ action:'format_sheet' })
+    });
+    showToast('✓ Sheet berhasil dirapikan!');
+  } catch(e) {
+    showToast('Gagal: ' + e.message);
+  }
+}
+
 async function confirmDeleteTx(id) {
   state.transactions = state.transactions.filter(t => String(t.id) !== String(id));
   save();
