@@ -10,6 +10,52 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,100..900;1,17..18,100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"/>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged }
+      from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDjWdcxbVXw1YMCFYYdFyxSR0k_ioTZ4oM",
+      authDomain: "x-dape.firebaseapp.com",
+      projectId: "x-dape",
+      storageBucket: "x-dape.firebasestorage.app",
+      messagingSenderId: "549046151109",
+      appId: "1:549046151109:web:8b826f5a706f163b8ccdac",
+      measurementId: "G-3JTPSLHZ3G"
+    };
+
+    const app  = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // Expose ke global supaya app.js bisa pakai
+    window._fbAuth    = auth;
+    window._fbSignIn  = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
+    window._fbSignOut = () => signOut(auth);
+    window._fbOnAuth  = (cb) => onAuthStateChanged(auth, cb);
+
+    // Cek status login saat load
+    onAuthStateChanged(auth, user => {
+      if (user) {
+        // Sudah login — simpan session
+        localStorage.setItem('xdape_session', '1');
+        localStorage.setItem('xdape_fb_email', user.email);
+        if(typeof bootApp === 'function' && !window._appBooted) {
+          window._appBooted = true;
+          bootApp();
+        }
+        document.getElementById('pin-screen').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+      } else {
+        // Belum login
+        localStorage.removeItem('xdape_session');
+        document.getElementById('pin-screen').style.display = 'flex';
+        document.getElementById('app').classList.remove('visible');
+      }
+    });
+  </script>
 </head>
 <body>
 
