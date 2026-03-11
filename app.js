@@ -1,3 +1,16 @@
+// ─── FORMAT INPUT RIBUAN OTOMATIS ────────────────
+function fmtInput(el) {
+  const raw = el.value.replace(/\./g,'').replace(/[^0-9]/g,'');
+  const num  = parseInt(raw) || 0;
+  el.value   = num > 0 ? num.toLocaleString('id-ID') : '';
+  el.dataset.raw = num;
+  return num;
+}
+function getRaw(id) {
+  const el = document.getElementById(id);
+  return parseInt((el.dataset.raw) || el.value.replace(/\./g,'').replace(/[^0-9]/g,'')) || 0;
+}
+
 /* ─── STORAGE ─── */
 const SK = 'mm_pro_v2', PK = 'mm_pin', GK = 'mm_gs_url', HK = 'mm_hide_bal';
 
@@ -464,25 +477,51 @@ function deleteGoal(i) {
   showToast('Tabungan dihapus');
 }
 
-function depositGoal(i) {
-  const g = state.goals[i];
-  const val = prompt('Setor berapa ke "'+g.name+'"? (Rp)');
-  const n = parseInt(val);
-  if(!n || n <= 0) return;
-  state.goals[i].current += n;
-  save(); renderGoals(); syncGoalsToSheets();
-  showToast('Setor ' + fmt(n) + ' ke ' + g.name);
+function depositGoal(i) { openGoalMoneyDialog(i, true); }
+function withdrawGoal(i) { openGoalMoneyDialog(i, false); }
+
+function openGoalMoneyDialog(i, isDeposit) {
+  const g     = state.goals[i];
+  const label = isDeposit ? 'Setor Dana ke' : 'Tarik Dana dari';
+  const color = isDeposit ? 'var(--green)' : 'var(--red)';
+
+  // Buat dialog overlay
+  const old = document.getElementById('money-dialog');
+  if(old) old.remove();
+
+  const div = document.createElement('div');
+  div.id = 'money-dialog';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:flex-end;justify-content:center;';
+  div.innerHTML = `
+    <div style="background:var(--surface);border-radius:20px 20px 0 0;padding:24px;width:100%;max-width:480px;border-top:1px solid var(--border);">
+      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${label}</div>
+      <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:16px;">${g.name}</div>
+      <input id="money-inp" type="text" inputmode="numeric"
+        placeholder="0"
+        oninput="fmtInput(this)"
+        style="width:100%;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:24px;font-weight:700;color:${color};text-align:right;outline:none;"/>
+      <div style="margin-top:6px;font-size:12px;color:var(--muted);text-align:right;">Rp</div>
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button onclick="document.getElementById('money-dialog').remove()"
+          style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
+        <button onclick="confirmGoalMoney(${i},${isDeposit})"
+          style="flex:2;padding:14px;border-radius:12px;border:none;background:${color};color:#fff;font-size:15px;font-weight:700;cursor:pointer;">${isDeposit ? 'Setor' : 'Tarik'}</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+  setTimeout(()=>document.getElementById('money-inp').focus(), 100);
 }
 
-function withdrawGoal(i) {
+function confirmGoalMoney(i, isDeposit) {
+  const n = getRaw('money-inp');
+  if(!n || n <= 0) { showToast('Masukkan jumlah yang valid'); return; }
   const g = state.goals[i];
-  const val = prompt('Tarik berapa dari "'+g.name+'"? (Rp)');
-  const n = parseInt(val);
-  if(!n || n <= 0) return;
-  if(n > g.current) { showToast('Dana tidak cukup'); return; }
-  state.goals[i].current -= n;
+  if(!isDeposit && n > g.current) { showToast('Dana tidak cukup'); return; }
+  if(isDeposit) state.goals[i].current += n;
+  else          state.goals[i].current -= n;
+  document.getElementById('money-dialog').remove();
   save(); renderGoals(); syncGoalsToSheets();
-  showToast('Tarik ' + fmt(n) + ' dari ' + g.name);
+  showToast((isDeposit?'Setor ':'Tarik ') + fmt(n) + (isDeposit?' ke ':' dari ') + g.name);
 }
 
 /* ─── GOAL MODAL ─── */
@@ -514,8 +553,8 @@ function selectGoalEmoji(el, e) {
 
 function saveGoal() {
   const name     = document.getElementById('goal-name').value.trim();
-  const target   = parseInt(document.getElementById('goal-target').value);
-  const current  = parseInt(document.getElementById('goal-current').value) || 0;
+  const target   = getRaw('goal-target');
+  const current  = getRaw('goal-current');
   const deadline = document.getElementById('goal-deadline').value.trim();
   if(!name)            { showToast('Masukkan nama tabungan'); return; }
   if(!target||target<=0){ showToast('Masukkan target yang valid'); return; }
@@ -530,13 +569,8 @@ function saveGoal() {
 /* ─── MODAL ─── */
 /* ─── KALKULATOR ─── */
 function formatAmountInput(el) {
-  const raw = el.value.replace(/[^0-9]/g,'');
-  const num = parseInt(raw) || 0;
+  const num = fmtInput(el);
   document.getElementById('tx-amount').value = num;
-  // Update placeholder dengan preview format
-  if(num > 0) {
-    el.setAttribute('placeholder', num.toLocaleString('id-ID'));
-  }
 }
 
 function openModal() {
@@ -559,7 +593,7 @@ function setTxType(t) {
 
 
 async function saveTx() {
-  const amount = parseInt(document.getElementById('tx-amount').value) || 0;
+  const amount = getRaw('tx-amount-input');
   const desc   = document.getElementById('tx-desc').value.trim();
   const cat    = document.getElementById('tx-cat').value;
   const icon   = cat.split(' ')[0] || '💸';
