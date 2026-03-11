@@ -150,6 +150,8 @@ function bootApp() {
   document.getElementById('toggle-hide').classList.add('on'); // selalu hidden saat login
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
   window.addEventListener('offline', ()=>  checkOffline());
+  // Auto load dari Sheets saat buka app
+  if(localStorage.getItem('mm_gs_url')) setTimeout(loadFromSheets, 500);
 }
 
 /* ─── NAV ─── */
@@ -441,7 +443,7 @@ function renderGoals() {
 function deleteGoal(i) {
   if(!confirm('Hapus tabungan "'+state.goals[i].name+'"?')) return;
   state.goals.splice(i,1);
-  save(); renderGoals();
+  save(); renderGoals(); syncGoalsToSheets();
   showToast('Tabungan dihapus');
 }
 
@@ -451,7 +453,7 @@ function depositGoal(i) {
   const n = parseInt(val);
   if(!n || n <= 0) return;
   state.goals[i].current += n;
-  save(); renderGoals();
+  save(); renderGoals(); syncGoalsToSheets();
   showToast('Setor ' + fmt(n) + ' ke ' + g.name);
 }
 
@@ -462,7 +464,7 @@ function withdrawGoal(i) {
   if(!n || n <= 0) return;
   if(n > g.current) { showToast('Dana tidak cukup'); return; }
   state.goals[i].current -= n;
-  save(); renderGoals();
+  save(); renderGoals(); syncGoalsToSheets();
   showToast('Tarik ' + fmt(n) + ' dari ' + g.name);
 }
 
@@ -504,7 +506,7 @@ function saveGoal() {
   state.goals.push({ name, icon:goalEmoji, target, current, deadline, color:'#888' });
   save();
   document.getElementById('goal-overlay').classList.remove('open');
-  renderGoals();
+  renderGoals(); syncGoalsToSheets();
   showToast('Tabungan "'+name+'" ditambahkan');
 }
 
@@ -669,9 +671,10 @@ function saveGsUrl() { localStorage.setItem(GK, document.getElementById('gs-url'
 async function syncSingleTx(tx) {
   const url = localStorage.getItem(GK); if(!url) return;
   try {
-    await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:tx.id,type:tx.type,desc:tx.desc,cat:tx.cat,icon:tx.icon,amount:tx.amount,date:tx.date,time:tx.time})});
-    markSynced(tx.id);
-    showToast('↑ Tersinkron ke Google Sheet');
+    const res = await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({action:'add_transaction',id:tx.id,type:tx.type,desc:tx.desc,cat:tx.cat,icon:tx.icon,amount:tx.amount,date:tx.date,time:tx.time})});
+    const data = await res.json();
+    if(data.status==='ok'||data.status==='duplicate') { markSynced(tx.id); showToast('↑ Tersinkron ke Google Sheet'); }
   } catch(e) {}
 }
 
@@ -685,7 +688,12 @@ async function manualSync() {
   updateSyncUI('syncing');
   let ok=0;
   for(const tx of pending) {
-    try { await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:tx.id,type:tx.type,desc:tx.desc,cat:tx.cat,icon:tx.icon,amount:tx.amount,date:tx.date,time:tx.time})}); markSynced(tx.id); ok++; } catch(e){}
+    try {
+      const res = await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},
+        body:JSON.stringify({action:'add_transaction',id:tx.id,type:tx.type,desc:tx.desc,cat:tx.cat,icon:tx.icon,amount:tx.amount,date:tx.date,time:tx.time})});
+      const d = await res.json();
+      if(d.status==='ok'||d.status==='duplicate'){markSynced(tx.id);ok++;}
+    } catch(e){}
   }
   save(); renderAll(); updateSyncUI(ok===pending.length?'online':'offline');
   showToast(ok>0?`${ok} data berhasil disinkron`:'Sync gagal, cek URL Script');
@@ -694,12 +702,65 @@ async function manualSync() {
 function markSynced(id) { const tx=state.transactions.find(t=>t.id===id); if(tx){tx.synced=true;save();} }
 async function autoSync() { if(state.transactions.filter(t=>!t.synced).length>0) await manualSync(); }
 
+// ─── LOAD DATA DARI SHEETS ───────────────────
+async function loadFromSheets() {
+  const url = localStorage.getItem(GK);
+  if(!url||!navigator.onLine) return;
+  showToast('☁️ Memuat data dari Sheets...');
+  updateSyncUI('syncing');
+  try {
+    const res  = await fetch(url+'?action=get_all');
+    const data = await res.json();
+
+    // Merge transactions: Sheets sebagai sumber utama
+    if(Array.isArray(data.transactions) && data.transactions.length > 0) {
+      const sheetIds = new Set(data.transactions.map(t=>t.id));
+      const localOnly = state.transactions.filter(t=>!sheetIds.has(t.id));
+      state.transactions = [...data.transactions, ...localOnly]
+        .sort((a,b)=>b.date.localeCompare(a.date));
+    }
+
+    // Goals & Budgets dari Sheets
+    if(Array.isArray(data.goals) && data.goals.length > 0)   state.goals   = data.goals;
+    if(Array.isArray(data.budgets) && data.budgets.length > 0) state.budgets = data.budgets;
+
+    save(); renderAll(); updateSyncUI('online');
+    showToast('✓ Data dimuat dari Sheets');
+
+    // Kirim local yang belum sync
+    const pending = state.transactions.filter(t=>!t.synced);
+    if(pending.length > 0) await manualSync();
+  } catch(e) {
+    showToast('Gagal memuat dari Sheets');
+    updateSyncUI('offline');
+  }
+}
+
+async function syncGoalsToSheets() {
+  const url = localStorage.getItem(GK); if(!url) return;
+  try {
+    await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({action:'save_all_goals', goals:state.goals})});
+  } catch(e){}
+}
+
+async function syncBudgetsToSheets() {
+  const url = localStorage.getItem(GK); if(!url) return;
+  try {
+    await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify({action:'save_all_budgets', budgets:state.budgets})});
+  } catch(e){}
+}
+
 async function testConnection() {
   const url = localStorage.getItem(GK);
   if(!url) { showToast('Belum ada URL'); return; }
-  showToast('Mengirim data uji...');
-  try { await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:'test',type:'expense',desc:'Test Koneksi',cat:'💸 Lainnya',icon:'⚡',amount:0,date:new Date().toISOString().slice(0,10),time:'00:00'})}); showToast('Koneksi berhasil!'); }
-  catch(e) { showToast('Gagal: '+e.message); }
+  showToast('Mengecek koneksi...');
+  try {
+    const res  = await fetch(url+'?action=get_transactions');
+    if(res.ok) showToast('✓ Koneksi berhasil!');
+    else showToast('Gagal: status '+res.status);
+  } catch(e) { showToast('Gagal: '+e.message); }
 }
 
 function updateSyncUI(status) {
