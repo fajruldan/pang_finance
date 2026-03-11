@@ -496,8 +496,7 @@ function renderRecap() {
     for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
       const ds=d.toISOString().slice(0,10);
       const HARI=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
-      const dayName = HARI[d.getDay()];
-      tL.push(d.getDate()+'/'+(d.getMonth()+1));
+      tL.push(HARI[d.getDay()]+'/'+d.getDate());
       const dx=txs.filter(t=>t.date===ds);
       tI.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
       tE.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
