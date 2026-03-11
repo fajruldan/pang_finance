@@ -46,14 +46,20 @@
     }
 
     onAuthStateChanged(auth, user => {
+      const loading = document.getElementById('loading-screen');
+      loading.classList.add('hide');
+      setTimeout(() => loading.style.display = 'none', 400);
+
       if (user) {
         localStorage.setItem('xdape_session', '1');
         masukApp();
       } else {
         localStorage.removeItem('xdape_session');
         window._appBooted = false;
-        document.getElementById('pin-screen').style.display = 'flex';
+        const pin = document.getElementById('pin-screen');
+        pin.classList.add('visible');
         document.getElementById('app').classList.remove('visible');
+        setTimeout(() => document.getElementById('login-user')?.focus(), 300);
       }
     });
   </script>
