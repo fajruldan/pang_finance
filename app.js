@@ -240,8 +240,8 @@ const fmtShort = n => n>=1000000?'Rp '+(n/1000000).toFixed(1)+'jt':n>=1000?'Rp '
 /* ─── PERIOD ─── */
 function getDateRange(period) {
   const now = new Date();
-  if(period==='week')  { const d=new Date(now); d.setDate(d.getDate()-6); return {from:d.toISOString().slice(0,10), to:now.toISOString().slice(0,10)}; }
-  if(period==='month') { return {from:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01', to:now.toISOString().slice(0,10)}; }
+  if(period==='week')  { const d=new Date(now); d.setDate(d.getDate()-6); return {from:localDateStr(d), to:localDateStr(now)}; }
+  if(period==='month') { return {from:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01', to:localDateStr(now)}; }
   if(period==='prev')  { const y=now.getMonth()===0?now.getFullYear()-1:now.getFullYear(), m=now.getMonth()===0?12:now.getMonth(); return {from:y+'-'+String(m).padStart(2,'0')+'-01', to:y+'-'+String(m).padStart(2,'0')+'-'+new Date(y,m,0).getDate()}; }
   // Format: 'ym:2026-03' = bulan spesifik
   if(period.startsWith('ym:')) { const [y,m]=period.slice(3).split('-'); return {from:y+'-'+m+'-01', to:y+'-'+m+'-'+new Date(parseInt(y),parseInt(m),0).getDate()}; }
@@ -498,7 +498,7 @@ function renderRecap() {
   donutChart.update();
 
   // Tren chart — label judul dinamis
-  const r = getDateRange(currentRecapPeriod)||{from:'2020-01-01',to:new Date().toISOString().slice(0,10)};
+  const r = getDateRange(currentRecapPeriod)||{from:'2020-01-01',to:localDateStr(new Date())};
   let tL=[],tI=[],tE=[];
   const from=new Date(r.from), to=new Date(r.to);
   const diffDays = (to-from)/86400000;
@@ -559,7 +559,7 @@ function renderRecap() {
 
 /* ─── BUDGET ─── */
 function renderBudgets() {
-  const ym = new Date().toISOString().slice(0,7);
+  const ym = localDateStr(new Date()).slice(0,7);
   document.getElementById('budget-list').innerHTML = state.budgets.map(b => {
     const spent = state.transactions.filter(t=>t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((s,t)=>s+t.amount,0);
     const pct = Math.min(100, Math.round(spent/b.limit*100));
