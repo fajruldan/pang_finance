@@ -491,10 +491,21 @@ function renderRecap() {
   const catMap={};
   txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+t.amount; });
   const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
-  const COLS=['#4ade80','#22c55e','#16a34a','#f87171','#ef4444','#fbbf24','#60a5fa','#a78bfa'];
+  const CAT_COLORS = {
+    '🍔 Makanan':   '#f87171',
+    '🚗 Transport': '#60a5fa',
+    '🛒 Belanja':   '#a78bfa',
+    '💊 Kesehatan': '#34d399',
+    '🎮 Hiburan':   '#f97316',
+    '📚 Pendidikan':'#facc15',
+    '🏠 Rumah':     '#22d3ee',
+    '💼 Gaji':      '#4ade80',
+    '💸 Lainnya':   '#e879f9',
+  };
+  const COLS=['#f87171','#60a5fa','#a78bfa','#34d399','#f97316','#facc15','#22d3ee','#4ade80','#e879f9','#fb923c'];
   donutChart.data.labels=cats;
   donutChart.data.datasets[0].data=cats.map(c=>catMap[c]);
-  donutChart.data.datasets[0].backgroundColor=cats.map((_,i)=>COLS[i%COLS.length]);
+  donutChart.data.datasets[0].backgroundColor=cats.map((c,i)=>CAT_COLORS[c]||COLS[i%COLS.length]);
   donutChart.update();
 
   // Tren chart — label judul dinamis
