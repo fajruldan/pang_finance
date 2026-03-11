@@ -299,9 +299,9 @@ function deleteTx(id) {
   if(old) old.remove();
   const div = document.createElement('div');
   div.id = 'del-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:flex-end;justify-content:center;';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `
-    <div style="background:var(--surface);border-radius:20px 20px 0 0;padding:24px;width:100%;max-width:480px;border-top:1px solid var(--border);">
+    <div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);">
       <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">Hapus Transaksi?</div>
       <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${tx.desc} · ${fmt(tx.amount)}</div>
       <div style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:20px;opacity:.7;">Apakah Anda yakin ingin menghapus data ini?<br>Data yang dihapus tidak bisa dikembalikan.</div>
@@ -658,7 +658,7 @@ function renderGoals() {
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="goal-pct">${pct}%</div>
-          <button class="goal-del" onclick="deleteGoal(${i})">Hapus</button>
+          <button class="goal-del-btn" onclick="event.stopPropagation();deleteGoal(${i})" title="Hapus tabungan">⋯</button>
         </div>
       </div>
       <div class="goal-track" style="margin:10px 0 6px;">
@@ -677,9 +677,33 @@ function renderGoals() {
 }
 
 function deleteGoal(i) {
-  if(!confirm('Hapus tabungan "'+state.goals[i].name+'"?')) return;
-  state.goals.splice(i,1);
-  save(); renderGoals(); syncGoalsToSheets();
+  const g = state.goals[i];
+  const old = document.getElementById('del-dialog');
+  if(old) old.remove();
+  const div = document.createElement('div');
+  div.id = 'del-dialog';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.innerHTML = `
+    <div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);">
+      <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">Hapus Tabungan?</div>
+      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${g.icon} ${g.name}</div>
+      <div style="text-align:center;font-size:12px;color:var(--muted);margin-bottom:20px;opacity:.7;">Apakah Anda yakin ingin menghapus data ini?<br>Data yang dihapus tidak bisa dikembalikan.</div>
+      <div style="display:flex;gap:10px;">
+        <button onclick="document.getElementById('del-dialog').remove()"
+          style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
+        <button onclick="confirmDeleteGoal(${i})"
+          style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+}
+
+function confirmDeleteGoal(i) {
+  state.goals.splice(i, 1);
+  save();
+  document.getElementById('del-dialog')?.remove();
+  renderGoals();
+  syncGoalsToSheets();
   showToast('Tabungan dihapus');
 }
 
@@ -697,9 +721,9 @@ function openGoalMoneyDialog(i, isDeposit) {
 
   const div = document.createElement('div');
   div.id = 'money-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:flex-end;justify-content:center;';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `
-    <div style="background:var(--surface);border-radius:20px 20px 0 0;padding:24px;width:100%;max-width:480px;border-top:1px solid var(--border);">
+    <div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);">
       <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${label}</div>
       <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:16px;">${g.name}</div>
       <input id="money-inp" type="text" inputmode="numeric"
