@@ -3,39 +3,29 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>x-dape</title>
+<title>MyMoney</title>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="stylesheet" href="style.css"/>
 </head>
 <body>
 
-<!-- PIN SCREEN -->
+<!-- LOGIN SCREEN -->
 <div id="pin-screen">
-  <div class="pin-logo">x-<em>dape</em></div>
-  <div id="pin-title-text" class="pin-title">Masukkan PIN</div>
-  <div class="pin-dots" id="pin-dots">
-    <div class="pin-dot" id="pd0"></div>
-    <div class="pin-dot" id="pd1"></div>
-    <div class="pin-dot" id="pd2"></div>
-    <div class="pin-dot" id="pd3"></div>
+  <div class="pin-logo">My<em>Money</em></div>
+  <div class="pin-title">Silakan masuk untuk melanjutkan</div>
+  <div class="login-form">
+    <div class="login-field">
+      <label class="login-label">Username</label>
+      <input class="login-input" id="login-user" type="text" placeholder="Username" autocomplete="username"/>
+    </div>
+    <div class="login-field">
+      <label class="login-label">Password</label>
+      <input class="login-input" id="login-pass" type="password" placeholder="Password" autocomplete="current-password" onkeydown="if(event.key==='Enter') doLogin()"/>
+    </div>
+    <div id="login-error" class="login-error"></div>
+    <button class="login-btn" onclick="doLogin()">Masuk</button>
   </div>
-  <div class="pin-keypad">
-    <div class="pin-key" onclick="pinPress('1')">1</div>
-    <div class="pin-key" onclick="pinPress('2')">2</div>
-    <div class="pin-key" onclick="pinPress('3')">3</div>
-    <div class="pin-key" onclick="pinPress('4')">4</div>
-    <div class="pin-key" onclick="pinPress('5')">5</div>
-    <div class="pin-key" onclick="pinPress('6')">6</div>
-    <div class="pin-key" onclick="pinPress('7')">7</div>
-    <div class="pin-key" onclick="pinPress('8')">8</div>
-    <div class="pin-key" onclick="pinPress('9')">9</div>
-    <div class="pin-key empty"></div>
-    <div class="pin-key" onclick="pinPress('0')">0</div>
-    <div class="pin-key del" onclick="pinDel()">⌫</div>
-  </div>
-  <div id="pin-setup-hint" style="display:none;font-size:11px;color:var(--muted);text-align:center;max-width:200px;line-height:1.6;">Buat PIN 4 digit untuk keamanan data kamu</div>
-  <div class="pin-skip" id="pin-skip" onclick="skipPin()">Lewati</div>
 </div>
 
 <!-- APP -->
@@ -43,7 +33,7 @@
 
   <!-- SIDEBAR -->
   <nav class="sidebar">
-    <div class="sidebar-logo">x-<em>dape</em></div>
+    <div class="sidebar-logo">My<em>Money</em></div>
     <div class="sidebar-nav">
       <div class="sidebar-item active" id="snav-home"     onclick="goScreen('home')">    <span class="s-icon">🏠</span> Beranda</div>
       <div class="sidebar-item"        id="snav-recap"    onclick="goScreen('recap')">   <span class="s-icon">📊</span> Rekap</div>
@@ -278,9 +268,8 @@
 
         <div class="settings-section">
           <div class="settings-head">Keamanan</div>
-          <div class="settings-item" onclick="changePIN()">
-            <div class="settings-left"><span class="s-item-ico">🔑</span><div><div class="s-item-text">Ubah PIN</div><div class="s-item-sub">PIN 4 digit untuk buka aplikasi</div></div></div>
-            <span class="s-arrow">→</span>
+          <div class="settings-item">
+            <div class="settings-left"><span class="s-item-ico">👤</span><div><div class="s-item-text">Akun</div><div class="s-item-sub">xdape</div></div></div>
           </div>
           <div class="settings-item">
             <div class="settings-left"><span class="s-item-ico">👁</span><div><div class="s-item-text">Sembunyikan Saldo</div><div class="s-item-sub">Tersembunyi saat buka app</div></div></div>
@@ -336,7 +325,31 @@
     </div>
     <div class="form-group">
       <label class="form-label">Jumlah</label>
-      <input type="number" class="big-amt" id="tx-amount" placeholder="0" inputmode="numeric"/>
+      <!-- Display formatted -->
+      <div class="amount-display" id="amount-display" onclick="focusCalc()">Rp 0</div>
+      <input type="hidden" id="tx-amount"/>
+      <!-- Mini Kalkulator -->
+      <div class="calc-wrap" id="calc-wrap">
+        <div class="calc-expr" id="calc-expr">0</div>
+        <div class="calc-grid">
+          <div class="calc-btn" onclick="calcPress('7')">7</div>
+          <div class="calc-btn" onclick="calcPress('8')">8</div>
+          <div class="calc-btn" onclick="calcPress('9')">9</div>
+          <div class="calc-btn calc-op" onclick="calcPress('+')">+</div>
+          <div class="calc-btn" onclick="calcPress('4')">4</div>
+          <div class="calc-btn" onclick="calcPress('5')">5</div>
+          <div class="calc-btn" onclick="calcPress('6')">6</div>
+          <div class="calc-btn calc-op" onclick="calcPress('-')">−</div>
+          <div class="calc-btn" onclick="calcPress('1')">1</div>
+          <div class="calc-btn" onclick="calcPress('2')">2</div>
+          <div class="calc-btn" onclick="calcPress('3')">3</div>
+          <div class="calc-btn calc-op" onclick="calcPress('×')">×</div>
+          <div class="calc-btn calc-zero" onclick="calcPress('0')">0</div>
+          <div class="calc-btn" onclick="calcPress('000')">000</div>
+          <div class="calc-btn calc-op" onclick="calcDel()">⌫</div>
+          <div class="calc-btn calc-eq" onclick="calcEqual()">=</div>
+        </div>
+      </div>
     </div>
     <div class="form-group">
       <label class="form-label">Keterangan</label>
