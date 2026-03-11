@@ -240,7 +240,7 @@ function setFilter(el, f) {
 }
 
 /* ─── CHARTS ─── */
-const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:'#555', font:{size:11,family:'Arial'} } } } });
+const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:'#cccccc', font:{size:12,family:'Arial'} } } } });
 
 function initCharts() {
   const ctx = document.getElementById('main-chart').getContext('2d');
@@ -248,10 +248,13 @@ function initCharts() {
   mainChart = new Chart(ctx, {
     type:'bar',
     data:{ labels:d.labels, datasets:[
-      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.5)',  borderRadius:4, borderSkipped:false },
-      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.5)', borderRadius:4, borderSkipped:false }
+      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false },
+      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false }
     ]},
-    options:{ ...chartBase(), scales:{ y:{display:false}, x:{ grid:{display:false}, ticks:{color:'#444',font:{size:10}} } } }
+    options:{ ...chartBase(), scales:{
+      y:{ display:false },
+      x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} }, offset:true }
+    }}
   });
 
   donutChart = new Chart(document.getElementById('donut-chart').getContext('2d'), {
@@ -261,7 +264,7 @@ function initCharts() {
       responsive: true,
       maintainAspectRatio: false,
       cutout:'68%',
-      plugins:{ legend:{ position:'bottom', labels:{color:'#888',font:{size:11,family:'Arial'},padding:14,boxWidth:10} } }
+      plugins:{ legend:{ position:'bottom', labels:{color:'#cccccc',font:{size:12,family:'Arial'},padding:14,boxWidth:10} } }
     }
   });
 
@@ -272,8 +275,8 @@ function initCharts() {
       { label:'Pemasukan',  data:[], borderColor:'#4ade80', tension:.4, fill:true, backgroundColor:'rgba(74,222,128,.04)',  pointRadius:2, pointBackgroundColor:'#4ade80' }
     ]},
     options:{ ...chartBase(), scales:{
-      y:{ grid:{color:'rgba(255,255,255,.03)'}, ticks:{color:'#444',font:{size:10},callback:v=>fmtShort(v)} },
-      x:{ grid:{display:false}, ticks:{color:'#444',font:{size:10}} }
+      y:{ grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'#cccccc',font:{size:11},callback:v=>fmtShort(v)} },
+      x:{ grid:{display:false}, ticks:{color:'#cccccc',font:{size:11}}, offset:true }
     }}
   });
 }
