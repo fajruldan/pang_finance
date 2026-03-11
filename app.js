@@ -116,28 +116,39 @@ function saveChangePass() {
 const SESSION_KEY = 'xdape_session';
 
 function initPin() {
-  if(localStorage.getItem(SESSION_KEY) === '1') {
-    unlockApp();
-    return;
-  }
+  // Session dihandle Firebase onAuthStateChanged di index.html
   setTimeout(() => {
     const u = document.getElementById('login-user');
     if(u) u.focus();
   }, 100);
 }
 
-function doLogin() {
-  const user = (document.getElementById('login-user').value || '').trim();
-  const pass = (document.getElementById('login-pass').value || '');
-  const errEl = document.getElementById('login-error');
-  if(user === CREDENTIALS.user && pass === CREDENTIALS.pass) {
-    errEl.textContent = '';
-    localStorage.setItem(SESSION_KEY, '1');
-    unlockApp();
-  } else {
-    errEl.textContent = 'Username atau password salah';
+async function doLogin() {
+  const userInput = (document.getElementById('login-user').value || '').trim();
+  const pass      = (document.getElementById('login-pass').value || '');
+  const errEl     = document.getElementById('login-error');
+  const btn       = document.querySelector('.login-btn');
+
+  if(!userInput || !pass) { errEl.textContent = 'Isi username dan password'; return; }
+  errEl.textContent = '';
+  btn.textContent   = 'Masuk...';
+  btn.disabled      = true;
+
+  try {
+    const email = usernameToEmail(userInput);
+    await window._fbSignIn(email, pass);
+    // Sukses → onAuthStateChanged di index.html yang handle masuk app
+  } catch(e) {
+    console.error('Login error:', e.code, e.message);
+    let msg = 'Username atau password salah';
+    if(e.code === 'auth/too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
+    if(e.code === 'auth/network-request-failed') msg = 'Tidak ada koneksi internet';
+    errEl.textContent = msg;
     document.getElementById('login-pass').value = '';
     document.getElementById('login-pass').focus();
+  } finally {
+    btn.textContent = 'Masuk';
+    btn.disabled    = false;
   }
 }
 
