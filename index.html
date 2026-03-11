@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>x-dape</title>
 <link rel="icon" href="/logo.png" type="image/png" />
-
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -111,10 +110,10 @@
             <span class="qb-label">Lihat</span>
             <div class="qb-text">Rekap</div>
           </div>
-          <div class="quick-btn" onclick="manualSync()">
-            <div class="qb-icon">🔄</div>
-            <span class="qb-label">Sync ke</span>
-            <div class="qb-text">Google Sheet</div>
+          <div class="quick-btn" onclick="loadFromSheets()">
+            <div class="qb-icon">☁️</div>
+            <span class="qb-label">Muat Ulang</span>
+            <div class="qb-text">Dari Sheets</div>
           </div>
           <div class="quick-btn" onclick="goScreen('settings')">
             <div class="qb-icon">⚙️</div>
@@ -157,16 +156,13 @@
 
         <div class="recap-summary" id="recap-summary"></div>
 
-        <!-- Desktop: 2 kolom | Mobile: 1 kolom -->
         <div class="recap-grid">
-          <!-- Kiri: donut -->
           <div class="sec">
             <div class="sec-hd"><span class="sec-title">Per Kategori</span></div>
             <div class="chart-wrap donut-wrap">
               <canvas id="donut-chart"></canvas>
             </div>
           </div>
-          <!-- Kanan: tren -->
           <div class="sec">
             <div class="sec-hd"><span class="sec-title">Tren Harian</span></div>
             <div class="chart-wrap">
@@ -271,11 +267,12 @@
             <div class="gs-note">Deploy script sebagai Web App, paste URL di sini.</div>
           </div>
           <div class="settings-item" onclick="testConnection()">
-            <div class="settings-left"><span class="s-item-ico">🧪</span><div><div class="s-item-text">Test Koneksi</div><div class="s-item-sub">Kirim data uji ke Google Sheet</div></div></div>
+            <div class="settings-left"><span class="s-item-ico">🧪</span><div><div class="s-item-text">Test Koneksi</div><div class="s-item-sub">Cek koneksi ke Google Sheets</div></div></div>
             <span class="s-arrow">→</span>
           </div>
           <div class="settings-item" onclick="loadFromSheets()">
             <div class="settings-left"><span class="s-item-ico">☁️</span><div><div class="s-item-text">Muat dari Sheets</div><div class="s-item-sub">Load semua data dari Google Sheets</div></div></div>
+            <span class="s-arrow">→</span>
           </div>
           <div class="settings-item" onclick="manualSync()">
             <div class="settings-left"><span class="s-item-ico">🔄</span><div><div class="s-item-text">Sync Sekarang</div><div class="s-item-sub" id="pending-sync-label">Tidak ada data pending</div></div></div>
@@ -325,13 +322,13 @@
     <div class="nav-item"        id="mnav-history"  onclick="goScreen('history')"> <span class="nav-icon">📋</span><span class="nav-label">Riwayat</span></div>
     <div class="nav-item"        id="mnav-budget"   onclick="goScreen('budget')">  <span class="nav-icon">🎯</span><span class="nav-label">Budget</span></div>
     <div class="nav-item"        id="mnav-goals"    onclick="goScreen('goals')">   <span class="nav-icon">💰</span><span class="nav-label">Tabungan</span></div>
-    <div class="nav-item"        id="mnav-settings" onclick="goScreen('settings')"><span class="nav-icon">⚙️</span><span class="nav-label">Setting</span></div>
+    <div class="nav-item"        id="mnav-settings" onclick="goScreen('settings')"><span class="nav-icon">⚙️</span><span class="nav-label">Pengaturan</span></div>
   </nav>
 
   <button class="fab" onclick="openModal()">+</button>
 </div>
 
-<!-- MODAL -->
+<!-- MODAL TRANSAKSI -->
 <div class="overlay" id="tx-overlay" onclick="closeOverlay(event,'tx-overlay')">
   <div class="modal">
     <div class="modal-handle"></div>
@@ -342,31 +339,10 @@
     </div>
     <div class="form-group">
       <label class="form-label">Jumlah</label>
-      <!-- Display formatted -->
-      <div class="amount-display" id="amount-display" onclick="focusCalc()">Rp 0</div>
+      <input class="form-input" id="tx-amount-input" type="number" inputmode="numeric"
+        placeholder="0" oninput="formatAmountInput(this)"
+        style="font-size:22px;font-weight:bold;letter-spacing:1px;"/>
       <input type="hidden" id="tx-amount"/>
-      <!-- Mini Kalkulator -->
-      <div class="calc-wrap" id="calc-wrap">
-        <div class="calc-expr" id="calc-expr">0</div>
-        <div class="calc-grid">
-          <div class="calc-btn" onclick="calcPress('7')">7</div>
-          <div class="calc-btn" onclick="calcPress('8')">8</div>
-          <div class="calc-btn" onclick="calcPress('9')">9</div>
-          <div class="calc-btn calc-op" onclick="calcPress('+')">+</div>
-          <div class="calc-btn" onclick="calcPress('4')">4</div>
-          <div class="calc-btn" onclick="calcPress('5')">5</div>
-          <div class="calc-btn" onclick="calcPress('6')">6</div>
-          <div class="calc-btn calc-op" onclick="calcPress('-')">−</div>
-          <div class="calc-btn" onclick="calcPress('1')">1</div>
-          <div class="calc-btn" onclick="calcPress('2')">2</div>
-          <div class="calc-btn" onclick="calcPress('3')">3</div>
-          <div class="calc-btn calc-op" onclick="calcPress('×')">×</div>
-          <div class="calc-btn calc-zero" onclick="calcPress('0')">0</div>
-          <div class="calc-btn" onclick="calcPress('000')">000</div>
-          <div class="calc-btn calc-op" onclick="calcDel()">⌫</div>
-          <div class="calc-btn calc-eq" onclick="calcEqual()">=</div>
-        </div>
-      </div>
     </div>
     <div class="form-group">
       <label class="form-label">Keterangan</label>
@@ -385,10 +361,6 @@
         <option>💼 Gaji</option>
         <option>💸 Lainnya</option>
       </select>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Ikon</label>
-      <div class="emoji-row" id="emoji-row"></div>
     </div>
     <button class="submit-btn" onclick="saveTx()">Simpan</button>
   </div>
