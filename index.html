@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>x-dape</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- PIN SCREEN -->
+<div id="pin-screen">
+  <div class="pin-logo">x-<em>dape</em></div>
+  <div id="pin-title-text" class="pin-title">Masukkan PIN</div>
+  <div class="pin-dots" id="pin-dots">
+    <div class="pin-dot" id="pd0"></div>
+    <div class="pin-dot" id="pd1"></div>
+    <div class="pin-dot" id="pd2"></div>
+    <div class="pin-dot" id="pd3"></div>
+  </div>
+  <div class="pin-keypad">
+    <div class="pin-key" onclick="pinPress('1')">1</div>
+    <div class="pin-key" onclick="pinPress('2')">2</div>
+    <div class="pin-key" onclick="pinPress('3')">3</div>
+    <div class="pin-key" onclick="pinPress('4')">4</div>
+    <div class="pin-key" onclick="pinPress('5')">5</div>
+    <div class="pin-key" onclick="pinPress('6')">6</div>
+    <div class="pin-key" onclick="pinPress('7')">7</div>
+    <div class="pin-key" onclick="pinPress('8')">8</div>
+    <div class="pin-key" onclick="pinPress('9')">9</div>
+    <div class="pin-key empty"></div>
+    <div class="pin-key" onclick="pinPress('0')">0</div>
+    <div class="pin-key del" onclick="pinDel()">⌫</div>
+  </div>
+  <div id="pin-setup-hint" style="display:none;font-size:11px;color:var(--muted);text-align:center;max-width:200px;line-height:1.6;">Buat PIN 4 digit untuk keamanan data kamu</div>
+  <div class="pin-skip" id="pin-skip" onclick="skipPin()">Lewati</div>
+</div>
+
+<!-- APP -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">x-<em>dape</em></div>
+    <div class="sidebar-nav">
+      <div class="sidebar-item active" id="snav-home"     onclick="goScreen('home')">    <span class="s-icon">🏠</span> Beranda</div>
+      <div class="sidebar-item"        id="snav-recap"    onclick="goScreen('recap')">   <span class="s-icon">📊</span> Rekap</div>
+      <div class="sidebar-item"        id="snav-history"  onclick="goScreen('history')"> <span class="s-icon">📋</span> Riwayat</div>
+      <div class="sidebar-item"        id="snav-budget"   onclick="goScreen('budget')">  <span class="s-icon">🎯</span> Budget</div>
+      <div class="sidebar-item"        id="snav-goals"    onclick="goScreen('goals')">   <span class="s-icon">💰</span> Tabungan</div>
+      <div class="sidebar-item"        id="snav-settings" onclick="goScreen('settings')"><span class="s-icon">⚙️</span> Pengaturan</div>
+    </div>
+    <div class="sidebar-foot">
+      <div class="sync-pill" onclick="manualSync()">
+        <div class="sync-dot" id="sidebar-sync-dot"></div>
+        <span id="sidebar-sync-label" style="font-size:12px;color:var(--sub);">Tersinkron</span>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main-content">
+    <div class="offline-bar" id="offline-bar">📡 Offline — data akan disinkron saat online</div>
+
+    <!-- TOPBAR mobile -->
+    <div class="topbar">
+      <div class="tlogo">My<em>Money</em></div>
+      <div class="topbar-right">
+        <span style="font-size:16px;cursor:pointer;color:var(--muted);" id="mob-sync-icon" onclick="manualSync()">🔄</span>
+        <div class="avatar" onclick="showToast('👤 Akun')">A</div>
+      </div>
+    </div>
+
+    <!-- HOME -->
+    <div class="screen active" id="screen-home">
+      <div class="page">
+        <div class="sync-banner hidden" id="sync-banner" onclick="manualSync()">
+          ⚠ <span id="sync-banner-txt">Ada data yang belum tersinkron.</span>
+        </div>
+
+        <div class="balance-hero">
+          <div class="bal-eyerow">
+            <span class="bal-label">Total Saldo</span>
+            <button class="eye-btn" id="eye-btn" onclick="toggleBalance()">●</button>
+          </div>
+          <div class="bal-amount" id="bal-display"><span id="bal-num">Rp 0</span></div>
+          <div class="bal-stats">
+            <div class="bal-stat">
+              <span class="bs-label">Pemasukan</span>
+              <span class="bs-val inc" id="total-inc">Rp 0</span>
+            </div>
+            <div class="bal-stat">
+              <span class="bs-label">Pengeluaran</span>
+              <span class="bs-val exp" id="total-exp">Rp 0</span>
+            </div>
+            <div class="bal-stat">
+              <span class="bs-label">Pending</span>
+              <span class="bs-val" id="pending-count" style="color:var(--amber)">0</span>
+            </div>
+          </div>
+          <div class="period-row">
+            <div class="period-pill active" onclick="setPeriod(this,'week')">Minggu ini</div>
+            <div class="period-pill"        onclick="setPeriod(this,'month')">Bulan ini</div>
+            <div class="period-pill"        onclick="setPeriod(this,'all')">Semua</div>
+          </div>
+        </div>
+
+        <div class="quick-grid">
+          <div class="quick-btn" onclick="openModal()">
+            <div class="qb-icon">➕</div>
+            <span class="qb-label">Tambah</span>
+            <div class="qb-text">Transaksi</div>
+          </div>
+          <div class="quick-btn" onclick="goScreen('recap')">
+            <div class="qb-icon">📊</div>
+            <span class="qb-label">Lihat</span>
+            <div class="qb-text">Rekap</div>
+          </div>
+          <div class="quick-btn" onclick="manualSync()">
+            <div class="qb-icon">🔄</div>
+            <span class="qb-label">Sync ke</span>
+            <div class="qb-text">Google Sheet</div>
+          </div>
+          <div class="quick-btn" onclick="goScreen('settings')">
+            <div class="qb-icon">⚙️</div>
+            <span class="qb-label">Pengaturan</span>
+            <div class="qb-text">& Akun</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-hd"><span class="sec-title">Arus Kas</span></div>
+          <div class="chart-wrap">
+            <div class="chart-tabs">
+              <div class="chart-tab active" onclick="switchChartPeriod(this,'week')">7 Hari</div>
+              <div class="chart-tab"        onclick="switchChartPeriod(this,'month')">30 Hari</div>
+              <div class="chart-tab"        onclick="switchChartPeriod(this,'year')">12 Bulan</div>
+            </div>
+            <canvas id="main-chart" height="130"></canvas>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-hd">
+            <span class="sec-title">Terbaru</span>
+            <span class="sec-link" onclick="goScreen('history')">Semua →</span>
+          </div>
+          <div class="tx-list" id="home-tx"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECAP -->
+    <div class="screen" id="screen-recap">
+      <div class="page">
+        <div class="page-title">Rekap</div>
+        <div class="recap-tabs">
+          <div class="recap-tab active" onclick="setRecapPeriod(this,'week')">Minggu Ini</div>
+          <div class="recap-tab"        onclick="setRecapPeriod(this,'month')">Bulan Ini</div>
+          <div class="recap-tab"        onclick="setRecapPeriod(this,'prev')">Bulan Lalu</div>
+        </div>
+
+        <div class="recap-summary" id="recap-summary"></div>
+
+        <!-- Desktop: 2 kolom | Mobile: 1 kolom -->
+        <div class="recap-grid">
+          <!-- Kiri: donut -->
+          <div class="sec">
+            <div class="sec-hd"><span class="sec-title">Per Kategori</span></div>
+            <div class="chart-wrap donut-wrap">
+              <canvas id="donut-chart"></canvas>
+            </div>
+          </div>
+          <!-- Kanan: tren -->
+          <div class="sec">
+            <div class="sec-hd"><span class="sec-title">Tren Harian</span></div>
+            <div class="chart-wrap">
+              <canvas id="trend-chart" height="180"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-hd"><span class="sec-title">Detail Transaksi</span></div>
+          <div style="overflow-x:auto;">
+            <table class="recap-table"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Jumlah</th></tr></thead><tbody id="recap-tbody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="screen" id="screen-history">
+      <div class="page">
+        <div class="page-title">Riwayat</div>
+        <div class="search-wrap">
+          <span class="search-ico">⌕</span>
+          <input class="search-input" id="search-input" placeholder="Cari transaksi..." oninput="renderHistory()"/>
+        </div>
+        <div class="filter-row">
+          <div class="filter-pill active" onclick="setFilter(this,'all')">Semua</div>
+          <div class="filter-pill"        onclick="setFilter(this,'income')">Pemasukan</div>
+          <div class="filter-pill"        onclick="setFilter(this,'expense')">Pengeluaran</div>
+          <div class="filter-pill"        onclick="setFilter(this,'pending')">Pending</div>
+        </div>
+        <div class="tx-list" id="history-tx"></div>
+      </div>
+    </div>
+
+    <!-- BUDGET -->
+    <div class="screen" id="screen-budget">
+      <div class="page">
+        <div class="page-title">Budget</div>
+        <div class="card" id="budget-list"></div>
+      </div>
+    </div>
+
+    <!-- GOALS -->
+    <div class="screen" id="screen-goals">
+      <div class="page">
+        <div class="page-title">Tabungan</div>
+        <button class="add-item-btn" onclick="openGoalModal()">+ Tambah Tabungan</button>
+        <div id="goals-list" style="margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <!-- GOAL MODAL -->
+    <div class="overlay" id="goal-overlay" onclick="closeOverlay(event,'goal-overlay')">
+      <div class="modal">
+        <div class="modal-handle"></div>
+        <div class="modal-title">Tambah Tabungan</div>
+        <div class="form-group">
+          <label class="form-label">Nama Tabungan</label>
+          <input class="form-input" id="goal-name" placeholder="Contoh: Laptop Baru"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ikon</label>
+          <div class="emoji-row" id="goal-emoji-row"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Target (Rp)</label>
+          <input type="number" class="form-input" id="goal-target" placeholder="0" inputmode="numeric"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sudah Terkumpul (Rp)</label>
+          <input type="number" class="form-input" id="goal-current" placeholder="0" inputmode="numeric"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Deadline</label>
+          <input class="form-input" id="goal-deadline" placeholder="Contoh: Des 2025"/>
+        </div>
+        <button class="submit-btn" onclick="saveGoal()">Simpan Tabungan</button>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="screen" id="screen-settings">
+      <div class="page">
+        <div class="page-title">Pengaturan</div>
+
+        <div class="settings-section">
+          <div class="settings-head">Google Sheets</div>
+          <div class="card-sm" style="margin-bottom:10px;">
+            <label class="form-label">URL Google Apps Script</label>
+            <input class="gs-input" id="gs-url" placeholder="https://script.google.com/macros/s/.../exec" oninput="saveGsUrl()"/>
+            <div class="gs-note">Deploy script sebagai Web App, paste URL di sini.<br>Body POST: <code>{ type, desc, cat, amount, date, time }</code></div>
+          </div>
+          <div class="settings-item" onclick="testConnection()">
+            <div class="settings-left"><span class="s-item-ico">🧪</span><div><div class="s-item-text">Test Koneksi</div><div class="s-item-sub">Kirim data uji ke Google Sheet</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+          <div class="settings-item" onclick="manualSync()">
+            <div class="settings-left"><span class="s-item-ico">🔄</span><div><div class="s-item-text">Sync Sekarang</div><div class="s-item-sub" id="pending-sync-label">Tidak ada data pending</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-head">Keamanan</div>
+          <div class="settings-item" onclick="changePIN()">
+            <div class="settings-left"><span class="s-item-ico">🔑</span><div><div class="s-item-text">Ubah PIN</div><div class="s-item-sub">PIN 4 digit untuk buka aplikasi</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+          <div class="settings-item">
+            <div class="settings-left"><span class="s-item-ico">👁</span><div><div class="s-item-text">Sembunyikan Saldo</div><div class="s-item-sub">Tersembunyi saat buka app</div></div></div>
+            <div class="toggle" id="toggle-hide" onclick="toggleHideDefault(this)"></div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-head">Apps Script Template</div>
+          <div class="card-sm">
+            <div class="gs-note">Buka <a href="https://script.google.com" target="_blank" style="color:var(--sub);">script.google.com</a>, paste kode ini, deploy sebagai Web App.</div>
+            <pre class="script-block" id="script-template"></pre>
+            <button class="copy-btn" onclick="copyScript()">Salin Script</button>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-head">Data</div>
+          <div class="settings-item" onclick="exportCSV()">
+            <div class="settings-left"><span class="s-item-ico">📥</span><div><div class="s-item-text">Export CSV</div><div class="s-item-sub">Unduh semua transaksi</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+          <div class="settings-item" onclick="clearData()">
+            <div class="settings-left"><span class="s-item-ico">🗑️</span><div><div class="s-item-text" style="color:var(--red);">Hapus Semua Data</div><div class="s-item-sub">Tidak bisa dikembalikan</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" id="mnav-home"     onclick="goScreen('home')">    <span class="nav-icon">🏠</span><span class="nav-label">Beranda</span></div>
+    <div class="nav-item"        id="mnav-recap"    onclick="goScreen('recap')">   <span class="nav-icon">📊</span><span class="nav-label">Rekap</span></div>
+    <div class="nav-item"        id="mnav-history"  onclick="goScreen('history')"> <span class="nav-icon">📋</span><span class="nav-label">Riwayat</span></div>
+    <div class="nav-item"        id="mnav-budget"   onclick="goScreen('budget')">  <span class="nav-icon">🎯</span><span class="nav-label">Budget</span></div>
+    <div class="nav-item"        id="mnav-settings" onclick="goScreen('settings')"><span class="nav-icon">⚙️</span><span class="nav-label">Setting</span></div>
+  </nav>
+
+  <button class="fab" onclick="openModal()">+</button>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="tx-overlay" onclick="closeOverlay(event,'tx-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Transaksi Baru</div>
+    <div class="type-row">
+      <div class="type-btn expense on" id="tb-exp" onclick="setTxType('expense')">− Pengeluaran</div>
+      <div class="type-btn income"     id="tb-inc" onclick="setTxType('income')">+ Pemasukan</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Jumlah</label>
+      <input type="number" class="big-amt" id="tx-amount" placeholder="0" inputmode="numeric"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Keterangan</label>
+      <input class="form-input" id="tx-desc" placeholder="Nama transaksi..."/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Kategori</label>
+      <select class="form-input" id="tx-cat">
+        <option>🍔 Makanan</option>
+        <option>🚗 Transport</option>
+        <option>🛒 Belanja</option>
+        <option>💊 Kesehatan</option>
+        <option>🎮 Hiburan</option>
+        <option>📚 Pendidikan</option>
+        <option>🏠 Rumah</option>
+        <option>💼 Gaji</option>
+        <option>💸 Lainnya</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ikon</label>
+      <div class="emoji-row" id="emoji-row"></div>
+    </div>
+    <button class="submit-btn" onclick="saveTx()">Simpan</button>
+  </div>
+</div>
+
+<div class="toast" id="toast-el"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

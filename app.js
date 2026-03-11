@@ -1,0 +1,660 @@
+/* ─── STORAGE ─── */
+const SK = 'mm_pro_v2', PK = 'mm_pin', GK = 'mm_gs_url', HK = 'mm_hide_bal';
+
+let state = {
+  transactions: [],
+  budgets: [
+    { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
+    { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
+    { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
+    { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
+    { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
+  ],
+  goals: [
+    { name:'Laptop Baru',   icon:'💻', target:15000000, current:9800000,  deadline:'Jun 2025', color:'#888' },
+    { name:'Liburan',       icon:'🏖️', target:8000000,  current:3200000,  deadline:'Des 2025', color:'#aaa' },
+    { name:'Dana Darurat',  icon:'🛡️', target:30000000, current:18500000, deadline:'Des 2025', color:'#ccc' },
+  ]
+};
+
+const save = () => localStorage.setItem(SK, JSON.stringify(state));
+const load = () => { const d = localStorage.getItem(SK); if(d) state = {...state,...JSON.parse(d)}; };
+
+/* ─── PIN ─── */
+let pinBuffer='', pinMode='login', pinNew='';
+
+function initPin() {
+  const stored = localStorage.getItem(PK);
+  if(!stored) {
+    pinMode = 'setup';
+    document.getElementById('pin-title-text').textContent = 'Buat PIN 4 digit';
+    document.getElementById('pin-setup-hint').style.display = 'block';
+    document.getElementById('pin-skip').style.display = 'block';
+  } else {
+    document.getElementById('pin-skip').style.display = 'none';
+  }
+}
+
+function pinPress(d) {
+  if(pinBuffer.length >= 4) return;
+  pinBuffer += d;
+  updatePinDots();
+  if(pinBuffer.length === 4) setTimeout(checkPin, 120);
+}
+function pinDel() { pinBuffer = pinBuffer.slice(0,-1); updatePinDots(); }
+function updatePinDots(err) {
+  for(let i=0;i<4;i++) {
+    const el = document.getElementById('pd'+i);
+    el.className = 'pin-dot'+(i<pinBuffer.length?' filled':'')+(err?' error':'');
+  }
+}
+function checkPin() {
+  if(pinMode==='setup') {
+    if(!pinNew) { pinNew=pinBuffer; pinBuffer=''; document.getElementById('pin-title-text').textContent='Ulangi PIN'; updatePinDots(); }
+    else if(pinBuffer===pinNew) { localStorage.setItem(PK,pinNew); showToast('✓ PIN dibuat'); unlockApp(); }
+    else { pinError('PIN tidak cocok'); pinNew=''; }
+  } else if(pinMode==='login') {
+    if(pinBuffer===localStorage.getItem(PK)) unlockApp();
+    else pinError('PIN salah');
+  } else if(pinMode==='change_old') {
+    if(pinBuffer===localStorage.getItem(PK)) { pinMode='change_new'; pinBuffer=''; document.getElementById('pin-title-text').textContent='PIN baru'; updatePinDots(); }
+    else pinError('PIN lama salah');
+  } else if(pinMode==='change_new') {
+    if(!pinNew) { pinNew=pinBuffer; pinBuffer=''; document.getElementById('pin-title-text').textContent='Konfirmasi PIN baru'; updatePinDots(); }
+    else if(pinBuffer===pinNew) {
+      localStorage.setItem(PK,pinNew); pinNew='';
+      _restoreApp();
+      showToast('✓ PIN diubah'); pinBuffer='';
+    }
+    else { pinError('PIN tidak cocok'); pinNew=''; }
+  }
+}
+function pinError(msg) {
+  updatePinDots(true);
+  document.getElementById('pin-title-text').textContent = msg;
+  setTimeout(()=>{ pinBuffer=''; updatePinDots(); document.getElementById('pin-title-text').textContent=pinMode==='login'?'Masukkan PIN':'Buat PIN'; }, 900);
+}
+function unlockApp() {
+  document.getElementById('pin-screen').style.display='none';
+  document.getElementById('app').classList.add('visible');
+  pinBuffer=''; bootApp();
+}
+function skipPin() {
+  document.getElementById('pin-screen').style.display='none';
+  document.getElementById('app').classList.add('visible');
+  bootApp();
+}
+function changePIN() {
+  pinBuffer=''; pinNew='';
+  document.getElementById('pin-screen').style.display='flex';
+  document.getElementById('app').classList.remove('visible');
+  pinMode = localStorage.getItem(PK) ? 'change_old' : 'setup';
+  document.getElementById('pin-title-text').textContent = localStorage.getItem(PK) ? 'Masukkan PIN lama' : 'Buat PIN baru';
+  document.getElementById('pin-skip').style.display='none';
+  updatePinDots();
+}
+
+function _restoreApp() {
+  document.getElementById('pin-screen').style.display='none';
+  document.getElementById('app').classList.add('visible');
+}
+
+/* ─── BALANCE VISIBILITY ─── */
+// Selalu sembunyikan saldo saat pertama login
+let balHidden = true;
+
+function toggleBalance() {
+  balHidden = !balHidden;
+  applyBalVis();
+}
+function applyBalVis() {
+  document.getElementById('bal-display').classList.toggle('hidden-val', balHidden);
+  document.getElementById('eye-btn').textContent = balHidden ? '🙈' : '🐵';
+  document.querySelectorAll('.bs-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
+  document.querySelectorAll('.tx-amt').forEach(el => el.classList.toggle('hidden-val', balHidden));
+  const t = document.getElementById('toggle-hide');
+  if(t) t.classList.toggle('on', balHidden);
+}
+function toggleHideDefault(el) {
+  el.classList.toggle('on');
+  balHidden = el.classList.contains('on');
+  applyBalVis();
+}
+
+/* ─── BOOT ─── */
+let mainChart, donutChart, trendChart;
+let currentPeriod='week', currentFilter='all', currentRecapPeriod='week';
+let txType='expense', txEmoji='🍔';
+
+const EMOJIS = ['🍔','🚗','☕','🛒','🎮','📚','💊','✈️','🎁','💼','🏠','💰','🍕','🎵','💪','🌟','👗','⚽'];
+const CAT_COLORS = {'🍔 Makanan':'#666','🚗 Transport':'#555','🛒 Belanja':'#777','💊 Kesehatan':'#444','🎮 Hiburan':'#888','📚 Pendidikan':'#666','🏠 Rumah':'#555','💼 Gaji':'#999','💸 Lainnya':'#444'};
+
+function bootApp() {
+  load();
+  applyBalVis();
+  const el = document.getElementById('gs-url');
+  if(el) el.value = localStorage.getItem(GK)||'';
+  buildEmojiRow();
+  renderAll();
+  initCharts();
+  setupScriptTemplate();
+  checkOffline();
+  updateSyncUI();
+  document.getElementById('toggle-hide').classList.add('on'); // selalu hidden saat login
+  window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
+  window.addEventListener('offline', ()=>  checkOffline());
+}
+
+/* ─── NAV ─── */
+function goScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  ['home','recap','history','budget','goals','settings'].forEach(n => {
+    document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
+    document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
+  });
+  if(name==='recap')   renderRecap();
+  if(name==='history') renderHistory();
+  window.scrollTo(0,0);
+}
+
+/* ─── FORMAT ─── */
+const fmt      = n => 'Rp '+Number(n).toLocaleString('id-ID');
+const fmtShort = n => n>=1000000?'Rp '+(n/1000000).toFixed(1)+'jt':n>=1000?'Rp '+(n/1000).toFixed(0)+'rb':'Rp '+n;
+
+/* ─── PERIOD ─── */
+function getDateRange(period) {
+  const now = new Date();
+  if(period==='week')  { const d=new Date(now); d.setDate(d.getDate()-6); return {from:d.toISOString().slice(0,10), to:now.toISOString().slice(0,10)}; }
+  if(period==='month') { return {from:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01', to:now.toISOString().slice(0,10)}; }
+  if(period==='prev')  { const y=now.getMonth()===0?now.getFullYear()-1:now.getFullYear(), m=now.getMonth()===0?12:now.getMonth(); return {from:y+'-'+String(m).padStart(2,'0')+'-01', to:y+'-'+String(m).padStart(2,'0')+'-'+new Date(y,m,0).getDate()}; }
+  return null;
+}
+function filterByPeriod(txs, period) {
+  if(period==='all') return txs;
+  const r = getDateRange(period); if(!r) return txs;
+  return txs.filter(t => t.date>=r.from && t.date<=r.to);
+}
+function setPeriod(el, period) {
+  currentPeriod = period;
+  document.querySelectorAll('.period-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderBalance(); renderHomeTx();
+}
+
+/* ─── RENDER ─── */
+function renderAll() { renderBalance(); renderHomeTx(); renderBudgets(); renderGoals(); renderHistory(); updateSyncUI(); }
+
+function renderBalance() {
+  const txs = filterByPeriod(state.transactions, currentPeriod);
+  const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  document.getElementById('bal-num').textContent = fmt(inc-exp);
+  document.getElementById('total-inc').textContent = fmt(inc);
+  document.getElementById('total-exp').textContent = fmt(exp);
+  document.getElementById('pending-count').textContent = state.transactions.filter(t=>!t.synced).length;
+  applyBalVis();
+}
+
+function txCard(t) {
+  return `<div class="tx-item" onclick="showToast('${t.icon} ${t.desc} — ${fmt(t.amount)}')">
+    <div class="tx-ico">${t.icon}</div>
+    <div class="tx-meta">
+      <div class="tx-name">${t.desc}</div>
+      <div class="tx-sub">${t.date} · ${t.cat}</div>
+    </div>
+    <div class="tx-right">
+      <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</div>
+      <div class="tx-sync${t.synced?' ok':''}">${t.synced?'synced':'pending'}</div>
+    </div>
+  </div>`;
+}
+
+function renderHomeTx() {
+  const txs = filterByPeriod(state.transactions, currentPeriod).slice(0,6);
+  document.getElementById('home-tx').innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Belum ada transaksi</div>';
+}
+
+function renderHistory() {
+  const q = (document.getElementById('search-input')?.value||'').toLowerCase();
+  let txs = [...state.transactions];
+  if(currentFilter==='income')  txs = txs.filter(t=>t.type==='income');
+  if(currentFilter==='expense') txs = txs.filter(t=>t.type==='expense');
+  if(currentFilter==='pending') txs = txs.filter(t=>!t.synced);
+  if(q) txs = txs.filter(t=>t.desc.toLowerCase().includes(q)||t.cat.toLowerCase().includes(q));
+  document.getElementById('history-tx').innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Tidak ada transaksi</div>';
+}
+
+function setFilter(el, f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  renderHistory();
+}
+
+/* ─── CHARTS ─── */
+const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:'#555', font:{size:11,family:'Arial'} } } } });
+
+function initCharts() {
+  const ctx = document.getElementById('main-chart').getContext('2d');
+  const d = getChartData('week');
+  mainChart = new Chart(ctx, {
+    type:'bar',
+    data:{ labels:d.labels, datasets:[
+      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.5)',  borderRadius:4, borderSkipped:false },
+      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.5)', borderRadius:4, borderSkipped:false }
+    ]},
+    options:{ ...chartBase(), scales:{ y:{display:false}, x:{ grid:{display:false}, ticks:{color:'#444',font:{size:10}} } } }
+  });
+
+  donutChart = new Chart(document.getElementById('donut-chart').getContext('2d'), {
+    type:'doughnut',
+    data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderWidth:0, hoverOffset:6 }] },
+    options:{
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout:'68%',
+      plugins:{ legend:{ position:'bottom', labels:{color:'#888',font:{size:11,family:'Arial'},padding:14,boxWidth:10} } }
+    }
+  });
+
+  trendChart = new Chart(document.getElementById('trend-chart').getContext('2d'), {
+    type:'line',
+    data:{ labels:[], datasets:[
+      { label:'Pengeluaran', data:[], borderColor:'#f87171', tension:.4, fill:true, backgroundColor:'rgba(248,113,113,.06)', pointRadius:2, pointBackgroundColor:'#f87171' },
+      { label:'Pemasukan',  data:[], borderColor:'#4ade80', tension:.4, fill:true, backgroundColor:'rgba(74,222,128,.04)',  pointRadius:2, pointBackgroundColor:'#4ade80' }
+    ]},
+    options:{ ...chartBase(), scales:{
+      y:{ grid:{color:'rgba(255,255,255,.03)'}, ticks:{color:'#444',font:{size:10},callback:v=>fmtShort(v)} },
+      x:{ grid:{display:false}, ticks:{color:'#444',font:{size:10}} }
+    }}
+  });
+}
+
+function getChartData(period) {
+  const now = new Date();
+  if(period==='week') {
+    const labels=[],inc=[],exp=[];
+    for(let i=6;i>=0;i--) {
+      const d=new Date(now); d.setDate(d.getDate()-i);
+      const ds=d.toISOString().slice(0,10);
+      labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]);
+      const dx=state.transactions.filter(t=>t.date===ds);
+      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
+      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+    }
+    return {labels,inc,exp};
+  }
+  if(period==='month') {
+    const labels=[],inc=[],exp=[];
+    for(let i=29;i>=0;i--) {
+      const d=new Date(now); d.setDate(d.getDate()-i);
+      const ds=d.toISOString().slice(0,10);
+      labels.push(i%5===0?d.getDate()+'/'+(d.getMonth()+1):'');
+      const dx=state.transactions.filter(t=>t.date===ds);
+      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
+      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+    }
+    return {labels,inc,exp};
+  }
+  const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const inc=new Array(12).fill(0), exp=new Array(12).fill(0);
+  state.transactions.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income')inc[m]+=t.amount;else exp[m]+=t.amount; });
+  return {labels:months,inc,exp};
+}
+
+function switchChartPeriod(el, p) {
+  document.querySelectorAll('.chart-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  const d=getChartData(p);
+  mainChart.data.labels=d.labels;
+  mainChart.data.datasets[0].data=d.inc;
+  mainChart.data.datasets[1].data=d.exp;
+  mainChart.update();
+}
+
+/* ─── RECAP ─── */
+function setRecapPeriod(el, p) {
+  currentRecapPeriod=p;
+  document.querySelectorAll('.recap-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderRecap();
+}
+
+function renderRecap() {
+  const txs = filterByPeriod(state.transactions, currentRecapPeriod);
+  const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+  const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  document.getElementById('recap-summary').innerHTML=`
+    <div class="recap-box"><div class="recap-box-label">Pemasukan</div><div class="recap-box-val" style="color:var(--green)">${fmt(inc)}</div></div>
+    <div class="recap-box"><div class="recap-box-label">Pengeluaran</div><div class="recap-box-val" style="color:var(--red)">${fmt(exp)}</div></div>
+    <div class="recap-box"><div class="recap-box-label">Selisih</div><div class="recap-box-val" style="color:${inc-exp>=0?'var(--green)':'var(--red)'}">${fmt(inc-exp)}</div></div>
+  `;
+  const catMap={};
+  txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+t.amount; });
+  const cats=Object.keys(catMap);
+  const COLS=['#444','#555','#666','#777','#888','#999','#aaa','#bbb'];
+  donutChart.data.labels=cats;
+  donutChart.data.datasets[0].data=cats.map(c=>catMap[c]);
+  donutChart.data.datasets[0].backgroundColor=cats.map((_,i)=>COLS[i%COLS.length]);
+  donutChart.update();
+
+  const r=getDateRange(currentRecapPeriod)||{from:'2020-01-01',to:new Date().toISOString().slice(0,10)};
+  let tL=[],tI=[],tE=[];
+  const from=new Date(r.from), to=new Date(r.to);
+  if((to-from)/(86400000)<=31) {
+    for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
+      const ds=d.toISOString().slice(0,10);
+      tL.push(d.getDate()+'/'+(d.getMonth()+1));
+      const dx=txs.filter(t=>t.date===ds);
+      tI.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
+      tE.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+    }
+  } else {
+    const mI=new Array(12).fill(0),mE=new Array(12).fill(0);
+    txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income')mI[m]+=t.amount;else mE[m]+=t.amount; });
+    tL=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']; tI=mI; tE=mE;
+  }
+  trendChart.data.labels=tL;
+  trendChart.data.datasets[0].data=tE;
+  trendChart.data.datasets[1].data=tI;
+  trendChart.update();
+
+  document.getElementById('recap-tbody').innerHTML = txs.slice().reverse().map(t=>`
+    <tr>
+      <td>${t.date}</td>
+      <td>${t.icon} ${t.desc}</td>
+      <td><span style="font-size:10px;color:var(--muted)">${t.cat}</span></td>
+      <td style="font-family:'Courier New',monospace;font-size:12px;color:${t.type==='income'?'var(--green)':'var(--red)'}">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</td>
+    </tr>
+  `).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Tidak ada data</td></tr>';
+}
+
+/* ─── BUDGET ─── */
+function renderBudgets() {
+  const ym = new Date().toISOString().slice(0,7);
+  document.getElementById('budget-list').innerHTML = state.budgets.map(b => {
+    const spent = state.transactions.filter(t=>t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((s,t)=>s+t.amount,0);
+    const pct = Math.min(100, Math.round(spent/b.limit*100));
+    const warn = pct >= 80;
+    return `<div class="budget-item">
+      <div class="budget-row">
+        <div class="budget-name">${b.icon} ${b.name}</div>
+        <div>
+          <div class="budget-pct" style="color:${warn?'var(--red)':'var(--sub)'}">${pct}%</div>
+          <div class="budget-nums">${fmt(spent)} / ${fmt(b.limit)}</div>
+        </div>
+      </div>
+      <div class="budget-track"><div class="budget-fill" style="width:${pct}%;background:${warn?'var(--red)':b.color}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+/* ─── GOALS ─── */
+function renderGoals() {
+  const el = document.getElementById('goals-list');
+  if(!state.goals.length) {
+    el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 0;font-size:13px;">Belum ada tabungan. Tambah dulu!</div>';
+    return;
+  }
+  el.innerHTML = state.goals.map((g, i) => {
+    const pct = Math.min(100, Math.round(g.current/g.target*100));
+    return `<div class="card" style="margin-bottom:12px;">
+      <div class="goal-row">
+        <div class="goal-info">
+          <span style="font-size:22px;">${g.icon}</span>
+          <div>
+            <div class="goal-name">${g.name}</div>
+            <div class="goal-dead">${g.deadline}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="goal-pct">${pct}%</div>
+          <button class="goal-del" onclick="deleteGoal(${i})">Hapus</button>
+        </div>
+      </div>
+      <div class="goal-track" style="margin:10px 0 6px;">
+        <div class="goal-fill" style="width:${pct}%;background:var(--sub)"></div>
+      </div>
+      <div class="goal-vals" style="margin-bottom:12px;">
+        <span>${fmt(g.current)}</span>
+        <span style="color:var(--muted)">${fmt(g.target)}</span>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="goal-deposit" onclick="depositGoal(${i})">+ Setor Dana</button>
+        <button class="goal-deposit" onclick="withdrawGoal(${i})" style="color:var(--red);">- Tarik Dana</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function deleteGoal(i) {
+  if(!confirm('Hapus tabungan "'+state.goals[i].name+'"?')) return;
+  state.goals.splice(i,1);
+  save(); renderGoals();
+  showToast('Tabungan dihapus');
+}
+
+function depositGoal(i) {
+  const g = state.goals[i];
+  const val = prompt('Setor berapa ke "'+g.name+'"? (Rp)');
+  const n = parseInt(val);
+  if(!n || n <= 0) return;
+  state.goals[i].current += n;
+  save(); renderGoals();
+  showToast('Setor ' + fmt(n) + ' ke ' + g.name);
+}
+
+function withdrawGoal(i) {
+  const g = state.goals[i];
+  const val = prompt('Tarik berapa dari "'+g.name+'"? (Rp)');
+  const n = parseInt(val);
+  if(!n || n <= 0) return;
+  if(n > g.current) { showToast('Dana tidak cukup'); return; }
+  state.goals[i].current -= n;
+  save(); renderGoals();
+  showToast('Tarik ' + fmt(n) + ' dari ' + g.name);
+}
+
+/* ─── GOAL MODAL ─── */
+let goalEmoji = '💰';
+const GOAL_EMOJIS = ['💰','💻','🏖️','🚗','🏠','📱','✈️','🛡️','🎓','💍','🏋️','🎮','📷','🎸','🐶','👶'];
+
+function openGoalModal() {
+  goalEmoji = '💰';
+  buildGoalEmojiRow();
+  document.getElementById('goal-name').value    = '';
+  document.getElementById('goal-target').value  = '';
+  document.getElementById('goal-current').value = '';
+  document.getElementById('goal-deadline').value= '';
+  document.getElementById('goal-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('goal-name').focus(), 300);
+}
+
+function buildGoalEmojiRow() {
+  document.getElementById('goal-emoji-row').innerHTML = GOAL_EMOJIS.map(e =>
+    `<div class="emoji-btn${e===goalEmoji?' on':''}" onclick="selectGoalEmoji(this,'${e}')">${e}</div>`
+  ).join('');
+}
+
+function selectGoalEmoji(el, e) {
+  goalEmoji = e;
+  document.querySelectorAll('#goal-emoji-row .emoji-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+}
+
+function saveGoal() {
+  const name     = document.getElementById('goal-name').value.trim();
+  const target   = parseInt(document.getElementById('goal-target').value);
+  const current  = parseInt(document.getElementById('goal-current').value) || 0;
+  const deadline = document.getElementById('goal-deadline').value.trim();
+  if(!name)            { showToast('Masukkan nama tabungan'); return; }
+  if(!target||target<=0){ showToast('Masukkan target yang valid'); return; }
+  if(!deadline)        { showToast('Masukkan deadline'); return; }
+  state.goals.push({ name, icon:goalEmoji, target, current, deadline, color:'#888' });
+  save();
+  document.getElementById('goal-overlay').classList.remove('open');
+  renderGoals();
+  showToast('Tabungan "'+name+'" ditambahkan');
+}
+
+/* ─── MODAL ─── */
+function openModal() { document.getElementById('tx-overlay').classList.add('open'); setTimeout(()=>document.getElementById('tx-amount').focus(),300); }
+function closeOverlay(e,id) { if(e.target===document.getElementById(id)) document.getElementById(id).classList.remove('open'); }
+
+function setTxType(t) {
+  txType=t;
+  document.getElementById('tb-exp').classList.toggle('on', t==='expense');
+  document.getElementById('tb-inc').classList.toggle('on', t==='income');
+}
+
+function buildEmojiRow() {
+  document.getElementById('emoji-row').innerHTML = EMOJIS.map(e=>`
+    <div class="emoji-btn${e===txEmoji?' on':''}" onclick="selectEmoji(this,'${e}')">${e}</div>
+  `).join('');
+}
+function selectEmoji(el,e) {
+  txEmoji=e;
+  document.querySelectorAll('.emoji-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on');
+}
+
+async function saveTx() {
+  const amount = parseInt(document.getElementById('tx-amount').value);
+  const desc   = document.getElementById('tx-desc').value.trim();
+  const cat    = document.getElementById('tx-cat').value;
+  if(!amount||amount<=0) { showToast('Masukkan jumlah yang valid'); return; }
+  if(!desc)              { showToast('Masukkan keterangan'); return; }
+  const now = new Date();
+  const tx = { id:Date.now(), type:txType, desc, cat, icon:txEmoji, amount, date:now.toISOString().slice(0,10), time:now.toTimeString().slice(0,5), synced:false };
+  state.transactions.unshift(tx);
+  save();
+  document.getElementById('tx-overlay').classList.remove('open');
+  document.getElementById('tx-amount').value = '';
+  document.getElementById('tx-desc').value   = '';
+  renderAll();
+  showToast('Disimpan' + (navigator.onLine ? ' — menyinkron...' : ' — sync saat online'));
+  if(navigator.onLine) await syncSingleTx(tx);
+}
+
+/* ─── SYNC ─── */
+function saveGsUrl() { localStorage.setItem(GK, document.getElementById('gs-url').value.trim()); }
+
+async function syncSingleTx(tx) {
+  const url = localStorage.getItem(GK); if(!url) return;
+  try {
+    await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:tx.id,type:tx.type,desc:tx.desc,cat:tx.cat,icon:tx.icon,amount:tx.amount,date:tx.date,time:tx.time})});
+    markSynced(tx.id);
+    showToast('↑ Tersinkron ke Google Sheet');
+  } catch(e) {}
+}
+
+async function manualSync() {
+  const url = localStorage.getItem(GK);
+  if(!url) { showToast('Belum ada URL Script di Pengaturan'); return; }
+  if(!navigator.onLine) { showToast('Tidak ada koneksi'); return; }
+  const pending = state.transactions.filter(t=>!t.synced);
+  if(!pending.length) { showToast('Semua data sudah tersinkron'); return; }
+  showToast('Menyinkronkan '+pending.length+' data...');
+  updateSyncUI('syncing');
+  let ok=0;
+  for(const tx of pending) {
+    try { await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:tx.id,type:tx.type,desc:tx.desc,cat:tx.cat,icon:tx.icon,amount:tx.amount,date:tx.date,time:tx.time})}); markSynced(tx.id); ok++; } catch(e){}
+  }
+  save(); renderAll(); updateSyncUI(ok===pending.length?'online':'offline');
+  showToast(ok>0?`${ok} data berhasil disinkron`:'Sync gagal, cek URL Script');
+}
+
+function markSynced(id) { const tx=state.transactions.find(t=>t.id===id); if(tx){tx.synced=true;save();} }
+async function autoSync() { if(state.transactions.filter(t=>!t.synced).length>0) await manualSync(); }
+
+async function testConnection() {
+  const url = localStorage.getItem(GK);
+  if(!url) { showToast('Belum ada URL'); return; }
+  showToast('Mengirim data uji...');
+  try { await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({id:'test',type:'expense',desc:'Test Koneksi',cat:'💸 Lainnya',icon:'⚡',amount:0,date:new Date().toISOString().slice(0,10),time:'00:00'})}); showToast('Koneksi berhasil!'); }
+  catch(e) { showToast('Gagal: '+e.message); }
+}
+
+function updateSyncUI(status) {
+  const pending = state.transactions.filter(t=>!t.synced).length;
+  const dot   = document.getElementById('sidebar-sync-dot');
+  const label = document.getElementById('sidebar-sync-label');
+  if(!navigator.onLine)    { dot?.setAttribute('class','sync-dot offline'); if(label) label.textContent='Offline'; }
+  else if(status==='syncing') { dot?.setAttribute('class','sync-dot syncing'); if(label) label.textContent='Sinkronisasi...'; }
+  else                     { dot?.setAttribute('class','sync-dot'); if(label) label.textContent=pending>0?`${pending} pending`:'Tersinkron'; }
+  const banner = document.getElementById('sync-banner');
+  if(banner) {
+    banner.classList.toggle('hidden', !(pending>0&&navigator.onLine));
+    document.getElementById('sync-banner-txt').textContent=`${pending} data belum tersinkron ke Google Sheet.`;
+  }
+  const pl = document.getElementById('pending-sync-label');
+  if(pl) pl.textContent = pending>0?`${pending} data belum tersinkron`:'Semua data sudah tersinkron';
+  document.getElementById('pending-count').textContent = pending;
+}
+
+function checkOffline() {
+  document.getElementById('offline-bar').classList.toggle('show', !navigator.onLine);
+  updateSyncUI();
+}
+
+/* ─── SCRIPT TEMPLATE ─── */
+const SCRIPT = `function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var months = ['Januari','Februari','Maret','April','Mei','Juni',
+      'Juli','Agustus','September','Oktober','November','Desember'];
+    var d = new Date(data.date);
+    var year = String(d.getFullYear()).slice(-2);
+    var name = months[d.getMonth()] + ' ' + year;
+    var sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      sheet = ss.insertSheet(name);
+      sheet.appendRow(['ID','Tanggal','Waktu',
+        'Tipe','Keterangan','Kategori','Ikon','Jumlah']);
+    }
+    sheet.appendRow([data.id, data.date, data.time,
+      data.type, data.desc, data.cat,
+      data.icon, data.amount]);
+    return ContentService
+      .createTextOutput(JSON.stringify({status:'ok'}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({error:err.message}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+function setupScriptTemplate() { const el=document.getElementById('script-template'); if(el) el.textContent=SCRIPT; }
+function copyScript() { navigator.clipboard.writeText(SCRIPT).then(()=>showToast('Script disalin')).catch(()=>showToast('Gagal menyalin')); }
+
+/* ─── CSV ─── */
+function exportCSV() {
+  const rows=[['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Ikon','Jumlah','Synced']];
+  state.transactions.forEach(t=>rows.push([t.id,t.date,t.time,t.type,t.desc,t.cat,t.icon,t.amount,t.synced?'ya':'tidak']));
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));
+  a.download='mymoney-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+  showToast('CSV berhasil diunduh');
+}
+
+function clearData() {
+  if(!confirm('Hapus semua data? Tidak bisa dikembalikan.')) return;
+  state.transactions=[];
+  save(); renderAll();
+  showToast('Semua data dihapus');
+}
+
+/* ─── TOAST ─── */
+let _t;
+function showToast(msg) {
+  const el=document.getElementById('toast-el');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(_t); _t=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+/* ─── INIT ─── */
+initPin();
