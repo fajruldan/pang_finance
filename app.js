@@ -353,8 +353,8 @@ async function confirmDeleteTx(id) {
   if(url && navigator.onLine) {
     try {
       await fetch(url, {
-        method:'POST', mode:'no-cors',
-        headers:{'Content-Type':'application/json'},
+        method:'POST',
+        headers:{'Content-Type':'text/plain'},
         body: JSON.stringify({ action:'delete_transaction', id: String(id) })
       });
       showToast('Transaksi dihapus & tersinkron ✓');
