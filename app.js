@@ -156,7 +156,7 @@ function doLogout() {
   localStorage.removeItem(SESSION_KEY);
   if(window._fbSignOut) window._fbSignOut();
   document.getElementById('app').classList.remove('visible');
-  document.getElementById('pin-screen').style.display = 'flex';
+  document.getElementById('pin-screen').classList.add('visible');
   document.getElementById('login-user').value = '';
   document.getElementById('login-pass').value = '';
   document.getElementById('login-error').textContent = '';
@@ -165,13 +165,13 @@ function doLogout() {
 }
 
 function unlockApp() {
-  document.getElementById('pin-screen').style.display = 'none';
+  document.getElementById('pin-screen').classList.remove('visible');
   document.getElementById('app').classList.add('visible');
   bootApp();
 }
 
 function _restoreApp() {
-  document.getElementById('pin-screen').style.display = 'none';
+  document.getElementById('pin-screen').classList.remove('visible');
   document.getElementById('app').classList.add('visible');
 }
 
@@ -863,12 +863,15 @@ async function saveTx() {
   const desc   = document.getElementById('tx-desc').value.trim();
   const cat    = document.getElementById('tx-cat').value;
   const icon   = cat.split(' ')[0] || '💸';
+  const txDateVal = document.getElementById('tx-date').value;
   if(!amount||amount<=0) { showToast('Masukkan jumlah yang valid'); return; }
   if(!desc)              { showToast('Masukkan keterangan'); return; }
+  if(!txDateVal)         { showToast('Pilih tanggal transaksi'); return; }
   const now = new Date();
+  const txDate = txDateVal;
   const tx = { id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
     type:txType, desc, cat, icon, amount,
-    date:localDateStr(now),
+    date: txDate,
     time:now.toTimeString().slice(0,5), synced:false };
   state.transactions.unshift(tx);
   save();
@@ -877,6 +880,7 @@ async function saveTx() {
   if(inp) inp.value = '';
   document.getElementById('tx-amount').value = '';
   document.getElementById('tx-desc').value = '';
+  document.getElementById('tx-date').value = '';
   renderAll();
   showToast('Disimpan' + (navigator.onLine ? ' — menyinkron...' : ' — sync saat online'));
   if(navigator.onLine) await syncSingleTx(tx);
