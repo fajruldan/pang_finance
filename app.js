@@ -584,9 +584,11 @@ function renderRecap() {
   const ymNow=now2.getFullYear()+'-'+String(now2.getMonth()+1).padStart(2,'0');
   const txsMonth=state.transactions.filter(t=>t.date.slice(0,7)===ymNow);
   document.getElementById('recap-tbody').innerHTML = txsMonth.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>
-    '<tr><td style="color:var(--muted);font-size:11px;">'+fmtTanggal(t.date)+'</td><td style="font-size:13px;">'+t.desc+'</td><td style="font-size:10px;color:var(--muted);">'+t.cat+'</td>'
-    +'<td style="font-family:monospace;font-size:16px;text-align:right;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>'
-  ).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;">Tidak ada transaksi bulan ini</td></tr>';
+    '<tr><td style="color:var(--muted);font-size:17px;padding:14px 8px;white-space:nowrap;">'+fmtTanggal(t.date)+'</td>'
+    +'<td style="font-size:18px;font-weight:500;padding:14px 8px;">'+t.desc+'</td>'
+    +'<td style="font-size:17px;color:var(--muted);padding:14px 8px;">'+t.cat+'</td>'
+    +'<td style="font-size:17px;font-weight:600;text-align:right;padding:14px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>'
+  ).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-size:17px;">Tidak ada transaksi bulan ini</td></tr>';
 }
 
 // ─── BUDGET ────────────────────────────────────────────────────────────────
