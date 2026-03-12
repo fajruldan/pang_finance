@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>x-dape</title>
-<link rel="icon" href="/img/logo.png" type="image/png" />
+<link rel="icon" href="/logo.png" type="image/png" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -421,8 +421,8 @@ pre.script-block {
 .recap-box-val { font-family: var(--font-num); font-size: 18px; font-weight: 500; color: #f0f0f0 !important; }
 
 /* Donut chart container — batasi tinggi supaya tidak melar */
-.donut-wrap { position: relative; height: 280px; }
-.donut-wrap canvas { max-height: 280px; }
+.donut-wrap { position: relative; height: 340px; }
+.donut-wrap canvas { max-height: 340px; }
 
 /* 2 kolom di desktop */
 .recap-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 20px; }
@@ -455,10 +455,10 @@ pre.script-block {
   padding: 12px 24px; min-width: 80px;
 }
 .rc-chip-year-only.active { color: var(--sub); }
-.recap-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.recap-table th { text-align: left; padding: 10px 6px; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--border); font-size: 15px; text-transform: uppercase; letter-spacing: .5px; }
+.recap-table { width: 100%; border-collapse: collapse; font-size: 17px; }
+.recap-table th { text-align: left; padding: 12px 8px; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--border); font-size: 16px; text-transform: uppercase; letter-spacing: .5px; }
 .recap-table th:nth-child(2), .recap-table td:nth-child(2) { padding-left: 28px; }
-.recap-table td { padding: 10px 6px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
+.recap-table td { padding: 14px 8px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
 .recap-table tr:last-child td { border-bottom: none; }
 
 /* ─── SEARCH / FILTER ────────────────── */
@@ -1008,7 +1008,7 @@ select.form-input option { background: var(--raised); }
         <div class="sec">
           <div class="sec-hd"><span class="sec-title">Detail Transaksi</span></div>
           <div style="overflow-x:auto;">
-            <table class="recap-table"><thead><tr><th style="width:90px;">Tanggal</th><th>Keterangan</th><th>Kategori</th><th style="text-align:right;width:130px;">Jumlah</th></tr></thead><tbody id="recap-tbody"></tbody></table>
+            <table class="recap-table"><thead><tr><th style="width:110px;">Tanggal</th><th>Keterangan</th><th>Kategori</th><th style="text-align:right;width:160px;">Jumlah</th></tr></thead><tbody id="recap-tbody"></tbody></table>
           </div>
         </div>
       </div>
