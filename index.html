@@ -456,8 +456,12 @@ pre.script-block {
 }
 .rc-chip-year-only.active { color: var(--sub); }
 .recap-table { width: 100%; border-collapse: collapse; font-size: 17px; }
-.recap-table th { text-align: left; padding: 12px 8px; color: var(--muted); font-weight: 400; border-bottom: 1px solid var(--border); font-size: 16px; text-transform: uppercase; letter-spacing: .5px; }
-.recap-table th:nth-child(2), .recap-table td:nth-child(2) { padding-left: 28px; }
+.recap-table th { text-align: left; padding: 12px 8px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); font-size: 17px; text-transform: uppercase; letter-spacing: .5px; }
+.recap-table th:nth-child(2), .recap-table td:nth-child(2) { padding-left: 12px; }
+@media(max-width:600px) {
+  .recap-table th:nth-child(3), .recap-table td:nth-child(3) { display: none; }
+  .recap-table th, .recap-table td { padding: 12px 6px; }
+}
 .recap-table td { padding: 14px 8px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: middle; }
 .recap-table tr:last-child td { border-bottom: none; }
 
@@ -1008,7 +1012,7 @@ select.form-input option { background: var(--raised); }
         <div class="sec">
           <div class="sec-hd"><span class="sec-title">Detail Transaksi</span></div>
           <div style="overflow-x:auto;">
-            <table class="recap-table"><thead><tr><th style="width:110px;">Tanggal</th><th>Keterangan</th><th>Kategori</th><th style="text-align:right;width:160px;">Jumlah</th></tr></thead><tbody id="recap-tbody"></tbody></table>
+            <table class="recap-table"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th style="text-align:right;">Jumlah</th></tr></thead><tbody id="recap-tbody"></tbody></table>
           </div>
         </div>
       </div>
