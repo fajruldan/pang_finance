@@ -4,7 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>x-dape</title>
-<link rel="icon" href="/img/logo.png" type="image/png" />
+<link rel="icon" href="/logo.png" type="image/png" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -817,20 +817,22 @@ select.form-input option { background: var(--raised); }
 
     onAuthStateChanged(auth, user => {
       const loading = document.getElementById('loading-screen');
-      loading.classList.add('hide');
-      setTimeout(() => loading.style.display = 'none', 400);
+      setTimeout(() => {
+        loading.classList.add('hide');
+        setTimeout(() => loading.style.display = 'none', 400);
 
-      if (user) {
-        localStorage.setItem('xdape_session', '1');
-        masukApp();
-      } else {
-        localStorage.removeItem('xdape_session');
-        window._appBooted = false;
-        const pin = document.getElementById('pin-screen');
-        pin.classList.add('visible');
-        document.getElementById('app').classList.remove('visible');
-        setTimeout(() => document.getElementById('login-user')?.focus(), 300);
-      }
+        if (user) {
+          localStorage.setItem('xdape_session', '1');
+          masukApp();
+        } else {
+          localStorage.removeItem('xdape_session');
+          window._appBooted = false;
+          const pin = document.getElementById('pin-screen');
+          pin.classList.add('visible');
+          document.getElementById('app').classList.remove('visible');
+          setTimeout(() => document.getElementById('login-user')?.focus(), 300);
+        }
+      }, 2000);
     });
   </script>
 </head>
@@ -1197,6 +1199,10 @@ select.form-input option { background: var(--raised); }
         <option>💼 Gaji</option>
         <option>💸 Lainnya</option>
       </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tanggal</label>
+      <input class="form-input" id="tx-date" type="date" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
     </div>
     <button class="submit-btn" onclick="saveTx()">Simpan</button>
   </div>
