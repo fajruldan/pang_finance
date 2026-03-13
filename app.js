@@ -26,30 +26,21 @@ async function saveUserGsUrl(url) {
 
 // ─── DATE HELPERS ──────────────────────────────────────────────────────────
 function localDateStr(d) {
-  // Tetap pakai 2026 agar sortir data di Sheet & Web akurat (A-Z)
-  const y = d.getFullYear();
-  const m = String(d.getMonth()+1).padStart(2,'0');
-  const dd = String(d.getDate()).padStart(2,'0');
-  return `${y}-${m}-${dd}`; // Hasil: 2026-03-13
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit'
+    }).formatToParts(d);
+    const get = type => parts.find(p=>p.type===type).value;
+    return get('year') + '-' + get('month') + '-' + get('day');
+  } catch(e) {
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
 }
-
 function todayStr() { return localDateStr(new Date()); }
 
+const BULAN_PENDEK  = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const BULAN_PANJANG = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-
-// ─── FORMAT TAMPILAN WEB ───────────────────────────────────────────────────
-function fmtTanggal(ds) {
-  if(!ds || typeof ds !== 'string') return '-';
-  const parts = ds.split('-'); 
-  if(parts.length < 3) return ds;
-  
-  // parts[0] = "2026", parts[1] = "03", parts[2] = "13"
-  const tgl = parseInt(parts[2]);
-  const bulan = BULAN_PANJANG[parseInt(parts[1])] || '';
-  const thn = parts[0].slice(-2); // Ambil 2 angka belakang (26)
-
-  return `${tgl} ${bulan} ${thn}`; // Hasil: 13 Maret 26
-}
 
 // ─── FORMAT INPUT ──────────────────────────────────────────────────────────
 function fmtInput(el) {
