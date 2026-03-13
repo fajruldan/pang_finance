@@ -783,6 +783,27 @@ select.form-input option { background: var(--raised); }
 }
 @keyframes l13 {25%,100%{transform: translateX(calc(var(--s,1)*100%));}}
 
+  /* Taruh ini di bagian paling atas CSS kamu */
+:root {
+  color-scheme: dark; /* Ini kunci buat maksa browser pake kalender dark mode */
+}
+
+/* Styling input tanggal agar lebih elegan di Dark Mode */
+input[type="date"] {
+  background-color: #1e1e1e !important;
+  color: #ffffff !important;
+  border: 1.5px solid #333 !important;
+  padding: 10px;
+  border-radius: 12px;
+  outline: none;
+}
+
+/* Bikin ikon kalender kecil di pojok kanan jadi putih */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}
+
 </style>
 
   <!-- Firebase -->
