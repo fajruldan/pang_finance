@@ -804,6 +804,61 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
 }
 
+  /* --- CUSTOM FLATPICKR DARK & WIDE --- */
+.flatpickr-calendar {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5) !important;
+  color: var(--text) !important;
+  width: 100% !important; /* Membuat lebar mengikuti container JS */
+  max-width: none !important;
+  font-family: var(--font);
+  border-radius: var(--r);
+}
+
+/* Menyesuaikan lebar grid tanggal */
+.flatpickr-innerContainer, .flatpickr-days, .dayContainer {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+}
+
+.dayContainer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+}
+
+.flatpickr-day {
+  flex-basis: 14.28%; /* 100% / 7 hari */
+  max-width: none !important;
+  color: var(--text) !important;
+  border-radius: 8px !important;
+  margin: 2px 0;
+}
+
+.flatpickr-day.selected, .flatpickr-day.selected:hover {
+  background: var(--text) !important;
+  color: var(--bg) !important;
+  border-color: var(--text) !important;
+}
+
+.flatpickr-day:hover {
+  background: var(--raised) !important;
+}
+
+/* Header & Nama Hari */
+.flatpickr-months .flatpickr-month, 
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-weekday {
+  color: var(--text) !important;
+  fill: var(--text) !important;
+}
+
+.flatpickr-current-month input.cur-year {
+  color: inherit;
+}
+
 </style>
 
   <!-- Firebase -->
