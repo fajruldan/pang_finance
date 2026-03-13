@@ -790,6 +790,8 @@ select.form-input option { background: var(--raised); }
     import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword }
       from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc }
+      from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDjWdcxbVXw1YMCFYYdFyxSR0k_ioTZ4oM",
@@ -803,19 +805,44 @@ select.form-input option { background: var(--raised); }
 
     const app  = initializeApp(firebaseConfig);
     const auth = getAuth(app);
+    const db   = getFirestore(app);
 
     window._fbAuth    = auth;
     window._fbSignIn  = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
     window._fbSignOut = () => signOut(auth);
 
-    function masukApp() {
+    // Firestore helpers
+    window._fsGetDoc = async (uid) => {
+      const snap = await getDoc(doc(db, 'users', uid));
+      return snap.exists() ? snap.data() : null;
+    };
+    window._fsSetDoc = async (uid, data) => {
+      await setDoc(doc(db, 'users', uid), data, { merge: true });
+    };
+
+    // Change password (re-auth required)
+    window._fbChangePass = async (oldPass, newPass) => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Tidak ada sesi login');
+      const cred = EmailAuthProvider.credential(user.email, oldPass);
+      await reauthenticateWithCredential(user, cred);
+      await updatePassword(user, newPass);
+    };
+
+    function masukApp(user) {
+      // WAJIB set _fbUid dulu sebelum bootApp, karena load() pakai userStorageKey(_fbUid)
+      window._fbUid   = user.uid;
+      window._fbEmail = user.email;
       document.getElementById('pin-screen').style.display = 'none';
       document.getElementById('app').classList.add('visible');
-      if(!window._appBooted) {
+      if (!window._appBooted) {
         window._appBooted = true;
-        // Tunggu app.js siap
-        if(typeof bootApp === 'function') bootApp();
-        else window.addEventListener('load', () => bootApp && bootApp());
+        // Pastikan app.js sudah loaded
+        if (typeof bootApp === 'function') {
+          bootApp();
+        } else {
+          window.addEventListener('load', () => { if(typeof bootApp === 'function') bootApp(); });
+        }
       }
     }
 
@@ -827,10 +854,12 @@ select.form-input option { background: var(--raised); }
 
         if (user) {
           localStorage.setItem('xdape_session', '1');
-          masukApp();
+          masukApp(user);
         } else {
           localStorage.removeItem('xdape_session');
           window._appBooted = false;
+          window._fbUid     = null;
+          window._fbEmail   = null;
           const pin = document.getElementById('pin-screen');
           pin.classList.add('visible');
           document.getElementById('app').classList.remove('visible');
@@ -1125,7 +1154,7 @@ select.form-input option { background: var(--raised); }
         <div class="settings-section">
           <div class="settings-head">Keamanan</div>
           <div class="settings-item">
-            <div class="settings-left"><span class="s-item-ico">👤</span><div><div class="s-item-text">Akun</div><div class="s-item-sub">xdape</div></div></div>
+            <div class="settings-left"><span class="s-item-ico">👤</span><div><div class="s-item-text">Akun</div><div class="s-item-sub" id="settings-username">-</div></div></div>
           </div>
           <div class="settings-item" onclick="openChangePass()">
             <div class="settings-left"><span class="s-item-ico">🔑</span><div><div class="s-item-text">Ganti Password</div><div class="s-item-sub">Ubah password login</div></div></div>
