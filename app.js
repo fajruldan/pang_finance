@@ -1,6 +1,5 @@
 // ─── FIRESTORE HELPER ───────────────────────────────────────────────────────
-// URL GAS disimpan di Firestore per user, bukan localStorage global
-const FS_GK = 'mm_gs_url'; // fallback localStorage key (legacy)
+const FS_GK = 'mm_gs_url'; 
 
 async function fsGetUserDoc() {
   const uid = window._fbUid;
@@ -17,12 +16,12 @@ async function fsSetUserField(field, value) {
 async function getUserGsUrl() {
   const doc = await fsGetUserDoc();
   if (doc && doc.gasUrl) return doc.gasUrl;
-  return localStorage.getItem(FS_GK) || ''; // fallback legacy
+  return localStorage.getItem(FS_GK) || ''; 
 }
 
 async function saveUserGsUrl(url) {
   await fsSetUserField('gasUrl', url);
-  localStorage.setItem(FS_GK, url); // fallback
+  localStorage.setItem(FS_GK, url); 
 }
 
 // ─── DATE HELPERS ──────────────────────────────────────────────────────────
@@ -53,6 +52,7 @@ function fmtInput(el) {
 }
 function getRaw(id) {
   const el = document.getElementById(id);
+  if(!el) return 0;
   return parseInt((el.dataset.raw) || el.value.replace(/\./g,'').replace(/[^0-9]/g,'')) || 0;
 }
 
@@ -78,14 +78,15 @@ let state = {
 
 const save = () => localStorage.setItem(userStorageKey(SK), JSON.stringify(state));
 const load = () => {
-  // Coba load per-user dulu, fallback ke legacy key
   let d = localStorage.getItem(userStorageKey(SK));
-  if (!d) d = localStorage.getItem(SK); // legacy fallback
+  if (!d) d = localStorage.getItem(SK); 
   if(d) {
     const parsed = JSON.parse(d);
+    // Anti-Undefined Shield
     if(parsed.transactions) {
       const seen = new Set();
       parsed.transactions = parsed.transactions.filter(t => {
+        if(!t) return false;
         const key = t.id || (t.desc + '_' + t.date + '_' + t.amount);
         if(seen.has(key)) return false;
         seen.add(key); return true;
@@ -136,7 +137,7 @@ function initPin() {
 async function doLogin() {
   const userInput = (document.getElementById('login-user').value || '').trim();
   const pass      = (document.getElementById('login-pass').value || '');
-  const errEl     = document.getElementById('login-error');
+  const errEl      = document.getElementById('login-error');
   const btn       = document.querySelector('.login-btn');
   if(!userInput || !pass) { errEl.textContent = 'Isi username dan password'; return; }
   errEl.textContent = '';
@@ -159,7 +160,6 @@ async function doLogin() {
 }
 
 function doLogout() {
-  // Reset state ke default sebelum logout
   state = {
     transactions: [],
     budgets: [
@@ -212,22 +212,17 @@ let currentPeriod='week', currentFilter='all', currentRecapPeriod='week';
 let txType='expense';
 
 async function bootApp() {
-  load(); // load() sekarang aman karena _fbUid sudah di-set sebelum bootApp dipanggil
-
-  // Saldo hidden by default saat buka app
+  load(); 
   balHidden = true;
   applyBalVis();
 
-  // Load GS URL per user dari Firestore
   const gsUrl = await getUserGsUrl();
   const el = document.getElementById('gs-url');
   if(el) el.value = gsUrl;
   initGsUrlDisplay(gsUrl);
 
-  // Tampilkan username di settings
   updateUserInfo();
-
-  initCharts();   // chart harus init dulu sebelum renderAll memanggil updateMainChart
+  initCharts();   
   renderAll();
   setupScriptTemplate();
   checkOffline();
@@ -236,7 +231,6 @@ async function bootApp() {
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
   goScreen(lastScreen);
 
-  // Auto load dari Sheets saat buka app
   if(gsUrl) setTimeout(loadFromSheets, 500);
 
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
@@ -246,10 +240,8 @@ async function bootApp() {
 function updateUserInfo() {
   const email = window._fbEmail || '';
   const username = email.replace('@track.com', '').replace('@', '');
-  // Update di settings
   const sub = document.getElementById('settings-username');
   if(sub) sub.textContent = username || email;
-  // Update avatar
   const avatar = document.querySelector('.avatar');
   if(avatar && username) avatar.textContent = username[0].toUpperCase();
 }
@@ -257,7 +249,9 @@ function updateUserInfo() {
 // ─── NAV ───────────────────────────────────────────────────────────────────
 function goScreen(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('screen-'+name).classList.add('active');
+  const target = document.getElementById('screen-'+name);
+  if(target) target.classList.add('active');
+  
   ['home','recap','history','budget','goals','settings'].forEach(n => {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
@@ -270,10 +264,14 @@ function goScreen(name) {
 
 // ─── FORMAT ────────────────────────────────────────────────────────────────
 const fmt = n => {
-  const abs = Math.abs(Number(n));
+  const num = Number(n) || 0; // Fix NaN/Undefined
+  const abs = Math.abs(num);
   return 'Rp ' + abs.toLocaleString('id-ID');
 };
-const fmtShort = n => n>=1000000?'Rp '+(n/1000000).toFixed(1)+'jt':n>=1000?'Rp '+(n/1000).toFixed(0)+'rb':'Rp '+n;
+const fmtShort = n => {
+  const num = Number(n) || 0;
+  return num>=1000000?'Rp '+(num/1000000).toFixed(1)+'jt':num>=1000?'Rp '+(num/1000).toFixed(0)+'rb':'Rp '+num;
+};
 
 // ─── PERIOD ────────────────────────────────────────────────────────────────
 function getDateRange(period) {
@@ -286,22 +284,31 @@ function getDateRange(period) {
   return null;
 }
 function filterByPeriod(txs, period) {
+  if(!txs) return [];
   if(period==='all') return txs;
   const r = getDateRange(period); if(!r) return txs;
-  return txs.filter(t => t.date>=r.from && t.date<=r.to);
+  return txs.filter(t => t && t.date>=r.from && t.date<=r.to);
 }
 function setPeriod(el, period) {
   currentPeriod = period;
   document.querySelectorAll('.period-pill').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
+  if(el) el.classList.add('active');
   renderBalance(); renderHomeTx(); updateMainChart();
 }
 
 // ─── RENDER ────────────────────────────────────────────────────────────────
-function renderAll() { renderBalance(); renderHomeTx(); renderBudgets(); renderGoals(); renderHistory(); updateSyncUI(); updateMainChart(); }
+function renderAll() { 
+  renderBalance(); 
+  renderHomeTx(); 
+  renderBudgets(); 
+  renderGoals(); 
+  renderHistory(); 
+  updateSyncUI(); 
+  updateMainChart(); 
+}
 
 function updateMainChart() {
-  if(!mainChart) return; // belum diinit
+  if(!mainChart) return; 
   const d = getChartData(currentPeriod === 'all' ? 'year' : currentPeriod === 'month' ? 'month' : 'week');
   mainChart.data.labels = d.labels;
   mainChart.data.datasets[0].data = d.inc;
@@ -311,11 +318,10 @@ function updateMainChart() {
 
 function renderBalance() {
   const txs = filterByPeriod(state.transactions, currentPeriod);
-  const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
-  const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const bal = inc - exp;
 
-  // Tulis angka ke DOM dulu (selalu, tanpa peduli hidden atau tidak)
   const balNum = document.getElementById('bal-num');
   if(balNum) balNum.textContent = fmt(bal);
 
@@ -326,21 +332,27 @@ function renderBalance() {
   if(totalExp) totalExp.textContent = fmt(exp);
 
   const pendingCount = document.getElementById('pending-count');
-  if(pendingCount) pendingCount.textContent = state.transactions.filter(t=>!t.synced).length;
+  if(pendingCount) pendingCount.textContent = state.transactions.filter(t=>t && !t.synced).length;
 
-  // Baru apply blur/visible
   applyBalVis();
 }
 
 function txCard(t) {
+  if(!t) return '';
+  const amount = Number(t.amount) || 0;
+  const icon = t.icon || '💸';
+  const desc = t.desc || 'Tanpa keterangan';
+  const date = t.date ? fmtTanggal(t.date) : '-';
+  const cat = t.cat || 'Lainnya';
+
   return `<div class="tx-item" id="tx-${t.id}">
-    <div class="tx-ico">${t.icon}</div>
+    <div class="tx-ico">${icon}</div>
     <div class="tx-meta">
-      <div class="tx-name">${t.desc}</div>
-      <div class="tx-sub">${fmtTanggal(t.date)} · ${t.cat}</div>
+      <div class="tx-name">${desc}</div>
+      <div class="tx-sub">${date} · ${cat}</div>
     </div>
     <div class="tx-right">
-      <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(t.amount)}</div>
+      <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
       <div class="tx-sync${t.synced?' ok':''}"></div>
     </div>
     <button class="tx-del-btn" onclick="event.stopPropagation();deleteTx('${t.id}')" title="Hapus">⋯</button>
@@ -348,7 +360,7 @@ function txCard(t) {
 }
 
 function deleteTx(id) {
-  const tx = state.transactions.find(t => String(t.id) === String(id));
+  const tx = state.transactions.find(t => t && String(t.id) === String(id));
   if(!tx) return;
   const old = document.getElementById('del-dialog');
   if(old) old.remove();
@@ -358,7 +370,7 @@ function deleteTx(id) {
   div.innerHTML = `
     <div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);">
       <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">Hapus Transaksi?</div>
-      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${tx.desc} · ${fmt(tx.amount)}</div>
+      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${tx.desc || ''} · ${fmt(tx.amount)}</div>
       <div style="display:flex;gap:10px;">
         <button onclick="document.getElementById('del-dialog').remove()"
           style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
@@ -370,7 +382,7 @@ function deleteTx(id) {
 }
 
 async function confirmDeleteTx(id) {
-  state.transactions = state.transactions.filter(t => String(t.id) !== String(id));
+  state.transactions = state.transactions.filter(t => t && String(t.id) !== String(id));
   save();
   document.getElementById('del-dialog')?.remove();
   renderAll();
@@ -378,7 +390,6 @@ async function confirmDeleteTx(id) {
   const url = await getUserGsUrl();
   if(url && navigator.onLine) {
     try {
-      // GAS wajib mode:'no-cors' karena tidak support CORS preflight
       await fetch(url, {
         method: 'POST',
         mode: 'no-cors',
@@ -396,23 +407,26 @@ async function confirmDeleteTx(id) {
 
 function renderHomeTx() {
   const txs = filterByPeriod(state.transactions, currentPeriod).slice(0,6);
-  document.getElementById('home-tx').innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Belum ada transaksi</div>';
+  const container = document.getElementById('home-tx');
+  if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Belum ada transaksi</div>';
 }
 
 function renderHistory() {
   const q = (document.getElementById('search-input')?.value||'').toLowerCase();
   let txs = [...state.transactions];
+  txs = txs.filter(t => t !== null);
   if(currentFilter==='income')  txs = txs.filter(t=>t.type==='income');
   if(currentFilter==='expense') txs = txs.filter(t=>t.type==='expense');
   if(currentFilter==='pending') txs = txs.filter(t=>!t.synced);
-  if(q) txs = txs.filter(t=>t.desc.toLowerCase().includes(q)||t.cat.toLowerCase().includes(q));
-  document.getElementById('history-tx').innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Tidak ada transaksi</div>';
+  if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
+  const container = document.getElementById('history-tx');
+  if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Tidak ada transaksi</div>';
 }
 
 function setFilter(el, f) {
   currentFilter = f;
   document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
-  el.classList.add('active');
+  if(el) el.classList.add('active');
   renderHistory();
 }
 
@@ -420,7 +434,9 @@ function setFilter(el, f) {
 const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:'#cccccc', font:{size:12} } } } });
 
 function initCharts() {
-  const ctx = document.getElementById('main-chart').getContext('2d');
+  const chartEl = document.getElementById('main-chart');
+  if(!chartEl) return;
+  const ctx = chartEl.getContext('2d');
   const d = getChartData('week');
   mainChart = new Chart(ctx, {
     type:'bar',
@@ -457,15 +473,16 @@ function initCharts() {
 
 function getChartData(period) {
   const now = new Date();
+  const txs = state.transactions.filter(t => t !== null);
   if(period==='week') {
     const labels=[],inc=[],exp=[];
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
       labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]);
-      const dx=state.transactions.filter(t=>t.date===ds);
-      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
-      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+      const dx=txs.filter(t=>t.date===ds);
+      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
+      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
     }
     return {labels,inc,exp};
   }
@@ -475,21 +492,21 @@ function getChartData(period) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
       labels.push(i%4===0 ? ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()] : '');
-      const dx=state.transactions.filter(t=>t.date===ds);
-      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
-      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+      const dx=txs.filter(t=>t.date===ds);
+      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
+      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
     }
     return {labels,inc,exp};
   }
   const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const inc=new Array(12).fill(0), exp=new Array(12).fill(0);
-  state.transactions.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income')inc[m]+=t.amount;else exp[m]+=t.amount; });
+  txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income')inc[m]+= (Number(t.amount)||0);else exp[m]+=(Number(t.amount)||0); });
   return {labels:months,inc,exp};
 }
 
 function switchChartPeriod(el, p) {
   document.querySelectorAll('.chart-tab').forEach(t=>t.classList.remove('active'));
-  el.classList.add('active');
+  if(el) el.classList.add('active');
   const d=getChartData(p);
   mainChart.data.labels=d.labels;
   mainChart.data.datasets[0].data=d.inc;
@@ -508,11 +525,11 @@ function setRecapPeriod(el, p) {
   if(ys) ys.style.display = p==='pilih-tahun' ? 'block' : 'none';
   if(p === 'pilih-bulan') {
     buildRecapSelectors();
-    const months = [...new Set(state.transactions.map(t=>t.date.slice(0,7)))].sort().reverse();
+    const months = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
     if(months.length) { currentRecapPeriod = 'ym:' + months[0]; renderRecap(); }
   } else if(p === 'pilih-tahun') {
     buildRecapSelectors();
-    const years = [...new Set(state.transactions.map(t=>t.date.slice(0,4)))].sort().reverse();
+    const years = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
     if(years.length) { currentRecapPeriod = 'yr:' + years[0]; renderRecap(); }
   } else {
     renderRecap();
@@ -520,8 +537,8 @@ function setRecapPeriod(el, p) {
 }
 
 function buildRecapSelectors() {
-  const months = [...new Set(state.transactions.map(t=>t.date.slice(0,7)))].sort().reverse();
-  const years  = [...new Set(state.transactions.map(t=>t.date.slice(0,4)))].sort().reverse();
+  const months = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
+  const years  = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
   const activeYm = currentRecapPeriod.startsWith('ym:') ? currentRecapPeriod.slice(3) : (months[0]||'');
   const activeYr = currentRecapPeriod.startsWith('yr:') ? currentRecapPeriod.slice(3) : (years[0]||'');
 
@@ -533,7 +550,7 @@ function buildRecapSelectors() {
       const [y,mo] = m.split('-');
       const chip = document.createElement('div');
       chip.className = 'rc-chip' + (m===activeYm ? ' active' : '');
-      chip.innerHTML = '<span class="rc-chip-month">' + BULAN_PANJANG[parseInt(mo)] + '</span>';
+      chip.innerHTML = '<span class="rc-chip-month">' + (BULAN_PANJANG[parseInt(mo)] || '') + '</span>';
       chip.addEventListener('click', function() { currentRecapPeriod = 'ym:' + m; buildRecapSelectors(); renderRecap(); });
       container.appendChild(chip);
     });
@@ -554,32 +571,42 @@ function buildRecapSelectors() {
 }
 
 function fmtTanggal(ds) {
-  const [y,m,d] = ds.split('-');
-  return `${parseInt(d)} ${BULAN_PENDEK[parseInt(m)]} ${y}`;
+  if(!ds || typeof ds !== 'string') return '-';
+  const parts = ds.split('-');
+  if(parts.length < 3) return ds;
+  const [y,m,d] = parts;
+  return `${parseInt(d)} ${BULAN_PENDEK[parseInt(m)] || ''} ${y}`;
 }
 
 function renderRecap() {
   buildRecapSelectors();
   if(currentRecapPeriod==='pilih-bulan' || currentRecapPeriod==='pilih-tahun') return;
   const txs = filterByPeriod(state.transactions, currentRecapPeriod);
-  const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
-  const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const sel = inc - exp;
-  document.getElementById('recap-summary').innerHTML=`
-    <div class="recap-box"><div class="recap-box-label">Pemasukan</div><div class="recap-box-val" style="color:var(--green)">${fmt(inc)}</div></div>
-    <div class="recap-box"><div class="recap-box-label">Pengeluaran</div><div class="recap-box-val" style="color:var(--red)">${fmt(exp)}</div></div>
-    <div class="recap-box"><div class="recap-box-label">Selisih</div><div class="recap-box-val" style="color:${sel>=0?'var(--green)':'var(--red)'}">${fmt(sel)}</div></div>
-    <div class="recap-box"><div class="recap-box-label">Transaksi</div><div class="recap-box-val" style="color:var(--sub)">${txs.length}</div></div>
-  `;
+  const summaryEl = document.getElementById('recap-summary');
+  if(summaryEl) {
+    summaryEl.innerHTML=`
+      <div class="recap-box"><div class="recap-box-label">Pemasukan</div><div class="recap-box-val" style="color:var(--green)">${fmt(inc)}</div></div>
+      <div class="recap-box"><div class="recap-box-label">Pengeluaran</div><div class="recap-box-val" style="color:var(--red)">${fmt(exp)}</div></div>
+      <div class="recap-box"><div class="recap-box-label">Selisih</div><div class="recap-box-val" style="color:${sel>=0?'var(--green)':'var(--red)'}">${fmt(sel)}</div></div>
+      <div class="recap-box"><div class="recap-box-label">Transaksi</div><div class="recap-box-val" style="color:var(--sub)">${txs.length}</div></div>
+    `;
+  }
+  
   const catMap={};
-  txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+t.amount; });
+  txs.filter(t=>t && t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
   const CAT_COLORS = {'🍔 Makanan':'#f87171','🚗 Transport':'#60a5fa','🛒 Belanja':'#a78bfa','💊 Kesehatan':'#34d399','🎮 Hiburan':'#f97316','📚 Pendidikan':'#facc15','🏠 Rumah':'#22d3ee','💼 Gaji':'#4ade80','💸 Lainnya':'#e879f9'};
   const COLS=['#f87171','#60a5fa','#a78bfa','#34d399','#f97316','#facc15','#22d3ee','#4ade80','#e879f9','#fb923c'];
-  donutChart.data.labels=cats;
-  donutChart.data.datasets[0].data=cats.map(c=>catMap[c]);
-  donutChart.data.datasets[0].backgroundColor=cats.map((c,i)=>CAT_COLORS[c]||COLS[i%COLS.length]);
-  donutChart.update();
+  
+  if(donutChart) {
+    donutChart.data.labels=cats;
+    donutChart.data.datasets[0].data=cats.map(c=>catMap[c]);
+    donutChart.data.datasets[0].backgroundColor=cats.map((c,i)=>CAT_COLORS[c]||COLS[i%COLS.length]);
+    donutChart.update();
+  }
 
   const r = getDateRange(currentRecapPeriod)||{from:'2020-01-01',to:localDateStr(new Date())};
   let tL=[],tI=[],tE=[];
@@ -587,46 +614,53 @@ function renderRecap() {
   const diffDays = (to-from)/86400000;
 
   let trendTitle = 'Tren Harian';
-  if(currentRecapPeriod.startsWith('ym:')) { const [y,mo]=currentRecapPeriod.slice(3).split('-'); trendTitle='Tren Harian — '+BULAN_PANJANG[parseInt(mo)]; }
+  if(currentRecapPeriod.startsWith('ym:')) { const [y,mo]=currentRecapPeriod.slice(3).split('-'); trendTitle='Tren Harian — '+(BULAN_PANJANG[parseInt(mo)] || ''); }
   else if(currentRecapPeriod.startsWith('yr:')) trendTitle='Tren Per Bulan — '+currentRecapPeriod.slice(3);
   const trendTitleEl = document.getElementById('trend-chart-title');
   if(trendTitleEl) trendTitleEl.textContent = trendTitle;
 
   if(currentRecapPeriod.startsWith('yr:') || diffDays > 60) {
     const mI=new Array(12).fill(0), mE=new Array(12).fill(0);
-    txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income') mI[m]+=t.amount; else mE[m]+=t.amount; });
+    txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income') mI[m]+= (Number(t.amount)||0); else mE[m]+= (Number(t.amount)||0); });
     tL=BULAN_PENDEK.slice(1); tI=mI; tE=mE;
   } else {
     for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
       const ds=localDateStr(d);
       tL.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
       const dx=txs.filter(t=>t.date===ds);
-      tI.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
-      tE.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+      tI.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
+      tE.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
     }
   }
-  trendChart.data.labels=tL;
-  trendChart.data.datasets[0].data=tE;
-  trendChart.data.datasets[1].data=tI;
-  trendChart.update();
+  if(trendChart) {
+    trendChart.data.labels=tL;
+    trendChart.data.datasets[0].data=tE;
+    trendChart.data.datasets[1].data=tI;
+    trendChart.update();
+  }
 
   const now2=new Date();
   const ymNow=now2.getFullYear()+'-'+String(now2.getMonth()+1).padStart(2,'0');
-  const txsMonth=state.transactions.filter(t=>t.date.slice(0,7)===ymNow);
-  document.getElementById('recap-tbody').innerHTML = txsMonth.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>
-    '<tr><td style="color:var(--muted);font-size:17px;padding:14px 8px;white-space:nowrap;">'+fmtTanggal(t.date)+'</td>'
-    +'<td style="font-size:18px;font-weight:500;padding:14px 8px;">'+t.desc+'</td>'
-    +'<td style="font-size:17px;color:var(--muted);padding:14px 8px;">'+t.cat+'</td>'
-    +'<td style="font-size:17px;font-weight:600;text-align:right;padding:14px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>'
-  ).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-size:17px;">Tidak ada transaksi bulan ini</td></tr>';
+  const txsMonth=state.transactions.filter(t=>t && t.date.slice(0,7)===ymNow);
+  const tbody = document.getElementById('recap-tbody');
+  if(tbody) {
+    tbody.innerHTML = txsMonth.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>
+      '<tr><td style="color:var(--muted);font-size:17px;padding:14px 8px;white-space:nowrap;">'+fmtTanggal(t.date)+'</td>'
+      +'<td style="font-size:18px;font-weight:500;padding:14px 8px;">'+(t.desc||'-')+'</td>'
+      +'<td style="font-size:17px;color:var(--muted);padding:14px 8px;">'+(t.cat||'-')+'</td>'
+      +'<td style="font-size:17px;font-weight:600;text-align:right;padding:14px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>'
+    ).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-size:17px;">Tidak ada transaksi bulan ini</td></tr>';
+  }
 }
 
 // ─── BUDGET ────────────────────────────────────────────────────────────────
 function renderBudgets() {
   const ym = localDateStr(new Date()).slice(0,7);
-  document.getElementById('budget-list').innerHTML = state.budgets.map((b, i) => {
-    const spent = state.transactions.filter(t=>t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((s,t)=>s+t.amount,0);
-    const pct = Math.min(100, Math.round(spent/b.limit*100));
+  const container = document.getElementById('budget-list');
+  if(!container) return;
+  container.innerHTML = state.budgets.map((b, i) => {
+    const spent = state.transactions.filter(t=>t && t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((s,t)=>s+(Number(t.amount)||0),0);
+    const pct = Math.min(100, Math.round(spent/(b.limit||1)*100));
     const warn = pct >= 80;
     return `<div class="budget-item">
       <div class="budget-row">
@@ -662,9 +696,8 @@ function editBudgetLimit(i) {
   </div>`;
   document.body.appendChild(div);
   const inp = document.getElementById('budget-limit-inp');
-  // isi nilai sekarang
-  inp.value = b.limit.toLocaleString('id-ID');
-  inp.dataset.raw = b.limit;
+  inp.value = (Number(b.limit)||0).toLocaleString('id-ID');
+  inp.dataset.raw = Number(b.limit)||0;
   setTimeout(() => inp.focus(), 100);
 }
 
@@ -683,17 +716,18 @@ async function confirmEditBudget(i) {
 // ─── GOALS ─────────────────────────────────────────────────────────────────
 function renderGoals() {
   const el = document.getElementById('goals-list');
+  if(!el) return;
   if(!state.goals.length) {
     el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:40px 0;font-size:13px;">Belum ada tabungan. Tambah dulu!</div>';
     return;
   }
   el.innerHTML = state.goals.map((g, i) => {
-    const pct = Math.min(100, Math.round(g.current/g.target*100));
+    const pct = Math.min(100, Math.round((Number(g.current)||0)/(Number(g.target)||1)*100));
     return `<div class="card" style="margin-bottom:12px;">
       <div class="goal-row">
         <div class="goal-info">
-          <span style="font-size:22px;">${g.icon}</span>
-          <div><div class="goal-name">${g.name}</div><div class="goal-dead">${g.deadline}</div></div>
+          <span style="font-size:22px;">${g.icon || '💰'}</span>
+          <div><div class="goal-name">${g.name || 'Goal'}</div><div class="goal-dead">${g.deadline || '-'}</div></div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="goal-pct">${pct}%</div>
@@ -716,13 +750,14 @@ function renderGoals() {
 
 function deleteGoal(i) {
   const g = state.goals[i];
+  if(!g) return;
   const old = document.getElementById('del-dialog'); if(old) old.remove();
   const div = document.createElement('div');
   div.id = 'del-dialog';
   div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Tabungan?</div>
-    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${g.icon} ${g.name}</div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${g.icon || ''} ${g.name || ''}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
       <button onclick="confirmDeleteGoal(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
@@ -735,13 +770,15 @@ function depositGoal(i)  { openGoalMoneyDialog(i, true); }
 function withdrawGoal(i) { openGoalMoneyDialog(i, false); }
 
 function openGoalMoneyDialog(i, isDeposit) {
-  const g=state.goals[i], label=isDeposit?'Setor Dana ke':'Tarik Dana dari', color=isDeposit?'var(--green)':'var(--red)';
+  const g=state.goals[i];
+  if(!g) return;
+  const label=isDeposit?'Setor Dana ke':'Tarik Dana dari', color=isDeposit?'var(--green)':'var(--red)';
   const old=document.getElementById('money-dialog'); if(old) old.remove();
   const div=document.createElement('div'); div.id='money-dialog';
   div.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML=`<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${label}</div>
-    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:16px;">${g.name}</div>
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:16px;">${g.name || ''}</div>
     <input id="money-inp" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)"
       style="width:100%;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:24px;font-weight:700;color:${color};text-align:right;outline:none;"/>
     <div style="display:flex;gap:10px;margin-top:16px;">
@@ -755,11 +792,12 @@ function openGoalMoneyDialog(i, isDeposit) {
 function confirmGoalMoney(i, isDeposit) {
   const n=getRaw('money-inp'); if(!n||n<=0){showToast('Masukkan jumlah yang valid');return;}
   const g=state.goals[i];
-  if(!isDeposit && n>g.current){showToast('Dana tidak cukup');return;}
-  if(isDeposit) state.goals[i].current+=n; else state.goals[i].current-=n;
+  if(!isDeposit && n>(Number(g.current)||0)){showToast('Dana tidak cukup');return;}
+  if(isDeposit) state.goals[i].current = (Number(state.goals[i].current)||0) + n; 
+  else state.goals[i].current = (Number(state.goals[i].current)||0) - n;
   document.getElementById('money-dialog').remove();
   save(); renderGoals(); syncGoalsToSheets();
-  showToast((isDeposit?'Setor ':'Tarik ')+fmt(n)+(isDeposit?' ke ':' dari ')+g.name);
+  showToast((isDeposit?'Setor ':'Tarik ')+fmt(n)+(isDeposit?' ke ':' dari ')+(g.name||''));
 }
 
 // ─── GOAL MODAL ────────────────────────────────────────────────────────────
@@ -775,14 +813,17 @@ function openGoalModal() {
   setTimeout(()=>document.getElementById('goal-name').focus(),300);
 }
 function buildGoalEmojiRow() {
-  document.getElementById('goal-emoji-row').innerHTML = GOAL_EMOJIS.map(e =>
-    `<div class="emoji-btn${e===goalEmoji?' on':''}" onclick="selectGoalEmoji(this,'${e}')">${e}</div>`
-  ).join('');
+  const container = document.getElementById('goal-emoji-row');
+  if(container) {
+    container.innerHTML = GOAL_EMOJIS.map(e =>
+      `<div class="emoji-btn${e===goalEmoji?' on':''}" onclick="selectGoalEmoji(this,'${e}')">${e}</div>`
+    ).join('');
+  }
 }
 function selectGoalEmoji(el, e) {
   goalEmoji=e;
   document.querySelectorAll('#goal-emoji-row .emoji-btn').forEach(b=>b.classList.remove('on'));
-  el.classList.add('on');
+  if(el) el.classList.add('on');
 }
 function saveGoal() {
   const name=document.getElementById('goal-name').value.trim();
@@ -803,7 +844,6 @@ function openModal() {
   const inp=document.getElementById('tx-amount-input');
   if(inp){inp.value='';} document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
-  // Set tanggal default ke hari ini
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
@@ -813,8 +853,8 @@ function openModal() {
 function closeOverlay(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('open');}
 function setTxType(t){
   txType=t;
-  document.getElementById('tb-exp').classList.toggle('on',t==='expense');
-  document.getElementById('tb-inc').classList.toggle('on',t==='income');
+  document.getElementById('tb-exp')?.classList.toggle('on',t==='expense');
+  document.getElementById('tb-inc')?.classList.toggle('on',t==='income');
 }
 
 async function saveTx() {
@@ -833,7 +873,8 @@ async function saveTx() {
   state.transactions.unshift(tx);
   save();
   document.getElementById('tx-overlay').classList.remove('open');
-  document.getElementById('tx-amount-input').value='';
+  const amountInp = document.getElementById('tx-amount-input');
+  if(amountInp) amountInp.value='';
   document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
   document.getElementById('tx-date').value=todayStr();
@@ -859,7 +900,8 @@ async function confirmGsUrl() {
   if(!val){showToast('URL tidak boleh kosong');return;}
   if(!val.startsWith('https://')){showToast('URL tidak valid');return;}
   await saveUserGsUrl(val);
-  document.getElementById('gs-url-text').textContent=val;
+  const textEl = document.getElementById('gs-url-text');
+  if(textEl) textEl.textContent=val;
   document.getElementById('gs-url-display').style.display='flex';
   document.getElementById('gs-url-edit').style.display='none';
   showToast('✓ URL disimpan');
@@ -873,7 +915,6 @@ function cancelGsUrl() {
 async function syncSingleTx(tx) {
   const url=await getUserGsUrl(); if(!url) return;
   try {
-    // GAS wajib mode:'no-cors', response tidak bisa dibaca - anggap berhasil kalau tidak throw
     await fetch(url, {
       method: 'POST',
       mode: 'no-cors',
@@ -889,14 +930,13 @@ async function manualSync() {
   const url=await getUserGsUrl();
   if(!url){showToast('Belum ada URL Script di Pengaturan');return;}
   if(!navigator.onLine){showToast('Tidak ada koneksi');return;}
-  const pending=state.transactions.filter(t=>!t.synced);
+  const pending=state.transactions.filter(t=>t && !t.synced);
   if(!pending.length){showToast('Semua data sudah tersinkron');return;}
   showToast('Menyinkronkan '+pending.length+' data...');
   updateSyncUI('syncing');
   let ok=0;
   for(const tx of pending) {
     try {
-      // GAS wajib mode:'no-cors'
       await fetch(url, {
         method: 'POST',
         mode: 'no-cors',
@@ -911,12 +951,18 @@ async function manualSync() {
   showToast(ok>0?`${ok} data berhasil disinkron`:'Tidak ada data yang disinkron');
 }
 
-function markSynced(id){const tx=state.transactions.find(t=>t.id===id);if(tx){tx.synced=true;save();}}
-async function autoSync(){if(state.transactions.filter(t=>!t.synced).length>0)await manualSync();}
+function markSynced(id){const tx=state.transactions.find(t=>t && t.id===id);if(tx){tx.synced=true;save();}}
+async function autoSync(){if(state.transactions.filter(t=>t && !t.synced).length>0)await manualSync();}
 
 function dedupTransaksi(txs) {
+  if(!txs) return [];
   const seen=new Set();
-  return txs.filter(t=>{const key=t.id||(t.desc+'_'+t.date+'_'+t.amount);if(seen.has(key))return false;seen.add(key);return true;});
+  return txs.filter(t=>{
+    if(!t) return false;
+    const key=t.id||(t.desc+'_'+t.date+'_'+t.amount);
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
 }
 
 async function loadFromSheets() {
@@ -929,14 +975,21 @@ async function loadFromSheets() {
     const data=await res.json();
     if(Array.isArray(data.transactions)){
       const sheetIds=new Set(data.transactions.map(t=>t.id).filter(Boolean));
-      const localOnly=state.transactions.filter(t=>!t.synced&&!sheetIds.has(t.id));
-      const merged=[...data.transactions,...localOnly];
+      const localOnly=state.transactions.filter(t=>t && !t.synced && !sheetIds.has(t.id));
+      
+      // Sanitasi data dari Sheets
+      const sanitizedIncoming = data.transactions.map(t => ({
+        ...t,
+        amount: Number(t.amount) || 0,
+        synced: true
+      }));
+
+      const merged=[...sanitizedIncoming,...localOnly];
       state.transactions=dedupTransaksi(merged).sort((a,b)=>b.date.localeCompare(a.date));
     }
     if(Array.isArray(data.goals)&&data.goals.length>0)   state.goals=data.goals;
     if(Array.isArray(data.budgets)&&data.budgets.length>0) state.budgets=data.budgets;
-    // Semua transaksi dari Sheets dianggap synced
-    state.transactions.forEach(t => { t.synced = true; });
+    
     save(); renderAll(); updateSyncUI('online');
     showToast('✓ Data dimuat dari Sheets');
   } catch(e) { showToast('Gagal memuat dari Sheets'); updateSyncUI('offline'); }
@@ -985,7 +1038,7 @@ async function formatSheet() {
 }
 
 function updateSyncUI(status) {
-  const pending=state.transactions.filter(t=>!t.synced).length;
+  const pending=state.transactions.filter(t=>t && !t.synced).length;
   const dot=document.getElementById('sidebar-sync-dot');
   const label=document.getElementById('sidebar-sync-label');
   if(!navigator.onLine){dot?.setAttribute('class','sync-dot offline');if(label)label.textContent='Offline';}
@@ -995,18 +1048,20 @@ function updateSyncUI(status) {
   if(banner){banner.classList.toggle('hidden',!(pending>0&&navigator.onLine));document.getElementById('sync-banner-txt').textContent=`${pending} data belum tersinkron ke Google Sheet.`;}
   const pl=document.getElementById('pending-sync-label');
   if(pl) pl.textContent=pending>0?`${pending} data belum tersinkron`:'Semua data sudah tersinkron';
-  document.getElementById('pending-count').textContent=pending;
+  const pendingCountEl = document.getElementById('pending-count');
+  if(pendingCountEl) pendingCountEl.textContent=pending;
 }
 
 function checkOffline() {
-  document.getElementById('offline-bar').classList.toggle('show',!navigator.onLine);
+  const bar = document.getElementById('offline-bar');
+  if(bar) bar.classList.toggle('show',!navigator.onLine);
   updateSyncUI();
 }
 
 // ─── EXPORT / CLEAR ────────────────────────────────────────────────────────
 function exportCSV() {
   const rows=[['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Ikon','Jumlah','Synced']];
-  state.transactions.forEach(t=>rows.push([t.id,t.date,t.time,t.type,t.desc,t.cat,t.icon,t.amount,t.synced?'ya':'tidak']));
+  state.transactions.filter(t=>t).forEach(t=>rows.push([t.id,t.date,t.time,t.type,t.desc,t.cat,t.icon,t.amount,t.synced?'ya':'tidak']));
   const a=document.createElement('a');
   a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));
   a.download='xdape-'+new Date().toISOString().slice(0,10)+'.csv';
@@ -1028,8 +1083,9 @@ function copyScript(){navigator.clipboard.writeText(SCRIPT).then(()=>showToast('
 let _t;
 function showToast(msg) {
   const el=document.getElementById('toast-el');
+  if(!el) return;
   el.textContent=msg; el.classList.add('show');
-  clearTimeout(_t); _t=setTimeout(()=>el.classList.remove('show'),2600);
+  clearTimeout(_t); _t=setTimeout(()=>el.classList.remove('show'), 2600);
 }
 
 // ─── INIT ──────────────────────────────────────────────────────────────────
