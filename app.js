@@ -191,8 +191,10 @@ function unlockApp() {
 let balHidden = true;
 function toggleBalance() { balHidden = !balHidden; applyBalVis(); }
 function applyBalVis() {
-  document.getElementById('bal-display').classList.toggle('hidden-val', balHidden);
-  document.getElementById('eye-btn').textContent = balHidden ? '🙈' : '🐵';
+  const balDisplay = document.getElementById('bal-display');
+  if(balDisplay) balDisplay.classList.toggle('hidden-val', balHidden);
+  const eyeBtn = document.getElementById('eye-btn');
+  if(eyeBtn) eyeBtn.textContent = balHidden ? '🙈' : '🐵';
   document.querySelectorAll('.bs-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
   document.querySelectorAll('.tx-amt').forEach(el => el.classList.toggle('hidden-val', balHidden));
   const t = document.getElementById('toggle-hide');
@@ -210,7 +212,10 @@ let currentPeriod='week', currentFilter='all', currentRecapPeriod='week';
 let txType='expense';
 
 async function bootApp() {
-  load();
+  load(); // load() sekarang aman karena _fbUid sudah di-set sebelum bootApp dipanggil
+
+  // Saldo hidden by default saat buka app
+  balHidden = true;
   applyBalVis();
 
   // Load GS URL per user dari Firestore
@@ -227,15 +232,15 @@ async function bootApp() {
   setupScriptTemplate();
   checkOffline();
   updateSyncUI();
-  document.getElementById('toggle-hide').classList.add('on');
-  window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
-  window.addEventListener('offline', ()=>  checkOffline());
 
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
   goScreen(lastScreen);
 
   // Auto load dari Sheets saat buka app
   if(gsUrl) setTimeout(loadFromSheets, 500);
+
+  window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
+  window.addEventListener('offline', ()=>  checkOffline());
 }
 
 function updateUserInfo() {
@@ -299,10 +304,22 @@ function renderBalance() {
   const txs = filterByPeriod(state.transactions, currentPeriod);
   const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
   const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
-  document.getElementById('bal-num').textContent = fmt(inc-exp);
-  document.getElementById('total-inc').textContent = fmt(inc);
-  document.getElementById('total-exp').textContent = fmt(exp);
-  document.getElementById('pending-count').textContent = state.transactions.filter(t=>!t.synced).length;
+  const bal = inc - exp;
+
+  // Tulis angka ke DOM dulu (selalu, tanpa peduli hidden atau tidak)
+  const balNum = document.getElementById('bal-num');
+  if(balNum) balNum.textContent = fmt(bal);
+
+  const totalInc = document.getElementById('total-inc');
+  if(totalInc) totalInc.textContent = fmt(inc);
+
+  const totalExp = document.getElementById('total-exp');
+  if(totalExp) totalExp.textContent = fmt(exp);
+
+  const pendingCount = document.getElementById('pending-count');
+  if(pendingCount) pendingCount.textContent = state.transactions.filter(t=>!t.synced).length;
+
+  // Baru apply blur/visible
   applyBalVis();
 }
 
@@ -734,6 +751,9 @@ function openModal() {
   const inp=document.getElementById('tx-amount-input');
   if(inp){inp.value='';} document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
+  // Set tanggal default ke hari ini
+  const dateEl = document.getElementById('tx-date');
+  if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(()=>{if(inp)inp.focus();},300);
@@ -764,7 +784,7 @@ async function saveTx() {
   document.getElementById('tx-amount-input').value='';
   document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
-  document.getElementById('tx-date').value='';
+  document.getElementById('tx-date').value=todayStr();
   renderAll();
   showToast('Disimpan'+(navigator.onLine?' — menyinkron...':' — sync saat online'));
   if(navigator.onLine) await syncSingleTx(tx);
