@@ -624,21 +624,60 @@ function renderRecap() {
 // ─── BUDGET ────────────────────────────────────────────────────────────────
 function renderBudgets() {
   const ym = localDateStr(new Date()).slice(0,7);
-  document.getElementById('budget-list').innerHTML = state.budgets.map(b => {
+  document.getElementById('budget-list').innerHTML = state.budgets.map((b, i) => {
     const spent = state.transactions.filter(t=>t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((s,t)=>s+t.amount,0);
     const pct = Math.min(100, Math.round(spent/b.limit*100));
     const warn = pct >= 80;
     return `<div class="budget-item">
       <div class="budget-row">
         <div class="budget-name">${b.icon} ${b.name}</div>
-        <div>
-          <div class="budget-pct" style="color:${warn?'var(--red)':'var(--sub)'}">${pct}%</div>
-          <div class="budget-nums">${fmt(spent)} / ${fmt(b.limit)}</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div>
+            <div class="budget-pct" style="color:${warn?'var(--red)':'var(--sub)'}">${pct}%</div>
+            <div class="budget-nums">${fmt(spent)} / ${fmt(b.limit)}</div>
+          </div>
+          <button onclick="editBudgetLimit(${i})" style="background:none;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:13px;padding:4px 8px;cursor:pointer;">✏️</button>
         </div>
       </div>
       <div class="budget-track"><div class="budget-fill" style="width:${pct}%;background:${warn?'var(--red)':b.color}"></div></div>
     </div>`;
   }).join('');
+}
+
+function editBudgetLimit(i) {
+  const b = state.budgets[i];
+  const old = document.getElementById('budget-dialog'); if(old) old.remove();
+  const div = document.createElement('div'); div.id = 'budget-dialog';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:4px;">${b.icon} ${b.name}</div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:16px;">Ubah batas budget bulanan</div>
+    <input id="budget-limit-inp" type="text" inputmode="numeric" placeholder="0"
+      style="width:100%;box-sizing:border-box;background:var(--raised);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:24px;font-weight:700;color:var(--text);text-align:right;outline:none;"
+      oninput="fmtInput(this)"/>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button onclick="document.getElementById('budget-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
+      <button onclick="confirmEditBudget(${i})" style="flex:2;padding:14px;border-radius:12px;border:none;background:var(--text);color:var(--bg);font-size:15px;font-weight:700;cursor:pointer;">Simpan</button>
+    </div>
+  </div>`;
+  document.body.appendChild(div);
+  const inp = document.getElementById('budget-limit-inp');
+  // isi nilai sekarang
+  inp.value = b.limit.toLocaleString('id-ID');
+  inp.dataset.raw = b.limit;
+  setTimeout(() => inp.focus(), 100);
+}
+
+async function confirmEditBudget(i) {
+  const n = getRaw('budget-limit-inp');
+  if(!n || n <= 0) { showToast('Masukkan nominal yang valid'); return; }
+  state.budgets[i].limit = n;
+  document.getElementById('budget-dialog').remove();
+  save();
+  renderBudgets();
+  showToast('Budget diperbarui — menyinkron...');
+  await syncBudgetsToSheets();
+  showToast('✓ Budget tersinkron ke Sheets');
 }
 
 // ─── GOALS ─────────────────────────────────────────────────────────────────
@@ -896,17 +935,33 @@ async function loadFromSheets() {
     }
     if(Array.isArray(data.goals)&&data.goals.length>0)   state.goals=data.goals;
     if(Array.isArray(data.budgets)&&data.budgets.length>0) state.budgets=data.budgets;
-    save(); renderAll(); updateSyncUI('online');
     // Semua transaksi dari Sheets dianggap synced
-    state.transactions.forEach(t => { if(!t.synced) { t.synced = true; } });
-    save();
+    state.transactions.forEach(t => { t.synced = true; });
+    save(); renderAll(); updateSyncUI('online');
     showToast('✓ Data dimuat dari Sheets');
   } catch(e) { showToast('Gagal memuat dari Sheets'); updateSyncUI('offline'); }
 }
 
 async function syncGoalsToSheets() {
   const url=await getUserGsUrl(); if(!url) return;
-  try { await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({action:'save_all_goals',goals:state.goals})}); } catch(e){}
+  try {
+    await fetch(url, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'save_all_goals', goals: state.goals })
+    });
+  } catch(e) {}
+}
+
+async function syncBudgetsToSheets() {
+  const url=await getUserGsUrl(); if(!url) return;
+  try {
+    await fetch(url, {
+      method: 'POST', mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action: 'save_all_budgets', budgets: state.budgets })
+    });
+  } catch(e) {}
 }
 
 async function testConnection() {
