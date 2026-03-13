@@ -1090,25 +1090,3 @@ function showToast(msg) {
 
 // ─── INIT ──────────────────────────────────────────────────────────────────
 initPin();
-
-// --- INITIALIZE WIDE DATETIMEPICKER ---
-document.addEventListener('DOMContentLoaded', function() {
-  const dateInput = document.getElementById('tx-date');
-  
-  flatpickr(dateInput, {
-    dateFormat: "Y-m-d",
-    disableMobile: "true", // Paksa pakai versi desktop agar CSS kita jalan
-    onOpen: function(selectedDates, dateStr, instance) {
-      // Ambil lebar input field
-      const inputWidth = dateInput.offsetWidth;
-      // Set lebar kalender sama persis dengan lebar input (menutupi sampai ujung)
-      instance.calendarContainer.style.width = inputWidth + "px";
-    },
-    // Jika layar diputar atau di-resize, lebar kalender update otomatis
-    onReady: function(selectedDates, dateStr, instance) {
-      window.addEventListener('resize', () => {
-        instance.calendarContainer.style.width = dateInput.offsetWidth + "px";
-      });
-    }
-  });
-});
