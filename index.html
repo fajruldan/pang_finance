@@ -70,7 +70,7 @@ body::before {
   display: flex;
   flex-direction: column;
   align-items: center; justify-content: center;
-  gap: 24px;
+  gap: 20px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.3s ease;
@@ -81,42 +81,52 @@ body::before {
 }
 .pin-logo {
   font-family: var(--font);
-  font-size: 26px;
+  font-size: 28px;
+  font-weight: 300;
+  letter-spacing: 2px;
   color: var(--text);
 }
-.pin-logo em { color: var(--sub); }
-.pin-title { font-size: 17px; color: var(--text); }
+.pin-logo em { color: var(--sub); font-style: normal; }
+.pin-title { font-size: 14px; color: var(--muted); letter-spacing: .5px; }
 
 .login-form {
   display: flex; flex-direction: column;
-  gap: 14px; width: 280px;
-}
-.login-field { display: flex; flex-direction: column; gap: 6px; }
-.login-label { font-size: 15px; color: var(--text); letter-spacing: .5px; }
-.login-input {
+  gap: 12px; width: 300px;
   background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 28px 24px;
+  box-shadow: 0 32px 80px rgba(0,0,0,.4);
+}
+.login-field { display: flex; flex-direction: column; gap: 5px; }
+.login-label { font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.login-input {
+  background: var(--raised);
   border: 1px solid var(--border);
   border-radius: var(--r);
   color: var(--text);
   font-family: var(--font);
-  font-size: 17px;
-  padding: 14px 16px;
+  font-size: 16px;
+  padding: 12px 14px;
   outline: none;
-  transition: border .15s;
+  transition: border .15s, box-shadow .15s;
 }
-.login-input:focus { border-color: var(--sub); }
+.login-input:focus { border-color: var(--border-2); box-shadow: 0 0 0 3px rgba(255,255,255,.04); }
 .login-error {
-  font-size: 16px; color: var(--red);
-  text-align: center; min-height: 16px;
+  font-size: 13px; color: var(--red);
+  text-align: center; min-height: 14px;
 }
 .login-btn {
-  background: var(--sub); color: var(--bg);
+  background: var(--text); color: var(--bg);
   border: none; border-radius: var(--r);
-  font-family: var(--font); font-size: 18px;
+  font-family: var(--font); font-size: 16px;
+  font-weight: 600;
   padding: 13px; cursor: pointer;
-  transition: opacity .15s;
+  margin-top: 4px;
+  transition: opacity .15s, transform .1s;
 }
-.login-btn:hover { opacity: .85; }
+.login-btn:hover { opacity: .88; }
+.login-btn:active { transform: scale(.98); }
 
 
 /* ─── LAYOUT ─────────────────────────── */
@@ -186,43 +196,57 @@ body::before {
   position: sticky; top: 0; z-index: 10;
   background: linear-gradient(to bottom, var(--bg) 70%, transparent);
 }
-.tlogo { font-family: var(--font); font-size: 20px; }
-.tlogo em { ; color: var(--sub); }
-.topbar-right { display: flex; align-items: center; gap: 14px; }
-.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--raised); border: 1px solid var(--border-2); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; cursor: pointer; }
+.tlogo { font-family: var(--font); font-size: 20px; font-weight: 300; letter-spacing: 1px; }
+.tlogo em { color: var(--sub); font-style: normal; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.avatar { 
+  width: 32px; height: 32px; border-radius: 50%; 
+  background: var(--raised); border: 1px solid var(--border-2); 
+  display: flex; align-items: center; justify-content: center; 
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: all .15s;
+}
+.avatar:hover { border-color: var(--sub); }
 
 /* ─── SCREENS ────────────────────────── */
 .screen { display: none; }
-.screen.active { display: block; animation: fadeUp .25s ease; }
-@keyframes fadeUp { from { opacity:0; transform: translateY(10px); } to { opacity:1; transform: translateY(0); } }
+.screen.active { display: block; animation: fadeUp .2s ease; }
+@keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
 
 /* ─── BOTTOM NAV ─────────────────────── */
 .bottom-nav {
   position: fixed; bottom: 0; left: 0; right: 0;
   height: var(--nav-h);
-  background: rgba(10,10,10,.95);
-  backdrop-filter: blur(20px);
+  background: rgba(8,8,8,.97);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
   border-top: 1px solid var(--border);
   display: flex; justify-content: space-around; align-items: center;
   z-index: 100;
 }
-.nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; padding: 8px 14px; border-radius: 10px; transition: all .15s; }
-.nav-icon { font-size: 22px; }
-.nav-label { font-size: 15px; color: var(--text); letter-spacing: .5px; text-transform: uppercase; transition: color .15s; }
-.nav-item.active .nav-label { color: var(--text); }
+.nav-item { 
+  display: flex; flex-direction: column; align-items: center; gap: 3px; 
+  cursor: pointer; padding: 6px 10px; border-radius: 10px; 
+  transition: all .15s; flex: 1;
+  opacity: 0.5;
+}
+.nav-item.active { opacity: 1; }
+.nav-item:active { transform: scale(.92); }
+.nav-icon { font-size: 20px; }
+.nav-label { font-size: 10px; color: var(--text); letter-spacing: .3px; text-transform: uppercase; transition: color .15s; }
 
 /* ─── FAB ────────────────────────────── */
 .fab {
-  position: fixed; bottom: 82px; right: 18px;
-  width: 50px; height: 50px; border-radius: 50%;
+  position: fixed; bottom: 76px; right: 16px;
+  width: 48px; height: 48px; border-radius: 50%;
   background: var(--text); color: var(--bg);
   display: flex; align-items: center; justify-content: center;
   font-size: 22px; cursor: pointer; border: none;
-  box-shadow: 0 4px 20px rgba(0,0,0,.6);
+  box-shadow: 0 4px 24px rgba(0,0,0,.5), 0 1px 4px rgba(0,0,0,.3);
   transition: all .2s; z-index: 50;
 }
-.fab:hover  { transform: scale(1.06); }
-.fab:active { transform: scale(.94); }
+.fab:hover  { transform: scale(1.08); box-shadow: 0 8px 32px rgba(0,0,0,.5); }
+.fab:active { transform: scale(.93); }
 
 /* ─── CARDS ──────────────────────────── */
 .card   { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; }
@@ -233,51 +257,52 @@ body::before {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
-  padding: 20px 18px 18px;
+  padding: 22px 20px 18px;
   margin-bottom: 16px;
   position: relative; overflow: hidden;
 }
-@media(min-width:600px) { .balance-hero { padding: 28px 28px 24px; } }
+@media(min-width:600px) { .balance-hero { padding: 28px 28px 22px; } }
 .balance-hero::after {
   content: '';
   position: absolute; inset: 0;
-  background: radial-gradient(ellipse at top right, rgba(255,255,255,.03), transparent 60%);
+  background: radial-gradient(ellipse at top right, rgba(255,255,255,.04), transparent 55%);
   pointer-events: none;
 }
-.bal-eyerow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.bal-label  { font-size: 17px; color: var(--text); letter-spacing: 1px; text-transform: uppercase; }
-.eye-btn    { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; line-height: 1; padding: 1px; }
-.eye-btn:hover { color: var(--sub); }
+.bal-eyerow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.bal-label  { font-size: 12px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; }
+.eye-btn    { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 4px; transition: all .15s; }
+.eye-btn:hover { color: var(--sub); background: var(--raised); }
 .bal-amount {
   font-family: var(--font-num);
-  font-size: 42px; font-weight: normal;
-  line-height: 1.1; margin-bottom: 20px;
+  font-size: 40px; font-weight: 300;
+  line-height: 1.1; margin-bottom: 4px;
   transition: filter .2s;
+  letter-spacing: -1px;
 }
 @media(min-width:900px) { .bal-amount { font-size: 44px; } }
-.bal-amount.hidden-val { filter: blur(12px); user-select: none; }
-.bal-stats { display: flex; gap: 16px; flex-wrap: wrap; }
-.bal-stat  { display: flex; flex-direction: column; gap: 2px; }
-.bs-label  { font-size: 16px; color: var(--text); }
-.bs-val    { font-family: var(--font-num); font-size: 20px; font-weight: 600; }
+.bal-amount.hidden-val { filter: blur(14px); user-select: none; }
+.bal-stats { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+.bal-stat  { display: flex; flex-direction: column; gap: 3px; }
+.bs-label  { font-size: 11px; color: var(--muted); letter-spacing: .8px; text-transform: uppercase; }
+.bs-val    { font-family: var(--font-num); font-size: 16px; font-weight: 500; }
 .bs-val.inc { color: var(--green); }
 .bs-val.exp { color: var(--red); }
 .bs-val.hidden-val { filter: blur(6px); }
-@media(min-width:900px) { .bs-val { font-size: 18px; } }
-.period-row { display: flex; gap: 6px; margin-top: 20px; }
+.period-row { display: flex; gap: 6px; margin-top: 18px; }
 .period-pill {
-  padding: 4px 12px; border-radius: 100px;
-  font-size: 13px; cursor: pointer;
+  padding: 5px 13px; border-radius: 100px;
+  font-size: 12px; cursor: pointer;
   background: transparent; border: 1px solid var(--border);
   color: var(--muted); transition: all .15s;
 }
 .period-pill.active { background: var(--raised); border-color: var(--border-2); color: var(--text); }
+.period-pill:hover:not(.active) { border-color: var(--border-2); color: var(--sub); }
 
 /* ─── QUICK ACTIONS ──────────────────── */
 .quick-grid {
   display: grid;
   grid-template-columns: repeat(2,1fr);
-  gap: 10px; margin-bottom: 20px;
+  gap: 8px; margin-bottom: 20px;
 }
 @media(min-width:600px) { .quick-grid { grid-template-columns: repeat(4,1fr); } }
 .quick-btn {
@@ -285,49 +310,52 @@ body::before {
   border-radius: var(--r); padding: 14px 12px;
   cursor: pointer; transition: all .15s; text-align: left;
 }
-.quick-btn:hover { background: var(--raised); border-color: var(--border-2); }
-.qb-icon  { font-size: 24px; margin-bottom: 8px; }
-.qb-label { font-size: 16px; color: var(--text); display: block; }
-.qb-text  { font-size: 18px; font-weight: 500; color: var(--text); }
+.quick-btn:hover { background: var(--raised); border-color: var(--border-2); transform: translateY(-1px); }
+.quick-btn:active { transform: translateY(0) scale(.98); }
+.qb-icon  { font-size: 22px; margin-bottom: 8px; }
+.qb-label { font-size: 11px; color: var(--muted); letter-spacing: .8px; text-transform: uppercase; display: block; margin-bottom: 2px; }
+.qb-text  { font-size: 16px; font-weight: 500; color: var(--text); }
 
 /* ─── SECTION ────────────────────────── */
-.sec    { margin-bottom: 24px; }
-.sec-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.sec-title { font-size: 18px; font-weight: 500; color: var(--text); text-transform: uppercase; letter-spacing: .5px; }
-.sec-link  { font-size: 17px; color: var(--text); cursor: pointer; transition: color .15s; }
-.sec-link:hover { color: var(--sub); }
+.sec    { margin-bottom: 22px; }
+.sec-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.sec-title { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.sec-link  { font-size: 13px; color: var(--muted); cursor: pointer; transition: color .15s; }
+.sec-link:hover { color: var(--text); }
 
 /* ─── CHART ──────────────────────────── */
-.chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; }
-.chart-wrap canvas { max-height: 200px; }
-@media(min-width:900px) { .chart-wrap canvas { max-height: 180px; } }
-.chart-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+.chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px; }
+.chart-wrap canvas { max-height: 190px; }
+@media(min-width:900px) { .chart-wrap canvas { max-height: 170px; } }
+.chart-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
 .chart-tab  {
-  padding: 8px 16px; border-radius: 100px;
-  font-size: 15px; cursor: pointer;
+  padding: 6px 14px; border-radius: 100px;
+  font-size: 13px; cursor: pointer;
   color: var(--muted); border: 1px solid transparent;
   transition: all .15s;
 }
 .chart-tab.active { color: var(--text); background: var(--raised); border-color: var(--border); }
+.chart-tab:hover:not(.active) { color: var(--sub); }
 
 /* ─── TRANSACTIONS ───────────────────── */
-.tx-list { display: flex; flex-direction: column; gap: 2px; }
+.tx-list { display: flex; flex-direction: column; }
 .tx-item {
   background: transparent;
   border-bottom: 1px solid var(--border);
-  padding: 12px 4px;
+  padding: 11px 4px;
   display: flex; align-items: center; gap: 12px;
   cursor: pointer; transition: all .12s;
   position: relative;
 }
 .tx-item:last-child { border-bottom: none; }
-.tx-item:hover { background: var(--surface); border-radius: var(--r); border-bottom-color: transparent; padding: 12px 10px; margin: 0 -6px; }
-.tx-ico  { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; background: var(--raised); }
+.tx-item:hover { background: var(--surface); border-radius: var(--r); border-bottom-color: transparent; padding: 11px 10px; margin: 0 -6px; }
+.tx-item:active { transform: scale(.99); }
+.tx-ico  { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; background: var(--raised); }
 .tx-meta { flex: 1; min-width: 0; }
-.tx-name { font-size: 19px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tx-sub  { font-size: 15px; color: var(--text); opacity: 0.65; margin-top: 1px; }
+.tx-name { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-sub  { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .tx-right { text-align: right; flex-shrink: 0; }
-.tx-amt  { font-family: var(--font-num); font-size: 19px; font-weight: 600; }
+.tx-amt  { font-family: var(--font-num); font-size: 16px; font-weight: 600; }
 .tx-amt.plus  { color: var(--green); }
 .tx-amt.minus { color: var(--red); }
 .tx-amt.hidden-val { filter: blur(5px); }
@@ -412,10 +440,10 @@ pre.script-block {
 
 .recap-summary {
   display: grid;
-  grid-template-columns: repeat(3,1fr);
+  grid-template-columns: repeat(2,1fr);
   gap: 8px; margin-bottom: 20px;
 }
-@media(max-width:380px) { .recap-summary { grid-template-columns: 1fr; } }
+@media(min-width:480px) { .recap-summary { grid-template-columns: repeat(4,1fr); } }
 .recap-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; }
 .recap-box-label { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
 .recap-box-val { font-family: var(--font-num); font-size: 18px; font-weight: 500; color: #f0f0f0 !important; }
@@ -466,16 +494,17 @@ pre.script-block {
 .recap-table tr:last-child td { border-bottom: none; }
 
 /* ─── SEARCH / FILTER ────────────────── */
-.search-wrap    { position: relative; margin-bottom: 12px; }
-.search-input   { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px 14px 14px 42px; color: var(--text); font-size: 17px; outline: none; transition: border .15s; }
+.search-wrap    { position: relative; margin-bottom: 10px; }
+.search-input   { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px 12px 40px; color: var(--text); font-size: 15px; font-family: var(--font); outline: none; transition: border .15s; }
 .search-input:focus { border-color: var(--border-2); }
-.search-ico     { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 14px; }
-.filter-row     { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-.filter-pill    { padding: 8px 16px; border-radius: 100px; font-size: 15px; background: transparent; border: 1px solid var(--border); cursor: pointer; color: var(--text); transition: all .15s; }
+.search-ico     { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 15px; pointer-events: none; }
+.filter-row     { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.filter-pill    { padding: 6px 14px; border-radius: 100px; font-size: 13px; background: transparent; border: 1px solid var(--border); cursor: pointer; color: var(--muted); transition: all .15s; }
 .filter-pill.active { background: var(--raised); border-color: var(--border-2); color: var(--text); }
+.filter-pill:hover:not(.active) { border-color: var(--border-2); color: var(--sub); }
 
 /* ─── OFFLINE BAR ────────────────────── */
-.offline-bar { background: rgba(251,191,36,.07); border-bottom: 1px solid rgba(251,191,36,.15); padding: 7px 20px; font-size: 15px; color: var(--amber); text-align: center; display: none; }
+.offline-bar { background: rgba(251,191,36,.07); border-bottom: 1px solid rgba(251,191,36,.15); padding: 6px 20px; font-size: 13px; color: var(--amber); text-align: center; display: none; }
 .offline-bar.show { display: block; }
 
 /* ─── SYNC BADGE ─────────────────────── */
@@ -484,53 +513,57 @@ pre.script-block {
 .sync-dot.syncing { background: var(--sub); animation: pulse .8s infinite; }
 @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
 
-.sync-banner { display: flex; align-items: center; gap: 8px; background: rgba(251,191,36,.06); border: 1px solid rgba(251,191,36,.15); border-radius: var(--r); padding: 10px 14px; margin-bottom: 16px; font-size: 15px; cursor: pointer; color: var(--amber); }
+.sync-banner { display: flex; align-items: center; gap: 8px; background: rgba(251,191,36,.05); border: 1px solid rgba(251,191,36,.12); border-radius: var(--r); padding: 9px 13px; margin-bottom: 14px; font-size: 13px; cursor: pointer; color: var(--amber); }
 .sync-banner.hidden { display: none; }
 
 /* ─── MODAL ──────────────────────────── */
 .overlay {
   position: fixed; inset: 0;
-  background: rgba(0,0,0,.7); backdrop-filter: blur(6px);
+  background: rgba(0,0,0,.75); backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 200; display: flex; align-items: flex-end; justify-content: center;
-  opacity: 0; pointer-events: none; transition: opacity .25s;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
 }
 @media(min-width:900px) { .overlay { align-items: center; } }
 .overlay.open { opacity: 1; pointer-events: all; }
 
 .modal {
   background: var(--surface); border: 1px solid var(--border);
-  border-top-left-radius: var(--r-lg); border-top-right-radius: var(--r-lg);
-  width: 100%; max-width: 480px; padding: 24px;
-  transform: translateY(24px); transition: transform .3s cubic-bezier(.2,.8,.3,1);
+  border-top: 1px solid var(--border-2);
+  border-top-left-radius: 24px; border-top-right-radius: 24px;
+  width: 100%; max-width: 480px; padding: 20px 20px 32px;
+  transform: translateY(20px); transition: transform .3s cubic-bezier(.2,.8,.3,1);
+  box-shadow: 0 -8px 40px rgba(0,0,0,.4);
 }
 @media(min-width:900px) {
-  .modal { border-radius: var(--r-lg); transform: scale(.97) translateY(8px); max-height: 90vh; overflow-y: auto; }
+  .modal { border-radius: 20px; border-top: 1px solid var(--border); transform: scale(.97) translateY(6px); max-height: 90vh; overflow-y: auto; padding-bottom: 20px; box-shadow: 0 32px 80px rgba(0,0,0,.5); }
 }
 .overlay.open .modal { transform: none; }
 
-.modal-handle { width: 32px; height: 3px; background: var(--raised); border-radius: 2px; margin: 0 auto 20px; }
+.modal-handle { width: 36px; height: 4px; background: var(--raised); border-radius: 2px; margin: 0 auto 18px; }
 @media(min-width:900px) { .modal-handle { display: none; } }
-.modal-title { font-family: var(--font); font-size: 26px; font-weight: 400; margin-bottom: 20px; }
+.modal-title { font-family: var(--font); font-size: 22px; font-weight: 500; margin-bottom: 18px; letter-spacing: -.2px; }
 
-.type-row { display: flex; gap: 8px; margin-bottom: 18px; }
+.type-row { display: flex; gap: 8px; margin-bottom: 16px; }
 .type-btn {
   flex: 1; padding: 10px; border-radius: var(--r);
-  font-size: 16px; font-weight: 500; cursor: pointer;
+  font-size: 15px; font-weight: 500; cursor: pointer;
   border: 1px solid var(--border); background: var(--raised);
-  color: var(--muted); transition: all .15s;
+  color: var(--muted); transition: all .15s; font-family: var(--font);
 }
 .type-btn.expense.on { border-color: rgba(248,113,113,.4); color: var(--red); background: rgba(248,113,113,.07); }
 .type-btn.income.on  { border-color: rgba(74,222,128,.4); color: var(--green); background: rgba(74,222,128,.07); }
 
-.form-group { margin-bottom: 14px; }
-.form-label { font-size: 15px; color: var(--text); opacity: 0.7; letter-spacing: .8px; text-transform: uppercase; display: block; margin-bottom: 6px; }
+.form-group { margin-bottom: 12px; }
+.form-label { font-size: 11px; color: var(--muted); opacity: 1; letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 5px; }
 .form-input {
   width: 100%; background: var(--raised); border: 1px solid var(--border);
   border-radius: var(--r); padding: 11px 13px;
-  color: var(--text); font-size: 18px; outline: none; transition: border .15s;
+  color: var(--text); font-size: 16px; outline: none; transition: border .15s, box-shadow .15s;
   -webkit-appearance: none; font-family: var(--font);
 }
-.form-input:focus { border-color: var(--border-2); }
+.form-input:focus { border-color: var(--border-2); box-shadow: 0 0 0 3px rgba(255,255,255,.03); }
+select.form-input { cursor: pointer; }
 select.form-input option { background: var(--raised); }
 
 .big-amt {
@@ -591,15 +624,55 @@ select.form-input option { background: var(--raised); }
   .two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
   .three-col { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
 }
+/* ─── BUDGET ALERT ────────────────────── */
+.budget-alert-item {
+  padding: 10px 14px;
+  border-radius: var(--r);
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1.5;
+  transition: opacity .15s;
+  animation: fadeUp .3s ease;
+}
+.budget-alert-item:hover { opacity: .85; }
+#budget-alert-bar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+
 /* ─── ADD ITEM BUTTON ─────────────────── */
 .add-item-btn {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 9px 16px; border-radius: var(--r);
   background: var(--surface); border: 1px solid var(--border);
   color: var(--sub); font-family: var(--font);
-  font-size: 13px; cursor: pointer; transition: all .15s;
+  font-size: 14px; cursor: pointer; transition: all .15s;
 }
 .add-item-btn:hover { background: var(--raised); border-color: var(--border-2); color: var(--text); }
+
+/* ─── HISTORY DATE FILTER ─────────────── */
+.hist-date-row {
+  display: flex; gap: 8px; align-items: center;
+  margin-bottom: 10px; flex-wrap: wrap;
+}
+.hist-date-row label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.hist-date-row input[type="date"] {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r); padding: 7px 10px;
+  color: var(--text); font-size: 14px; outline: none;
+  color-scheme: dark; font-family: var(--font);
+  flex: 1; min-width: 130px;
+  transition: border .15s;
+}
+.hist-date-row input[type="date"]:focus { border-color: var(--border-2); }
+.hist-date-row input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+.hist-date-clear {
+  padding: 7px 10px; border-radius: var(--r);
+  background: none; border: 1px solid var(--border);
+  color: var(--muted); font-size: 13px; cursor: pointer; transition: all .15s;
+}
+.hist-date-clear:hover { border-color: var(--red); color: var(--red); }
+.history-summary-bar { 
+  min-height: 20px; margin-bottom: 8px; 
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
 
 /* ─── GOAL DELETE ────────────────────── */
 .goal-del {
@@ -612,12 +685,19 @@ select.form-input option { background: var(--raised); }
 
 /* ─── GOAL SETORAN ───────────────────── */
 .goal-deposit {
-  font-size: 15px; color: var(--muted); background: none;
+  flex: 1; font-size: 14px; color: var(--sub); background: var(--raised);
   border: 1px solid var(--border); cursor: pointer;
-  padding: 3px 10px; border-radius: var(--r);
+  padding: 8px 12px; border-radius: var(--r);
   transition: all .15s; font-family: var(--font);
+  text-align: center;
 }
-.goal-deposit:hover { border-color: var(--border-2); color: var(--text); }
+.goal-deposit:hover { border-color: var(--border-2); color: var(--text); background: var(--surface); }
+
+/* ─── GOAL TRACK COLORS ──────────────── */
+.goal-fill-low    { background: var(--green) !important; }
+.goal-fill-mid    { background: var(--amber) !important; }
+.goal-fill-high   { background: var(--sub)   !important; }
+.goal-fill-done   { background: var(--green) !important; }
 
 /* ─── AMOUNT DISPLAY + KALKULATOR ────── */
 .amount-display {
@@ -693,7 +773,6 @@ select.form-input option { background: var(--raised); }
 .gs-cancel-btn:hover { border-color: var(--red); color: var(--red); }
 
 
-
 /* ── Tombol hapus transaksi ── */
 .tx-item         { position: relative; }
 .tx-del-btn {
@@ -723,13 +802,6 @@ select.form-input option { background: var(--raised); }
 .login-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-.login-error {
-  min-height: 18px;
-  font-size: 12px;
-  color: var(--red);
-  text-align: center;
-  margin-bottom: 4px;
 }
 
 /* ── Loading Screen ── */
@@ -783,25 +855,25 @@ select.form-input option { background: var(--raised); }
 }
 @keyframes l13 {25%,100%{transform: translateX(calc(var(--s,1)*100%));}}
 
-  /* Taruh ini di bagian paling atas CSS kamu */
+/* ─── DATE INPUT DARK MODE ─── */
 :root {
-  color-scheme: dark; /* Ini kunci buat maksa browser pake kalender dark mode */
+  color-scheme: dark;
 }
-
-/* Styling input tanggal agar lebih elegan di Dark Mode */
-input[type="date"] {
-  background-color: #1e1e1e !important;
-  color: #ffffff !important;
-  border: 1.5px solid #333 !important;
-  padding: 10px;
-  border-radius: 12px;
-  outline: none;
+input[type="date"].form-input {
+  color-scheme: dark;
+  padding: 11px 13px;
+  border-radius: var(--r);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  color: var(--text);
 }
-
-/* Bikin ikon kalender kecil di pojok kanan jadi putih */
-input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1);
+input[type="date"].form-input::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
   cursor: pointer;
+  opacity: 0.7;
+}
+input[type="date"].form-input:focus {
+  border-color: var(--border-2);
 }
 </style>
 
@@ -944,7 +1016,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       <div class="tlogo">x-<em>dape</em></div>
       <div class="topbar-right">
         <span style="font-size:16px;cursor:pointer;color:var(--muted);" id="mob-sync-icon" onclick="manualSync()">🔄</span>
-        <div class="avatar" onclick="showToast('👤 Akun')">A</div>
+        <div class="avatar" onclick="goScreen('settings')">?</div>
       </div>
     </div>
 
@@ -955,30 +1027,37 @@ input[type="date"]::-webkit-calendar-picker-indicator {
           ⚠ <span id="sync-banner-txt">Ada data yang belum tersinkron.</span>
         </div>
 
+        <!-- Budget Alert Bar -->
+        <div id="budget-alert-bar"></div>
+
         <div class="balance-hero">
           <div class="bal-eyerow">
             <span class="bal-label">Total Saldo</span>
             <button class="eye-btn" id="eye-btn" onclick="toggleBalance()">●</button>
           </div>
           <div class="bal-amount" id="bal-display"><span id="bal-num">Rp 0</span></div>
+          <div style="margin-bottom:16px;">
+            <span id="savings-rate" style="display:none;font-size:13px;background:rgba(74,222,128,.08);padding:3px 10px;border-radius:100px;border:1px solid rgba(74,222,128,.15);"></span>
+          </div>
           <div class="bal-stats">
             <div class="bal-stat">
-              <span class="bs-label">Pemasukan</span>
+              <span class="bs-label">↑ Pemasukan</span>
               <span class="bs-val inc" id="total-inc">Rp 0</span>
             </div>
             <div class="bal-stat">
-              <span class="bs-label">Pengeluaran</span>
+              <span class="bs-label">↓ Pengeluaran</span>
               <span class="bs-val exp" id="total-exp">Rp 0</span>
             </div>
             <div class="bal-stat">
-              <span class="bs-label">Pending</span>
+              <span class="bs-label">⏳ Pending</span>
               <span class="bs-val" id="pending-count" style="color:var(--amber)">0</span>
             </div>
           </div>
           <div class="period-row">
-            <div class="period-pill active" onclick="setPeriod(this,'week')">Minggu ini</div>
-            <div class="period-pill"        onclick="setPeriod(this,'month')">Bulan ini</div>
-            <div class="period-pill"        onclick="setPeriod(this,'all')">Semua</div>
+            <div class="period-pill"        onclick="setPeriod(this,'week')">7 Hari</div>
+            <div class="period-pill"        onclick="setPeriod(this,'month')">Bulan Ini</div>
+            <div class="period-pill"        onclick="setPeriod(this,'prev')">Bln Lalu</div>
+            <div class="period-pill active" onclick="setPeriod(this,'all')">Semua</div>
           </div>
         </div>
 
@@ -1075,12 +1154,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
           <span class="search-ico">⌕</span>
           <input class="search-input" id="search-input" placeholder="Cari transaksi..." oninput="renderHistory()"/>
         </div>
+        <div class="hist-date-row">
+          <label>Dari</label>
+          <input type="date" id="hist-date-from" onchange="applyHistoryDateFilter()"/>
+          <label>s/d</label>
+          <input type="date" id="hist-date-to" onchange="applyHistoryDateFilter()"/>
+          <button class="hist-date-clear" onclick="clearHistoryDateFilter()" title="Reset tanggal">✕</button>
+        </div>
         <div class="filter-row">
           <div class="filter-pill active" onclick="setFilter(this,'all')">Semua</div>
           <div class="filter-pill"        onclick="setFilter(this,'income')">Pemasukan</div>
           <div class="filter-pill"        onclick="setFilter(this,'expense')">Pengeluaran</div>
           <div class="filter-pill"        onclick="setFilter(this,'pending')">Pending</div>
         </div>
+        <div class="history-summary-bar" id="history-summary"></div>
         <div class="tx-list" id="history-tx"></div>
       </div>
     </div>
@@ -1089,6 +1176,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     <div class="screen" id="screen-budget">
       <div class="page">
         <div class="page-title">Budget</div>
+        <div id="budget-summary" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;"></div>
+        <button class="add-item-btn" onclick="openAddBudgetModal()" style="margin-bottom:14px;">+ Tambah Kategori</button>
         <div class="card" id="budget-list"></div>
       </div>
     </div>
@@ -1125,7 +1214,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         </div>
         <div class="form-group">
           <label class="form-label">Deadline</label>
-          <input class="form-input" id="goal-deadline" placeholder="Contoh: Des 2025"/>
+          <input class="form-input" id="goal-deadline" type="date" onclick="this.showPicker && this.showPicker()"/>
         </div>
         <button class="submit-btn" onclick="saveGoal()">Simpan Tabungan</button>
       </div>
@@ -1220,10 +1309,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 </div>
 
 <!-- MODAL TRANSAKSI -->
-<div class="overlay" id="tx-overlay" onclick="closeOverlay(event,'tx-overlay')">
+<div class="overlay" id="tx-overlay" onclick="if(event.target===this){this.classList.remove('open');closeEditMode();}">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title">Transaksi Baru</div>
+    <div class="modal-title" id="modal-title-tx">Transaksi Baru</div>
     <div class="type-row">
       <div class="type-btn expense on" id="tb-exp" onclick="setTxType('expense')">− Pengeluaran</div>
       <div class="type-btn income"     id="tb-inc" onclick="setTxType('income')">+ Pemasukan</div>
@@ -1282,6 +1371,28 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     </div>
     <div id="pass-error" style="font-size:16px;color:var(--red);text-align:center;min-height:16px;"></div>
     <button class="submit-btn" onclick="saveChangePass()">Simpan Password</button>
+  </div>
+</div>
+
+<!-- MODAL TAMBAH BUDGET -->
+<div class="overlay" id="add-budget-overlay" onclick="closeOverlay(event,'add-budget-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Tambah Kategori Budget</div>
+    <div class="form-group">
+      <label class="form-label">Nama Kategori</label>
+      <input class="form-input" id="new-budget-name" placeholder="Contoh: Kopi"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ikon</label>
+      <div class="emoji-row" id="budget-emoji-row"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Batas Budget Bulanan (Rp)</label>
+      <input type="text" class="form-input" id="new-budget-limit" placeholder="0" inputmode="numeric"
+        oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
+    </div>
+    <button class="submit-btn" onclick="saveNewBudget()">Simpan Kategori</button>
   </div>
 </div>
 
