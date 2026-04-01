@@ -68,6 +68,7 @@ let state = {
   transactions: [],
   budgets: [
     { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
+    { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
     { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
     { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
     { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
@@ -164,6 +165,7 @@ function doLogout() {
     transactions: [],
     budgets: [
       { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
+      { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
       { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
       { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
       { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
