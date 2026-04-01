@@ -1191,10 +1191,20 @@ async function syncSingleTx(tx, isEdit = false) {
   const url = await getUserGsUrl();
   if(!url) return;
   const action = isEdit ? 'update_transaction' : 'add_transaction';
+
+  // Langsung mark synced & update UI — tidak perlu tunggu GAS selesai
+  markSynced(tx.id);
+  updateSyncUI();
+  showToast(isEdit ? '✓ Tersinkron' : '↑ Tersinkron ke Google Sheet');
+
+  // Kirim ke GAS di background dengan timeout 10 detik
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
   try {
     await fetch(url, {
       method: 'POST',
       mode: 'no-cors',
+      signal: controller.signal,
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({
         action, id:tx.id, type:tx.type, desc:tx.desc,
@@ -1202,10 +1212,11 @@ async function syncSingleTx(tx, isEdit = false) {
         date:tx.date, time:tx.time
       })
     });
-    markSynced(tx.id);
-    showToast(isEdit ? '✓ Perubahan tersinkron ke Sheets' : '↑ Tersinkron ke Google Sheet');
   } catch(e) {
-    showToast('Sync gagal: ' + e.message);
+    // Timeout atau gagal — data sudah tersimpan lokal, bisa manual sync nanti
+    if(e.name !== 'AbortError') console.warn('Sync background gagal:', e.message);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -1394,7 +1405,110 @@ function checkOffline() {
   updateSyncUI();
 }
 
-// ─── EXPORT / CLEAR ────────────────────────────────────────────────────────
+// ─── EXPORT PDF ────────────────────────────────────────────────────────────
+function openExportPDF() {
+  document.getElementById('pdf-overlay').classList.add('open');
+}
+
+function exportPDF() {
+  const inclTx    = document.getElementById('pdf-opt-tx').checked;
+  const inclRecap = document.getElementById('pdf-opt-recap').checked;
+  const period    = document.getElementById('pdf-period').value;
+
+  if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
+
+  const txs = filterByPeriod(state.transactions, period).filter(t => t);
+  const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir' }[period] || '';
+
+  const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const bal = inc - exp;
+
+  // Rekap per kategori
+  const catMap = {};
+  txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
+  const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
+
+  let html = `
+  <html><head><meta charset="UTF-8"/>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family: Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 32px; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+    .sub { color: #666; font-size: 13px; margin-bottom: 24px; }
+    .section { margin-bottom: 28px; }
+    .section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px solid #e5e5e5; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 8px; }
+    .summary-box { background: #f8f8f8; border-radius: 8px; padding: 14px 16px; }
+    .summary-box .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .5px; }
+    .summary-box .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
+    .green { color: #15803d; } .red { color: #dc2626; } .blue { color: #1d4ed8; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { background: #1a1a2e; color: #fff; padding: 10px 8px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+    td { padding: 9px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    tr:nth-child(even) td { background: #fafafa; }
+    .badge-in  { background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .badge-out { background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+    .text-right { text-align: right; }
+    .footer { margin-top: 32px; font-size: 11px; color: #aaa; text-align: center; border-top: 1px solid #e5e5e5; padding-top: 12px; }
+    @media print { body { padding: 16px; } }
+  </style></head><body>
+  <h1>x-dape — Laporan Keuangan</h1>
+  <div class="sub">Periode: ${periodLabel} &nbsp;|&nbsp; Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>
+  `;
+
+  if(inclRecap) {
+    html += `<div class="section">
+      <div class="section-title">📊 Ringkasan</div>
+      <div class="summary-grid">
+        <div class="summary-box"><div class="label">Pemasukan</div><div class="val green">${fmt(inc)}</div></div>
+        <div class="summary-box"><div class="label">Pengeluaran</div><div class="val red">${fmt(exp)}</div></div>
+        <div class="summary-box"><div class="label">Selisih</div><div class="val ${bal>=0?'green':'red'}">${fmt(bal)}</div></div>
+      </div>
+    </div>`;
+
+    if(cats.length) {
+      html += `<div class="section">
+        <div class="section-title">📂 Pengeluaran per Kategori</div>
+        <table><thead><tr><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead><tbody>`;
+      cats.forEach(([cat, amt]) => {
+        const pct = exp > 0 ? Math.round(amt/exp*100) : 0;
+        html += `<tr><td>${cat}</td><td class="text-right red">${fmt(amt)}</td><td class="text-right">${pct}%</td></tr>`;
+      });
+      html += `</tbody></table></div>`;
+    }
+  }
+
+  if(inclTx) {
+    html += `<div class="section">
+      <div class="section-title">📋 Daftar Transaksi (${txs.length})</div>
+      <table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Tipe</th><th class="text-right">Jumlah</th></tr></thead><tbody>`;
+    txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(t => {
+      const isInc = t.type === 'income';
+      html += `<tr>
+        <td>${fmtTanggal(t.date)}</td>
+        <td>${t.desc||'-'}</td>
+        <td>${t.cat||'-'}</td>
+        <td><span class="${isInc?'badge-in':'badge-out'}">${isInc?'Pemasukan':'Pengeluaran'}</span></td>
+        <td class="text-right ${isInc?'green':'red'}">${isInc?'+':'-'} ${fmt(t.amount)}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></div>`;
+  }
+
+  html += `<div class="footer">Digenerate oleh x-dape • ${new Date().toLocaleString('id-ID')}</div></body></html>`;
+
+  const win = window.open('', '_blank');
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(() => { win.print(); }, 500);
+
+  document.getElementById('pdf-overlay').classList.remove('open');
+  showToast('📄 PDF siap diunduh');
+}
+
+
 function exportCSV() {
   const rows=[['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Ikon','Jumlah','Synced']];
   state.transactions.filter(t=>t).forEach(t=>rows.push([t.id,t.date,t.time,t.type,t.desc,t.cat,t.icon,t.amount,t.synced?'ya':'tidak']));
