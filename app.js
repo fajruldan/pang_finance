@@ -1634,22 +1634,126 @@ function exportCSV() {
 function doExportCSV() {
   const period = document.getElementById('csv-period').value;
   const txs = filterByPeriod(state.transactions, period).filter(t=>t);
-  const periodLabel = { all:'Semua', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari' }[period] || 'Semua';
+  const periodLabel = { all:'Semua', month:'Bulan-Ini', prev:'Bulan-Lalu', week:'7-Hari' }[period] || 'Semua';
 
-  const rows=[['Tanggal','Waktu','Tipe','Keterangan','Kategori','Jumlah']];
-  txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(t=>rows.push([
+  const sorted = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
+
+  // ── Sheet 1: Transaksi ──
+  const txData = [
+    ['Tanggal','Waktu','Tipe','Keterangan','Kategori','Jumlah']
+  ];
+  sorted.forEach(t => txData.push([
     t.date, t.time||'',
     t.type==='income'?'Pemasukan':'Pengeluaran',
     t.desc||'', t.cat||'',
     Number(t.amount)||0
   ]));
 
-  const a=document.createElement('a');
-  a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'));
-  a.download=`xdape-${periodLabel}-${new Date().toISOString().slice(0,10)}.csv`;
-  a.click();
+  const wsTx = XLSX.utils.aoa_to_sheet(txData);
+
+  // Lebar kolom
+  wsTx['!cols'] = [
+    {wch:12},{wch:8},{wch:12},{wch:36},{wch:24},{wch:16}
+  ];
+
+  // Style header baris 1
+  const headerStyle = {
+    font:{bold:true, color:{rgb:'FFFFFF'}, sz:11},
+    fill:{fgColor:{rgb:'1A1A2E'}},
+    alignment:{horizontal:'center', vertical:'center'},
+    border:{bottom:{style:'medium',color:{rgb:'444444'}}}
+  };
+  const colKeys = ['A','B','C','D','E','F'];
+  colKeys.forEach(c => {
+    const cell = wsTx[c+'1'];
+    if(cell) cell.s = headerStyle;
+  });
+
+  // Style data rows
+  sorted.forEach((t, i) => {
+    const row = i + 2;
+    const isInc = t.type === 'income';
+    const bg = row%2===0 ? 'FFFFFF' : 'F8F9FA';
+    const tipeColor = isInc ? '15803D' : 'DC2626';
+
+    colKeys.forEach(c => {
+      const cell = wsTx[c+row];
+      if(!cell) return;
+      cell.s = {
+        fill:{fgColor:{rgb:bg}},
+        font:{sz:10, color:{rgb: (c==='C'||c==='F') ? tipeColor : '1A1A1A'},
+          bold: c==='C'||c==='F'},
+        alignment:{
+          horizontal: c==='F' ? 'right' : c==='A'||c==='B'||c==='C' ? 'center' : 'left',
+          vertical:'center'
+        }
+      };
+    });
+
+    // Format jumlah
+    const cellF = wsTx['F'+row];
+    if(cellF) cellF.z = '#,##0';
+  });
+
+  // ── Sheet 2: Rekap Kategori ──
+  const catMap = {};
+  sorted.filter(t=>t.type==='expense').forEach(t=>{
+    catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0);
+  });
+  const inc = sorted.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const exp = sorted.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
+  const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
+
+  const rekapData = [
+    ['Ringkasan Keuangan',''],
+    ['Pemasukan', inc],
+    ['Pengeluaran', exp],
+    ['Selisih', inc-exp],
+    ['',''],
+    ['Kategori','Jumlah','Total (%)'],
+    ...cats.map(([cat,amt])=>[cat, amt, exp>0?Math.round(amt/exp*100):0])
+  ];
+
+  const wsRekap = XLSX.utils.aoa_to_sheet(rekapData);
+  wsRekap['!cols'] = [{wch:28},{wch:18},{wch:12}];
+
+  // Style header rekap
+  ['A1','B1'].forEach(k=>{
+    if(wsRekap[k]) wsRekap[k].s = {font:{bold:true,sz:13},fill:{fgColor:{rgb:'F0F0F0'}}};
+  });
+  // Style summary
+  [[2,'15803D'],[3,'DC2626'],[4, (inc-exp)>=0?'15803D':'DC2626']].forEach(([r,color])=>{
+    ['A','B'].forEach(c=>{
+      const cell=wsRekap[c+r];
+      if(cell) cell.s={font:{bold:true,color:{rgb:color},sz:11}};
+    });
+    const cellB=wsRekap['B'+r]; if(cellB) cellB.z='#,##0';
+  });
+  // Style header tabel kategori (baris 6)
+  ['A6','B6','C6'].forEach(k=>{
+    if(wsRekap[k]) wsRekap[k].s={font:{bold:true,color:{rgb:'FFFFFF'},sz:10},fill:{fgColor:{rgb:'1A1A2E'}},alignment:{horizontal:'center'}};
+  });
+  // Style data kategori
+  cats.forEach((_,i)=>{
+    const r=i+7;
+    const bg=r%2===0?'FFFFFF':'F8F9FA';
+    ['A','B','C'].forEach(c=>{
+      const cell=wsRekap[c+r];
+      if(cell) cell.s={fill:{fgColor:{rgb:bg}},font:{sz:10,color:{rgb:c==='B'?'DC2626':'1A1A1A'}},
+        alignment:{horizontal:c==='A'?'left':'right'}};
+    });
+    const cellB=wsRekap['B'+r]; if(cellB) cellB.z='#,##0';
+    const cellC=wsRekap['C'+r]; if(cellC) { cellC.v=cellC.v+'%'; }
+  });
+
+  // ── Buat workbook & download ──
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, wsTx, 'Transaksi');
+  XLSX.utils.book_append_sheet(wb, wsRekap, 'Rekap');
+
+  XLSX.writeFile(wb, `xdape-${periodLabel}-${new Date().toISOString().slice(0,10)}.xlsx`);
   document.getElementById('csv-overlay').classList.remove('open');
-  showToast('CSV berhasil diunduh');
+  showToast('✓ XLSX berhasil diunduh');
 }
 
 function clearData() {
