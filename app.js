@@ -1555,27 +1555,25 @@ function exportPDF() {
     .cat-right{flex:1;min-width:200px;}
     /* Tabel */
     table{width:100%;border-collapse:collapse;font-size:11px;}
-    th{background:#1a1a2e;color:#fff;padding:8px 7px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.4px;}
-    td{padding:8px 7px;border-bottom:1px solid #f0f0f0;vertical-align:middle;}
+    th{background:#1a1a2e;color:#fff;padding:8px 7px;text-align:center;font-size:10px;text-transform:uppercase;letter-spacing:.4px;}
+    td{padding:8px 7px;border-bottom:1px solid #f0f0f0;vertical-align:middle;text-align:center;word-break:break-word;}
     tr:nth-child(even) td{background:#fafafa;}
     .badge-in{background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
     .badge-out{background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
-    .text-right{text-align:right;}
+    .text-right{text-align:center;}
     .footer{margin-top:24px;font-size:10px;color:#aaa;text-align:center;border-top:1px solid #e5e5e5;padding-top:10px;}
-    /* Mobile: summary jadi 1 kolom, sembunyikan kolom kurang penting */
     @media(max-width:480px){
       body{padding:14px;}
       .summary-grid{grid-template-columns:1fr;}
       .cat-wrap{flex-direction:column;}
       .cat-donut svg{width:160px;height:160px;}
       table{font-size:10px;}
-      th,td{padding:6px 5px;}
+      th,td{padding:6px 4px;}
       .hide-mobile{display:none;}
     }
     @media print{
       body{padding:16px;}
       .section{page-break-inside:avoid;}
-      .chart-wrap{overflow-x:visible;}
     }
   </style></head><body>
   <h1>x-dape — Laporan Keuangan</h1>
@@ -1589,10 +1587,6 @@ function exportPDF() {
         <div class="summary-box"><div class="label">Pengeluaran</div><div class="val red">${fmt(exp)}</div></div>
         <div class="summary-box"><div class="label">Selisih</div><div class="val ${bal>=0?'green':'red'}">${fmt(bal)}</div></div>
       </div>
-    </div>
-    <div class="section">
-      <div class="section-title">📈 Grafik Arus Kas</div>
-      ${buildBarChart(txs, period)}
     </div>`;
 
     if(cats.length) {
