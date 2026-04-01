@@ -197,7 +197,17 @@ function unlockApp() {
 
 // ─── BALANCE VISIBILITY ────────────────────────────────────────────────────
 let balHidden = true;
-function toggleBalance() { balHidden = !balHidden; applyBalVis(); }
+function toggleBalance() { 
+  balHidden = !balHidden; 
+  localStorage.setItem(userStorageKey(HK), balHidden);
+  applyBalVis(); 
+}
+function toggleHideDefault(el) {
+  el.classList.toggle('on');
+  balHidden = el.classList.contains('on');
+  localStorage.setItem(userStorageKey(HK), balHidden);
+  applyBalVis();
+}
 function applyBalVis() {
   const balDisplay = document.getElementById('bal-display');
   if(balDisplay) balDisplay.classList.toggle('hidden-val', balHidden);
@@ -208,11 +218,6 @@ function applyBalVis() {
   const t = document.getElementById('toggle-hide');
   if(t) t.classList.toggle('on', balHidden);
 }
-function toggleHideDefault(el) {
-  el.classList.toggle('on');
-  balHidden = el.classList.contains('on');
-  applyBalVis();
-}
 
 // ─── BOOT ──────────────────────────────────────────────────────────────────
 let mainChart, donutChart, trendChart;
@@ -222,8 +227,9 @@ let historyDateFrom = '', historyDateTo = '';
 
 async function bootApp() {
   load(); 
-  balHidden = true;
-  applyBalVis();
+  // Baca state hidden dari localStorage, default false (tampil)
+  const savedHide = localStorage.getItem(userStorageKey(HK));
+  balHidden = savedHide === 'true';
 
   const gsUrl = await getUserGsUrl();
   const el = document.getElementById('gs-url');
@@ -237,6 +243,9 @@ async function bootApp() {
   setupScriptTemplate();
   checkOffline();
   updateSyncUI();
+
+  // Sync setelah DOM siap
+  applyBalVis();
 
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
   goScreen(lastScreen);
@@ -1454,9 +1463,9 @@ function exportPDF() {
         <td style="text-align:center;">
           <div style="width:12px;height:12px;border-radius:3px;background:${color};margin:0 auto;"></div>
         </td>
-        <td>${emoji} ${name}</td>
-        <td class="text-right red">${fmt(amt)}</td>
-        <td class="text-right">${Math.round(pct*100)}%</td>
+        <td style="color:${color};font-weight:600;">${emoji} ${name}</td>
+        <td class="text-right" style="color:${color};font-weight:700;">${fmt(amt)}</td>
+        <td class="text-right" style="color:${color};font-weight:600;">${Math.round(pct*100)}%</td>
       </tr>`;
     });
     return `<div class="cat-wrap">
@@ -1469,7 +1478,7 @@ function exportPDF() {
       </div>
       <div class="cat-right">
         <table>
-          <thead><tr><th style="width:24px;"></th><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead>
+          <thead><tr><th style="width:20px;">Warna</th><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead>
           <tbody>${tableRows}</tbody>
         </table>
       </div>
