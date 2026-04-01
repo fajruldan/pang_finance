@@ -1424,86 +1424,169 @@ function exportPDF() {
   const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const bal = inc - exp;
 
-  // Rekap per kategori
   const catMap = {};
   txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
 
-  let html = `
-  <html><head><meta charset="UTF-8"/>
+  const CAT_COLORS_PDF = {
+    '🍔 Makanan':'#f87171','☕ Minuman':'#fb923c','🚗 Transport':'#facc15',
+    '🛒 Belanja':'#2dd4bf','💊 Kesehatan':'#34d399','🎮 Hiburan':'#f472b6',
+    '📱 Digital & Subscription':'#38bdf8','📚 Pendidikan':'#fbbf24',
+    '🏠 Rumah':'#4ade80','💼 Gaji':'#a78bfa','💸 Lainnya':'#e879f9'
+  };
+  const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#a78bfa','#e879f9'];
+
+  // ── SVG DONUT ──
+  function buildDonut(cats, total) {
+    if(!cats.length) return '<p style="color:#888;padding:12px;">Tidak ada data</p>';
+    const R=80, cx=100, cy=100, sw=36, circ=2*Math.PI*R;
+    let slices='', offset=0, legends='';
+    cats.forEach(([cat,amt],i) => {
+      const pct=amt/total, dash=pct*circ;
+      const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
+      slices+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${color}" stroke-width="${sw}"
+        stroke-dasharray="${dash} ${circ-dash}" stroke-dashoffset="${-(offset/total)*circ}"
+        transform="rotate(-90 ${cx} ${cy})"/>`;
+      offset+=amt;
+      const name=cat.replace(/^\S+\s/,'');
+      legends+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;">
+        <div style="width:10px;height:10px;border-radius:2px;background:${color};flex-shrink:0;"></div>
+        <span style="flex:1;color:#333;">${name}</span>
+        <span style="font-weight:700;color:#111;">${fmt(amt)}</span>
+        <span style="color:#999;margin-left:4px;">${Math.round(pct*100)}%</span>
+      </div>`;
+    });
+    return `<div style="display:flex;align-items:flex-start;gap:28px;flex-wrap:wrap;">
+      <svg width="200" height="200" viewBox="0 0 200 200" style="flex-shrink:0;">
+        ${slices}
+        <text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="10" fill="#999">Total</text>
+        <text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">${fmt(total)}</text>
+      </svg>
+      <div style="flex:1;min-width:180px;padding-top:8px;">${legends}</div>
+    </div>`;
+  }
+
+  // ── SVG BAR CHART ──
+  function buildBarChart(txs, period) {
+    const W=540,H=170,pL=62,pB=32,pT=14,pR=12;
+    const cW=W-pL-pR, cH=H-pB-pT;
+    let labels=[], incD=[], expD=[];
+    const now=new Date();
+
+    if(period==='week'||period==='all') {
+      const days = period==='week' ? 7 : Math.min(txs.length>0?30:7, 30);
+      for(let i=days-1;i>=0;i--) {
+        const d=new Date(now); d.setDate(d.getDate()-i);
+        const ds=localDateStr(d);
+        labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
+        const dx=txs.filter(t=>t.date===ds);
+        incD.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
+        expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
+      }
+    } else {
+      const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      labels=months; incD=new Array(12).fill(0); expD=new Array(12).fill(0);
+      txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1;
+        if(t.type==='income') incD[m]+=(Number(t.amount)||0); else expD[m]+=(Number(t.amount)||0); });
+    }
+
+    const maxVal=Math.max(...incD,...expD,1);
+    const n=labels.length, bw=Math.max(4,(cW/n)*0.32), gap=(cW/n)*0.08;
+    let bars='',xLbl='',yLbl='';
+
+    for(let s=0;s<=4;s++) {
+      const y=pT+cH-(s/4)*cH, v=maxVal*s/4;
+      yLbl+=`<text x="${pL-6}" y="${y+4}" text-anchor="end" font-size="8.5" fill="#aaa">${fmtShort(v)}</text>`;
+      yLbl+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#eee" stroke-width="0.5"/>`;
+    }
+    labels.forEach((lbl,i)=>{
+      const x=pL+(i+0.5)*(cW/n);
+      const iH=Math.max(0,(incD[i]/maxVal)*cH), eH=Math.max(0,(expD[i]/maxVal)*cH);
+      bars+=`<rect x="${x-bw-gap/2}" y="${pT+cH-iH}" width="${bw}" height="${iH}" fill="#4ade80" rx="2"/>`;
+      bars+=`<rect x="${x+gap/2}" y="${pT+cH-eH}" width="${bw}" height="${eH}" fill="#f87171" rx="2"/>`;
+      xLbl+=`<text x="${x}" y="${H-pB+13}" text-anchor="middle" font-size="8" fill="#aaa">${lbl}</text>`;
+    });
+
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;">
+      ${yLbl}
+      <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#ccc" stroke-width="1"/>
+      <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#ccc" stroke-width="1"/>
+      ${bars}${xLbl}
+      <rect x="${pL}" y="2" width="10" height="8" fill="#4ade80" rx="1"/>
+      <text x="${pL+14}" y="10" font-size="9" fill="#555">Pemasukan</text>
+      <rect x="${pL+80}" y="2" width="10" height="8" fill="#f87171" rx="1"/>
+      <text x="${pL+94}" y="10" font-size="9" fill="#555">Pengeluaran</text>
+    </svg>`;
+  }
+
+  let html=`<html><head><meta charset="UTF-8"/>
   <style>
-    * { margin:0; padding:0; box-sizing:border-box; }
-    body { font-family: Arial, sans-serif; font-size: 13px; color: #1a1a1a; padding: 32px; }
-    h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
-    .sub { color: #666; font-size: 13px; margin-bottom: 24px; }
-    .section { margin-bottom: 28px; }
-    .section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px solid #e5e5e5; }
-    .summary-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 8px; }
-    .summary-box { background: #f8f8f8; border-radius: 8px; padding: 14px 16px; }
-    .summary-box .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .5px; }
-    .summary-box .val { font-size: 18px; font-weight: 700; margin-top: 4px; }
-    .green { color: #15803d; } .red { color: #dc2626; } .blue { color: #1d4ed8; }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th { background: #1a1a2e; color: #fff; padding: 10px 8px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
-    td { padding: 9px 8px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
-    tr:nth-child(even) td { background: #fafafa; }
-    .badge-in  { background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
-    .badge-out { background: #fee2e2; color: #dc2626; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
-    .text-right { text-align: right; }
-    .footer { margin-top: 32px; font-size: 11px; color: #aaa; text-align: center; border-top: 1px solid #e5e5e5; padding-top: 12px; }
-    @media print { body { padding: 16px; } }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a1a;padding:32px;}
+    h1{font-size:22px;font-weight:700;margin-bottom:4px;}
+    .sub{color:#666;font-size:12px;margin-bottom:24px;}
+    .section{margin-bottom:28px;}
+    .section-title{font-size:14px;font-weight:700;margin-bottom:14px;padding-bottom:6px;border-bottom:2px solid #e5e5e5;color:#1a1a2e;}
+    .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
+    .summary-box{background:#f8f8f8;border-radius:8px;padding:14px 16px;}
+    .summary-box .label{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.5px;}
+    .summary-box .val{font-size:18px;font-weight:700;margin-top:4px;}
+    .green{color:#15803d;}.red{color:#dc2626;}
+    table{width:100%;border-collapse:collapse;font-size:12px;}
+    th{background:#1a1a2e;color:#fff;padding:10px 8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;}
+    td{padding:9px 8px;border-bottom:1px solid #f0f0f0;vertical-align:middle;}
+    tr:nth-child(even) td{background:#fafafa;}
+    .badge-in{background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;}
+    .badge-out{background:#fee2e2;color:#dc2626;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;}
+    .text-right{text-align:right;}
+    .footer{margin-top:32px;font-size:11px;color:#aaa;text-align:center;border-top:1px solid #e5e5e5;padding-top:12px;}
+    @media print{body{padding:16px;}.section{page-break-inside:avoid;}}
   </style></head><body>
   <h1>x-dape — Laporan Keuangan</h1>
-  <div class="sub">Periode: ${periodLabel} &nbsp;|&nbsp; Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>
-  `;
+  <div class="sub">Periode: ${periodLabel} &nbsp;·&nbsp; ${txs.length} transaksi &nbsp;·&nbsp; Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>`;
 
   if(inclRecap) {
-    html += `<div class="section">
-      <div class="section-title">📊 Ringkasan</div>
+    html+=`<div class="section">
+      <div class="section-title">📊 Ringkasan Keuangan</div>
       <div class="summary-grid">
         <div class="summary-box"><div class="label">Pemasukan</div><div class="val green">${fmt(inc)}</div></div>
         <div class="summary-box"><div class="label">Pengeluaran</div><div class="val red">${fmt(exp)}</div></div>
         <div class="summary-box"><div class="label">Selisih</div><div class="val ${bal>=0?'green':'red'}">${fmt(bal)}</div></div>
       </div>
+    </div>
+    <div class="section">
+      <div class="section-title">📈 Grafik Arus Kas</div>
+      ${buildBarChart(txs, period)}
     </div>`;
 
     if(cats.length) {
-      html += `<div class="section">
-        <div class="section-title">📂 Pengeluaran per Kategori</div>
-        <table><thead><tr><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead><tbody>`;
-      cats.forEach(([cat, amt]) => {
-        const pct = exp > 0 ? Math.round(amt/exp*100) : 0;
-        html += `<tr><td>${cat}</td><td class="text-right red">${fmt(amt)}</td><td class="text-right">${pct}%</td></tr>`;
-      });
-      html += `</tbody></table></div>`;
+      html+=`<div class="section">
+        <div class="section-title">🍩 Pengeluaran per Kategori</div>
+        ${buildDonut(cats, exp)}
+      </div>`;
     }
   }
 
   if(inclTx) {
-    html += `<div class="section">
+    html+=`<div class="section">
       <div class="section-title">📋 Daftar Transaksi (${txs.length})</div>
       <table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Tipe</th><th class="text-right">Jumlah</th></tr></thead><tbody>`;
-    txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(t => {
-      const isInc = t.type === 'income';
-      html += `<tr>
-        <td>${fmtTanggal(t.date)}</td>
-        <td>${t.desc||'-'}</td>
-        <td>${t.cat||'-'}</td>
+    txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(t=>{
+      const isInc=t.type==='income';
+      html+=`<tr><td>${fmtTanggal(t.date)}</td><td>${t.desc||'-'}</td><td>${t.cat||'-'}</td>
         <td><span class="${isInc?'badge-in':'badge-out'}">${isInc?'Pemasukan':'Pengeluaran'}</span></td>
-        <td class="text-right ${isInc?'green':'red'}">${isInc?'+':'-'} ${fmt(t.amount)}</td>
-      </tr>`;
+        <td class="text-right ${isInc?'green':'red'}">${isInc?'+':'-'} ${fmt(t.amount)}</td></tr>`;
     });
-    html += `</tbody></table></div>`;
+    html+=`</tbody></table></div>`;
   }
 
-  html += `<div class="footer">Digenerate oleh x-dape • ${new Date().toLocaleString('id-ID')}</div></body></html>`;
+  html+=`<div class="footer">Digenerate oleh x-dape &nbsp;·&nbsp; ${new Date().toLocaleString('id-ID')}</div></body></html>`;
 
-  const win = window.open('', '_blank');
+  const win=window.open('','_blank');
   win.document.write(html);
   win.document.close();
   win.focus();
-  setTimeout(() => { win.print(); }, 500);
-
+  setTimeout(()=>{win.print();},600);
   document.getElementById('pdf-overlay').classList.remove('open');
   showToast('📄 PDF siap diunduh');
 }
