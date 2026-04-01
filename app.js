@@ -647,7 +647,19 @@ function renderRecap() {
   const catMap={};
   txs.filter(t=>t && t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
-  const CAT_COLORS = {'🍔 Makanan':'#f87171','🚗 Transport':'#60a5fa','🛒 Belanja':'#a78bfa','💊 Kesehatan':'#34d399','🎮 Hiburan':'#f97316','📚 Pendidikan':'#facc15','🏠 Rumah':'#22d3ee','💼 Gaji':'#4ade80','💸 Lainnya':'#e879f9'};
+  const CAT_COLORS = {
+    '🍔 Makanan':'#f97316',
+    '☕ Minuman':'#06b6d4',
+    '🚗 Transport':'#60a5fa',
+    '🛒 Belanja':'#a78bfa',
+    '💊 Kesehatan':'#34d399',
+    '🎮 Hiburan':'#f87171',
+    '📱 Digital & Subscription':'#0ea5e9',
+    '📚 Pendidikan':'#facc15',
+    '🏠 Rumah':'#22d3ee',
+    '💼 Gaji':'#4ade80',
+    '💸 Lainnya':'#e879f9'
+  };
   const COLS=['#f87171','#60a5fa','#a78bfa','#34d399','#f97316','#facc15','#22d3ee','#4ade80','#e879f9','#fb923c'];
   
   if(donutChart) {
@@ -1054,14 +1066,14 @@ function openEditTx(id) {
   document.getElementById('tx-desc').value = tx.desc || '';
   const catEl = document.getElementById('tx-cat');
   if(catEl) {
-    // Match exact, or by name portion after emoji space
-    let matched = false;
-    for(let o of catEl.options) {
-      if(o.value === tx.cat || o.value.includes(tx.cat) || tx.cat.includes(o.value.split(' ').slice(1).join(' '))) {
-        catEl.value = o.value; matched = true; break;
-      }
-    }
-    if(!matched && catEl.options.length) catEl.selectedIndex = 0;
+    const options = Array.from(catEl.options);
+    // 1. Exact match
+    let matched = options.find(o => o.value === tx.cat);
+    // 2. Kategori tersimpan adalah nama saja (tanpa emoji), cari by nama
+    if(!matched) matched = options.find(o => o.value.split(' ').slice(1).join(' ') === tx.cat);
+    // 3. Sebaliknya: tx.cat punya emoji, opsi tidak — atau sebaliknya
+    if(!matched) matched = options.find(o => o.value.includes(tx.cat) || tx.cat.includes(o.value));
+    catEl.value = matched ? matched.value : (options[0]?.value || '');
   }
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = tx.date || todayStr();
