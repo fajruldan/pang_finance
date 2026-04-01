@@ -72,6 +72,7 @@ let state = {
     { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
     { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
     { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
+    { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
     { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
   ],
   goals: []
@@ -169,6 +170,7 @@ function doLogout() {
       { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
       { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
       { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
+      { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
       { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
     ],
     goals: []
