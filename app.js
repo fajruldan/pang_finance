@@ -1478,7 +1478,7 @@ function exportPDF() {
       </div>
       <div class="cat-right">
         <table>
-          <thead><tr><th style="width:20px;">Warna</th><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead>
+          <thead><tr><th style="width:20px;">Warna</th><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">Total (%)</th></tr></thead>
           <tbody>${tableRows}</tbody>
         </table>
       </div>
