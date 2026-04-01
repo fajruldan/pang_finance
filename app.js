@@ -1124,7 +1124,12 @@ async function saveTx() {
   if(editingTxId) {
     const idx = state.transactions.findIndex(t => t && String(t.id) === String(editingTxId));
     if(idx !== -1) {
-      const updated = { ...state.transactions[idx], type:txType, desc, cat, icon, amount, date:txDateVal, synced:false, edited:true };
+      // Sanitasi time: pastikan selalu string HH:MM, bukan Date object dari Sheets
+      const rawTime = state.transactions[idx].time || '';
+      const cleanTime = String(rawTime).match(/\d{2}:\d{2}/) 
+        ? String(rawTime).match(/\d{2}:\d{2}/)[0]
+        : new Date().toTimeString().slice(0,5);
+      const updated = { ...state.transactions[idx], type:txType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
       state.transactions[idx] = updated;
       save();
       document.getElementById('tx-overlay').classList.remove('open');
@@ -1261,13 +1266,19 @@ async function loadFromSheets() {
       const sheetIds  = new Set(data.transactions.map(t => t.id).filter(Boolean));
       const localOnly = state.transactions.filter(t => t && !t.synced && !sheetIds.has(t.id));
 
-      const sanitized = data.transactions.map(t => ({
-        ...t,
-        // ✅ Pastikan date selalu ISO yyyy-mm-dd
-        date:   sanitizeDate(t.date),
-        amount: Number(t.amount) || 0,
-        synced: true
-      }));
+      const sanitized = data.transactions.map(t => {
+        const rawTime = String(t.time || '');
+        const cleanTime = rawTime.match(/\d{2}:\d{2}/)
+          ? rawTime.match(/\d{2}:\d{2}/)[0]
+          : '';
+        return {
+          ...t,
+          date:   sanitizeDate(t.date),
+          time:   cleanTime,
+          amount: Number(t.amount) || 0,
+          synced: true
+        };
+      });
 
       const merged = [...sanitized, ...localOnly];
       state.transactions = dedupTransaksi(merged).sort((a,b) => b.date.localeCompare(a.date));
