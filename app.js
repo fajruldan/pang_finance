@@ -648,19 +648,19 @@ function renderRecap() {
   txs.filter(t=>t && t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
   const CAT_COLORS = {
-    '🍔 Makanan':'#f97316',
-    '☕ Minuman':'#06b6d4',
-    '🚗 Transport':'#60a5fa',
-    '🛒 Belanja':'#a78bfa',
-    '💊 Kesehatan':'#34d399',
-    '🎮 Hiburan':'#f87171',
-    '📱 Digital & Subscription':'#0ea5e9',
-    '📚 Pendidikan':'#facc15',
-    '🏠 Rumah':'#22d3ee',
-    '💼 Gaji':'#4ade80',
-    '💸 Lainnya':'#e879f9'
+    '🍔 Makanan':               '#f87171',
+    '☕ Minuman':               '#fb923c',
+    '🚗 Transport':             '#facc15',
+    '🛒 Belanja':               '#2dd4bf',
+    '💊 Kesehatan':             '#34d399',
+    '🎮 Hiburan':               '#f472b6',
+    '📱 Digital & Subscription':'#38bdf8',
+    '📚 Pendidikan':            '#fbbf24',
+    '🏠 Rumah':                 '#4ade80',
+    '💼 Gaji':                  '#a78bfa',
+    '💸 Lainnya':               '#e879f9'
   };
-  const COLS=['#f87171','#60a5fa','#a78bfa','#34d399','#f97316','#facc15','#22d3ee','#4ade80','#e879f9','#fb923c'];
+  const COLS=['#f87171','#fb923c','#facc15','#a78bfa','#34d399','#f472b6','#38bdf8','#fbbf24','#4ade80','#818cf8','#e879f9'];
   
   if(donutChart) {
     donutChart.data.labels=cats;
