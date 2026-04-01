@@ -181,7 +181,7 @@ body::before {
   .main-content { flex: 1; overflow-y: auto; padding-bottom: 0; }
   .bottom-nav   { display: none !important; }
   .topbar       { display: none !important; }
-  .fab          { left: calc(var(--sidebar) + min(960px, 100vw - var(--sidebar)) + 60px); right: auto; bottom: 32px; }
+  .fab          { left: calc(var(--sidebar) + min(960px, 100vw - var(--sidebar)) + 40px); right: auto; bottom: 32px; }
   .page         { padding: 32px 36px; max-width: 960px; }
   .page-title   { font-size: 26px; margin-bottom: 24px; }
 
@@ -1285,6 +1285,10 @@ input[type="date"].form-input:focus {
             <div class="settings-left"><span class="s-item-ico">📥</span><div><div class="s-item-text">Export CSV</div><div class="s-item-sub">Unduh semua transaksi</div></div></div>
             <span class="s-arrow">→</span>
           </div>
+          <div class="settings-item" onclick="openExportPDF()">
+            <div class="settings-left"><span class="s-item-ico">📄</span><div><div class="s-item-text">Export PDF</div><div class="s-item-sub">Unduh laporan transaksi & rekap</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
           <div class="settings-item" onclick="clearData()">
             <div class="settings-left"><span class="s-item-ico">🗑️</span><div><div class="s-item-text" style="color:var(--red);">Hapus Semua Data</div><div class="s-item-sub">Tidak bisa dikembalikan</div></div></div>
             <span class="s-arrow">→</span>
@@ -1395,6 +1399,40 @@ input[type="date"].form-input:focus {
         oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
     </div>
     <button class="submit-btn" onclick="saveNewBudget()">Simpan Kategori</button>
+  </div>
+</div>
+
+<!-- MODAL EXPORT PDF -->
+<div class="overlay" id="pdf-overlay" onclick="closeOverlay(event,'pdf-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Export PDF</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+      <label style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--raised);border:1.5px solid var(--border);border-radius:var(--r);cursor:pointer;" id="pdf-opt-tx-wrap">
+        <input type="checkbox" id="pdf-opt-tx" checked style="width:18px;height:18px;accent-color:var(--text);cursor:pointer;"/>
+        <div>
+          <div style="font-size:16px;font-weight:600;">📋 Daftar Transaksi</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:2px;">Semua transaksi dalam tabel</div>
+        </div>
+      </label>
+      <label style="display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--raised);border:1.5px solid var(--border);border-radius:var(--r);cursor:pointer;" id="pdf-opt-recap-wrap">
+        <input type="checkbox" id="pdf-opt-recap" checked style="width:18px;height:18px;accent-color:var(--text);cursor:pointer;"/>
+        <div>
+          <div style="font-size:16px;font-weight:600;">📊 Rekap & Summary</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:2px;">Total pemasukan, pengeluaran, per kategori</div>
+        </div>
+      </label>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Periode</label>
+      <select class="form-input" id="pdf-period">
+        <option value="all">Semua Data</option>
+        <option value="month">Bulan Ini</option>
+        <option value="prev">Bulan Lalu</option>
+        <option value="week">7 Hari Terakhir</option>
+      </select>
+    </div>
+    <button class="submit-btn" onclick="exportPDF()">📄 Download PDF</button>
   </div>
 </div>
 
