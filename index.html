@@ -6,6 +6,7 @@
 <title>x-dape</title>
 <link rel="icon" href="/img/logo.png" type="image/png" />
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,100..900;1,17..18,100..900&display=swap" rel="stylesheet">
@@ -1282,7 +1283,7 @@ input[type="date"].form-input:focus {
         <div class="settings-section">
           <div class="settings-head">Data</div>
           <div class="settings-item" onclick="exportCSV()">
-            <div class="settings-left"><span class="s-item-ico">📥</span><div><div class="s-item-text">Export CSV</div><div class="s-item-sub">Unduh semua transaksi</div></div></div>
+            <div class="settings-left"><span class="s-item-ico">📊</span><div><div class="s-item-text">Export XLSX</div><div class="s-item-sub">Unduh transaksi format Excel</div></div></div>
             <span class="s-arrow">→</span>
           </div>
           <div class="settings-item" onclick="openExportPDF()">
@@ -1406,7 +1407,7 @@ input[type="date"].form-input:focus {
 <div class="overlay" id="csv-overlay" onclick="closeOverlay(event,'csv-overlay')">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title">Export CSV</div>
+    <div class="modal-title">Export XLSX</div>
     <div class="form-group">
       <label class="form-label">Periode</label>
       <select class="form-input" id="csv-period">
@@ -1416,7 +1417,7 @@ input[type="date"].form-input:focus {
         <option value="week">7 Hari Terakhir</option>
       </select>
     </div>
-    <button class="submit-btn" onclick="doExportCSV()">📥 Download CSV</button>
+    <button class="submit-btn" onclick="doExportCSV()">📊 Download XLSX</button>
   </div>
 </div>
 
