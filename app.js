@@ -1440,7 +1440,7 @@ function exportPDF() {
   function buildDonut(cats, total) {
     if(!cats.length) return '<p style="color:#888;padding:12px;">Tidak ada data</p>';
     const R=80, cx=100, cy=100, sw=36, circ=2*Math.PI*R;
-    let slices='', offset=0, legends='';
+    let slices='', offset=0, legends='', tableRows='';
     cats.forEach(([cat,amt],i) => {
       const pct=amt/total, dash=pct*circ;
       const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
@@ -1449,24 +1449,37 @@ function exportPDF() {
         transform="rotate(-90 ${cx} ${cy})"/>`;
       offset+=amt;
       const name=cat.replace(/^\S+\s/,'');
+      const emoji=cat.match(/^\S+/)?.[0]||'';
       legends+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;">
         <div style="width:10px;height:10px;border-radius:2px;background:${color};flex-shrink:0;"></div>
         <span style="flex:1;color:#333;">${name}</span>
         <span style="font-weight:700;color:#111;">${fmt(amt)}</span>
         <span style="color:#999;margin-left:4px;">${Math.round(pct*100)}%</span>
       </div>`;
+      tableRows+=`<tr>
+        <td>${emoji} ${name}</td>
+        <td class="text-right red">${fmt(amt)}</td>
+        <td class="text-right">${Math.round(pct*100)}%</td>
+      </tr>`;
     });
-    return `<div style="display:flex;align-items:flex-start;gap:28px;flex-wrap:wrap;">
-      <svg width="200" height="200" viewBox="0 0 200 200" style="flex-shrink:0;">
-        ${slices}
-        <text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="10" fill="#999">Total</text>
-        <text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">${fmt(total)}</text>
-      </svg>
-      <div style="flex:1;min-width:180px;padding-top:8px;">${legends}</div>
+    return `<div class="cat-wrap">
+      <div class="cat-donut">
+        <svg width="200" height="200" viewBox="0 0 200 200">
+          ${slices}
+          <text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="10" fill="#999">Total</text>
+          <text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">${fmt(total)}</text>
+        </svg>
+      </div>
+      <div class="cat-right">
+        <div style="margin-bottom:12px;">${legends}</div>
+        <table>
+          <thead><tr><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead>
+          <tbody>${tableRows}</tbody>
+        </table>
+      </div>
     </div>`;
   }
 
-  // ── SVG BAR CHART ──
   function buildBarChart(txs, period) {
     const W=540,H=170,pL=62,pB=32,pT=14,pR=12;
     const cW=W-pL-pR, cH=H-pB-pT;
@@ -1507,7 +1520,7 @@ function exportPDF() {
       xLbl+=`<text x="${x}" y="${H-pB+13}" text-anchor="middle" font-size="8" fill="#aaa">${lbl}</text>`;
     });
 
-    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;">
+    return `<div class="chart-wrap"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
       ${yLbl}
       <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#ccc" stroke-width="1"/>
       <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#ccc" stroke-width="1"/>
@@ -1516,31 +1529,54 @@ function exportPDF() {
       <text x="${pL+14}" y="10" font-size="9" fill="#555">Pemasukan</text>
       <rect x="${pL+80}" y="2" width="10" height="8" fill="#f87171" rx="1"/>
       <text x="${pL+94}" y="10" font-size="9" fill="#555">Pengeluaran</text>
-    </svg>`;
+    </svg></div>`;
   }
 
-  let html=`<html><head><meta charset="UTF-8"/>
+  let html=`<html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
   <style>
     *{margin:0;padding:0;box-sizing:border-box;}
-    body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a1a;padding:32px;}
-    h1{font-size:22px;font-weight:700;margin-bottom:4px;}
-    .sub{color:#666;font-size:12px;margin-bottom:24px;}
-    .section{margin-bottom:28px;}
-    .section-title{font-size:14px;font-weight:700;margin-bottom:14px;padding-bottom:6px;border-bottom:2px solid #e5e5e5;color:#1a1a2e;}
-    .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;}
-    .summary-box{background:#f8f8f8;border-radius:8px;padding:14px 16px;}
+    body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a1a;padding:24px;}
+    h1{font-size:20px;font-weight:700;margin-bottom:4px;}
+    .sub{color:#666;font-size:11px;margin-bottom:20px;}
+    .section{margin-bottom:24px;}
+    .section-title{font-size:13px;font-weight:700;margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid #e5e5e5;color:#1a1a2e;}
+    /* Summary grid — 3 kolom di desktop, 1 kolom di mobile */
+    .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;}
+    .summary-box{background:#f8f8f8;border-radius:8px;padding:12px 14px;}
     .summary-box .label{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.5px;}
-    .summary-box .val{font-size:18px;font-weight:700;margin-top:4px;}
+    .summary-box .val{font-size:16px;font-weight:700;margin-top:4px;}
     .green{color:#15803d;}.red{color:#dc2626;}
-    table{width:100%;border-collapse:collapse;font-size:12px;}
-    th{background:#1a1a2e;color:#fff;padding:10px 8px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;}
-    td{padding:9px 8px;border-bottom:1px solid #f0f0f0;vertical-align:middle;}
+    /* Chart SVG responsif */
+    .chart-wrap{width:100%;overflow-x:auto;}
+    .chart-wrap svg{min-width:320px;}
+    /* Donut + tabel kategori */
+    .cat-wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;}
+    .cat-donut{flex-shrink:0;}
+    .cat-right{flex:1;min-width:200px;}
+    /* Tabel */
+    table{width:100%;border-collapse:collapse;font-size:11px;}
+    th{background:#1a1a2e;color:#fff;padding:8px 7px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.4px;}
+    td{padding:8px 7px;border-bottom:1px solid #f0f0f0;vertical-align:middle;}
     tr:nth-child(even) td{background:#fafafa;}
-    .badge-in{background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;}
-    .badge-out{background:#fee2e2;color:#dc2626;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;}
+    .badge-in{background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
+    .badge-out{background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
     .text-right{text-align:right;}
-    .footer{margin-top:32px;font-size:11px;color:#aaa;text-align:center;border-top:1px solid #e5e5e5;padding-top:12px;}
-    @media print{body{padding:16px;}.section{page-break-inside:avoid;}}
+    .footer{margin-top:24px;font-size:10px;color:#aaa;text-align:center;border-top:1px solid #e5e5e5;padding-top:10px;}
+    /* Mobile: summary jadi 1 kolom, sembunyikan kolom kurang penting */
+    @media(max-width:480px){
+      body{padding:14px;}
+      .summary-grid{grid-template-columns:1fr;}
+      .cat-wrap{flex-direction:column;}
+      .cat-donut svg{width:160px;height:160px;}
+      table{font-size:10px;}
+      th,td{padding:6px 5px;}
+      .hide-mobile{display:none;}
+    }
+    @media print{
+      body{padding:16px;}
+      .section{page-break-inside:avoid;}
+      .chart-wrap{overflow-x:visible;}
+    }
   </style></head><body>
   <h1>x-dape — Laporan Keuangan</h1>
   <div class="sub">Periode: ${periodLabel} &nbsp;·&nbsp; ${txs.length} transaksi &nbsp;·&nbsp; Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>`;
