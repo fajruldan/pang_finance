@@ -1440,7 +1440,7 @@ function exportPDF() {
   function buildDonut(cats, total) {
     if(!cats.length) return '<p style="color:#888;padding:12px;">Tidak ada data</p>';
     const R=80, cx=100, cy=100, sw=36, circ=2*Math.PI*R;
-    let slices='', offset=0, legends='', tableRows='';
+    let slices='', offset=0, tableRows='';
     cats.forEach(([cat,amt],i) => {
       const pct=amt/total, dash=pct*circ;
       const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
@@ -1448,15 +1448,12 @@ function exportPDF() {
         stroke-dasharray="${dash} ${circ-dash}" stroke-dashoffset="${-(offset/total)*circ}"
         transform="rotate(-90 ${cx} ${cy})"/>`;
       offset+=amt;
-      const name=cat.replace(/^\S+\s/,'');
       const emoji=cat.match(/^\S+/)?.[0]||'';
-      legends+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px;">
-        <div style="width:10px;height:10px;border-radius:2px;background:${color};flex-shrink:0;"></div>
-        <span style="flex:1;color:#333;">${name}</span>
-        <span style="font-weight:700;color:#111;">${fmt(amt)}</span>
-        <span style="color:#999;margin-left:4px;">${Math.round(pct*100)}%</span>
-      </div>`;
+      const name=cat.replace(/^\S+\s*/,'');
       tableRows+=`<tr>
+        <td style="text-align:center;">
+          <div style="width:12px;height:12px;border-radius:3px;background:${color};margin:0 auto;"></div>
+        </td>
         <td>${emoji} ${name}</td>
         <td class="text-right red">${fmt(amt)}</td>
         <td class="text-right">${Math.round(pct*100)}%</td>
@@ -1471,9 +1468,8 @@ function exportPDF() {
         </svg>
       </div>
       <div class="cat-right">
-        <div style="margin-bottom:12px;">${legends}</div>
         <table>
-          <thead><tr><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead>
+          <thead><tr><th style="width:24px;"></th><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">%</th></tr></thead>
           <tbody>${tableRows}</tbody>
         </table>
       </div>
