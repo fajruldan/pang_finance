@@ -1124,12 +1124,13 @@ async function saveTx() {
   if(editingTxId) {
     const idx = state.transactions.findIndex(t => t && String(t.id) === String(editingTxId));
     if(idx !== -1) {
-      // Sanitasi time: pastikan selalu string HH:MM, bukan Date object dari Sheets
+      // ✅ paksa txType dari data transaksi asli, bukan dari variable global
+      const finalType = txType || state.transactions[idx].type || 'expense';
       const rawTime = state.transactions[idx].time || '';
       const cleanTime = String(rawTime).match(/\d{2}:\d{2}/) 
         ? String(rawTime).match(/\d{2}:\d{2}/)[0]
         : new Date().toTimeString().slice(0,5);
-      const updated = { ...state.transactions[idx], type:txType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
+      const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
       state.transactions[idx] = updated;
       save();
       document.getElementById('tx-overlay').classList.remove('open');
