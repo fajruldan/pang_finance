@@ -1628,12 +1628,28 @@ function exportPDF() {
 
 
 function exportCSV() {
-  const rows=[['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Ikon','Jumlah','Synced']];
-  state.transactions.filter(t=>t).forEach(t=>rows.push([t.id,t.date,t.time,t.type,t.desc,t.cat,t.icon,t.amount,t.synced?'ya':'tidak']));
+  document.getElementById('csv-overlay').classList.add('open');
+}
+
+function doExportCSV() {
+  const period = document.getElementById('csv-period').value;
+  const txs = filterByPeriod(state.transactions, period).filter(t=>t);
+  const periodLabel = { all:'Semua', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari' }[period] || 'Semua';
+
+  const rows=[['Tanggal','Waktu','Tipe','Keterangan','Kategori','Jumlah']];
+  txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(t=>rows.push([
+    t.date, t.time||'',
+    t.type==='income'?'Pemasukan':'Pengeluaran',
+    t.desc||'', t.cat||'',
+    Number(t.amount)||0
+  ]));
+
   const a=document.createElement('a');
-  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.map(r=>r.join(',')).join('\n'));
-  a.download='xdape-'+new Date().toISOString().slice(0,10)+'.csv';
-  a.click(); showToast('CSV berhasil diunduh');
+  a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'));
+  a.download=`xdape-${periodLabel}-${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  document.getElementById('csv-overlay').classList.remove('open');
+  showToast('CSV berhasil diunduh');
 }
 
 function clearData() {
