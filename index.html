@@ -521,19 +521,20 @@ pre.script-block {
   background: rgba(0,0,0,.75); backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   z-index: 200; display: flex; align-items: flex-end; justify-content: center;
-  opacity: 0; pointer-events: none; transition: opacity .2s;
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+  overflow: hidden;
 }
 @media(min-width:900px) { .overlay { align-items: center; } }
 .overlay.open { opacity: 1; pointer-events: all; }
 
 .modal {
-  background: var(--surface); border: 1px solid var(--border);
-  border-top: 1px solid var(--border-2);
+  background: var(--surface); border: 1px solid var(--border-2);
   border-top-left-radius: 24px; border-top-right-radius: 24px;
   width: 100%; max-width: 480px; padding: 20px 20px 32px;
-  transform: translateY(20px); transition: transform .3s cubic-bezier(.2,.8,.3,1);
+  transform: translateY(100%); transition: transform .3s cubic-bezier(.2,.8,.3,1);
   box-shadow: 0 -8px 40px rgba(0,0,0,.4);
 }
+.overlay.open .modal { transform: translateY(0); }
 @media(min-width:900px) {
   .modal { border-radius: 20px; border-top: 1px solid var(--border); transform: scale(.97) translateY(6px); max-height: 90vh; overflow-y: auto; padding-bottom: 20px; box-shadow: 0 32px 80px rgba(0,0,0,.5); }
 }
