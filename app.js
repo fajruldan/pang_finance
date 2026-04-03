@@ -1675,22 +1675,6 @@ body{
   .section{page-break-inside:avoid;}
   .tx-table tr{page-break-inside:avoid;}
 }
-
-/* ── Mobile screen view (bukan print) ── */
-@media screen and (max-width:600px){
-  body{padding:16px 14px;font-size:12px;}
-  .doc-header{flex-direction:column;gap:8px;}
-  .doc-meta{text-align:left;}
-  .summary-grid{grid-template-columns:repeat(2,1fr);}
-  .sum-box .val{font-size:13px;}
-  .charts-row{flex-direction:column;}
-  .chart-donut-wrap svg{width:140px;height:140px;}
-  .cat-table th:last-child,.cat-table td:last-child{display:none;}
-  .tx-table th:nth-child(3),.tx-table td:nth-child(3){display:none;}
-  .tx-table td{padding:5px 5px;font-size:10px;}
-  .tx-table th{padding:6px 5px;}
-  .doc-footer{flex-direction:column;gap:4px;}
-}
 </style>
 </head><body>
 
@@ -2075,11 +2059,20 @@ function copyScript(){navigator.clipboard.writeText(SCRIPT).then(()=>showToast('
 // ─── TOAST ─────────────────────────────────────────────────────────────────
 let _t;
 function showToast(msg) {
-  const el=document.getElementById('toast-el');
+  const el = document.getElementById('toast-el');
   if(!el) return;
-  el.textContent=msg; el.classList.add('show');
-  clearTimeout(_t); _t=setTimeout(()=>el.classList.remove('show'), 2600);
+  // Reset: langsung ke state tersembunyi tanpa transisi
+  el.style.transition = 'none';
+  el.classList.remove('show');
+  void el.offsetWidth; // force reflow
+  el.style.transition = '';
+  // Tampilkan
+  el.textContent = msg;
+  el.classList.add('show');
+  // Setelah 2.3 detik: hapus .show → CSS otomatis jalankan
+  // transform: translateY(-70px) + opacity: 0 bersamaan → hilang sebelum sampai address bar
+  clearTimeout(_t);
+  _t = setTimeout(() => el.classList.remove('show'), 2300);
 }
-
 // ─── INIT ──────────────────────────────────────────────────────────────────
 initPin();
