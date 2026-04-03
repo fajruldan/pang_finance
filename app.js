@@ -1675,6 +1675,22 @@ body{
   .section{page-break-inside:avoid;}
   .tx-table tr{page-break-inside:avoid;}
 }
+
+/* ── Mobile screen view (bukan print) ── */
+@media screen and (max-width:600px){
+  body{padding:16px 14px;font-size:12px;}
+  .doc-header{flex-direction:column;gap:8px;}
+  .doc-meta{text-align:left;}
+  .summary-grid{grid-template-columns:repeat(2,1fr);}
+  .sum-box .val{font-size:13px;}
+  .charts-row{flex-direction:column;}
+  .chart-donut-wrap svg{width:140px;height:140px;}
+  .cat-table th:last-child,.cat-table td:last-child{display:none;}
+  .tx-table th:nth-child(3),.tx-table td:nth-child(3){display:none;}
+  .tx-table td{padding:5px 5px;font-size:10px;}
+  .tx-table th{padding:6px 5px;}
+  .doc-footer{flex-direction:column;gap:4px;}
+}
 </style>
 </head><body>
 
