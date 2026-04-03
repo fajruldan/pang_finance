@@ -1659,10 +1659,12 @@ body{
 
 /* ── Footer ── */
 .doc-footer{
-  margin-top:24px;padding-top:10px;
+  margin-top:20px;padding-top:10px;
   border-top:1px solid #e5e7eb;
   display:flex;justify-content:space-between;
   font-size:9px;color:#9ca3af;
+  page-break-inside:avoid;
+  page-break-before:avoid;
 }
 
 /* ── Print rules ── */
@@ -1672,8 +1674,17 @@ body{
 }
 @media print{
   body{padding:0;max-width:100%;}
+  /* Cegah section pecah ke halaman baru, KECUALI section transaksi yang boleh pecah */
   .section{page-break-inside:avoid;}
+  .section.tx-section{page-break-inside:auto;}
   .tx-table tr{page-break-inside:avoid;}
+  /* Footer selalu nempel ke konten sebelumnya */
+  .doc-footer{
+    page-break-before:avoid !important;
+    page-break-inside:avoid !important;
+  }
+  /* Jangan biarkan halaman kosong */
+  @page{orphans:4;widows:4;}
 }
 </style>
 </head><body>
@@ -1762,7 +1773,7 @@ body{
 
   // ── DAFTAR TRANSAKSI ──
   if(inclTx) {
-    html+=`<div class="section">
+    html+=`<div class="section tx-section">
   <div class="section-title"><span>📋</span> Daftar Transaksi (${sorted.length})</div>
   <table class="tx-table">
     <thead><tr>
@@ -1783,17 +1794,22 @@ body{
         <td class="${isInc?'amount-in':'amount-out'}">${isInc?'+':'-'} ${fmt(t.amount)}</td>
       </tr>`;
     });
+    // Footer langsung di dalam section terakhir — tidak akan terdorong ke halaman baru
     html+=`</tbody></table>
+  <div class="doc-footer">
+    <span>x-dape — Aplikasi Keuangan Pribadi</span>
+    <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
+  </div>
+</div>`;
+  } else {
+    // Kalau tidak ada transaksi, footer tetap di halaman terakhir rekap
+    html+=`<div class="doc-footer">
+  <span>x-dape — Aplikasi Keuangan Pribadi</span>
+  <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
 </div>`;
   }
 
-  // ── FOOTER ──
-  html+=`<div class="doc-footer">
-  <span>x-dape — Aplikasi Keuangan Pribadi</span>
-  <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
-</div>
-
-</body></html>`;
+  html+=`\n</body></html>`;
 
   const win = window.open('','_blank');
   win.document.write(html);
@@ -2059,20 +2075,11 @@ function copyScript(){navigator.clipboard.writeText(SCRIPT).then(()=>showToast('
 // ─── TOAST ─────────────────────────────────────────────────────────────────
 let _t;
 function showToast(msg) {
-  const el = document.getElementById('toast-el');
+  const el=document.getElementById('toast-el');
   if(!el) return;
-  // Reset: langsung ke state tersembunyi tanpa transisi
-  el.style.transition = 'none';
-  el.classList.remove('show');
-  void el.offsetWidth; // force reflow
-  el.style.transition = '';
-  // Tampilkan
-  el.textContent = msg;
-  el.classList.add('show');
-  // Setelah 2.3 detik: hapus .show → CSS otomatis jalankan
-  // transform: translateY(-70px) + opacity: 0 bersamaan → hilang sebelum sampai address bar
-  clearTimeout(_t);
-  _t = setTimeout(() => el.classList.remove('show'), 2300);
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(_t); _t=setTimeout(()=>el.classList.remove('show'), 2600);
 }
+
 // ─── INIT ──────────────────────────────────────────────────────────────────
 initPin();
