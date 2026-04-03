@@ -69,7 +69,7 @@ let state = {
   budgets: [
     { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
     { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
-    { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
+    { name:'Transport', icon:'🛵', limit:500000,  color:'#3b82f6' },
     { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
     { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
     { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
@@ -168,7 +168,7 @@ function doLogout() {
     budgets: [
       { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
       { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
-      { name:'Transport', icon:'🚗', limit:500000,  color:'#3b82f6' },
+      { name:'Transport', icon:'🛵', limit:500000,  color:'#3b82f6' },
       { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
       { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
       { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
@@ -661,7 +661,7 @@ function renderRecap() {
   const CAT_COLORS = {
     '🍔 Makanan':               '#f87171',
     '☕ Minuman':               '#fb923c',
-    '🚗 Transport':             '#facc15',
+    '🛵 Transport':             '#facc15',
     '🛒 Belanja':               '#2dd4bf',
     '💊 Kesehatan':             '#34d399',
     '🎮 Hiburan':               '#f472b6',
@@ -939,7 +939,7 @@ function checkBudgetAlerts() {
 }
 
 // ─── BUDGET ADD/DELETE ─────────────────────────────────────────────────────
-const BUDGET_EMOJIS = ['🍔','🚗','🛒','💊','🎮','📚','🏠','💼','✈️','☕','🎨','🐾','💇','⚽','🎵','💸'];
+const BUDGET_EMOJIS = ['🍔','🛵','🛒','💊','🎮','📚','🏠','💼','✈️','☕','🎨','🐾','💇','⚽','🎵','💸'];
 let budgetEmoji = '💸';
 
 function openAddBudgetModal() {
@@ -1023,7 +1023,7 @@ function clearHistoryDateFilter() {
 
 // ─── GOAL MODAL ────────────────────────────────────────────────────────────
 let goalEmoji='💰';
-const GOAL_EMOJIS=['💰','💻','🏖️','🚗','🏠','📱','✈️','🛡️','🎓','💍','🏋️','🎮','📷','🎸','🐶','👶'];
+const GOAL_EMOJIS=['💰','💻','🏖️','🛵','🏠','📱','✈️','🛡️','🎓','💍','🏋️','🎮','📷','🎸','🐶','👶'];
 function openGoalModal() {
   goalEmoji='💰'; buildGoalEmojiRow();
   document.getElementById('goal-name').value='';
@@ -1441,7 +1441,7 @@ function exportPDF() {
   const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
 
   const CAT_COLORS_PDF = {
-    '🍔 Makanan':'#f87171','☕ Minuman':'#fb923c','🚗 Transport':'#facc15',
+    '🍔 Makanan':'#f87171','☕ Minuman':'#fb923c','🛵 Transport':'#facc15',
     '🛒 Belanja':'#2dd4bf','💊 Kesehatan':'#34d399','🎮 Hiburan':'#f472b6',
     '📱 Digital & Subscription':'#38bdf8','📚 Pendidikan':'#fbbf24',
     '🏠 Rumah':'#4ade80','💰 Keuangan / Finansial':'#6366f1',
@@ -1648,7 +1648,7 @@ async function doExportCSV() {
   const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
 
   const CAT_COLORS_XL = {
-    '🍔 Makanan':'F87171','☕ Minuman':'FB923C','🚗 Transport':'FACC15',
+    '🍔 Makanan':'F87171','☕ Minuman':'FB923C','🛵 Transport':'FACC15',
     '🛒 Belanja':'2DD4BF','💊 Kesehatan':'34D399','🎮 Hiburan':'F472B6',
     '📱 Digital & Subscription':'38BDF8','📚 Pendidikan':'FBBF24',
     '🏠 Rumah':'4ADE80','💼 Gaji':'A78BFA','💸 Lainnya':'E879F9'
