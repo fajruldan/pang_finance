@@ -1435,6 +1435,7 @@ function exportPDF() {
   const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const bal = inc - exp;
+  const savRate = inc > 0 ? Math.round(bal/inc*100) : 0;
 
   const catMap = {};
   txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
@@ -1449,58 +1450,50 @@ function exportPDF() {
   };
   const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
 
-  // ── SVG DONUT ──
+  // ── SVG Donut Chart ──
   function buildDonut(cats, total) {
-    if(!cats.length) return '<p style="color:#888;padding:12px;">Tidak ada data</p>';
-    const R=80, cx=100, cy=100, sw=36, circ=2*Math.PI*R;
-    let slices='', offset=0, tableRows='';
+    if(!cats.length) return '';
+    const R=72, cx=90, cy=90, sw=32, circ=2*Math.PI*R;
+    let slices='', offset=0;
     cats.forEach(([cat,amt],i) => {
       const pct=amt/total, dash=pct*circ;
       const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
       slices+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${color}" stroke-width="${sw}"
-        stroke-dasharray="${dash} ${circ-dash}" stroke-dashoffset="${-(offset/total)*circ}"
+        stroke-dasharray="${dash.toFixed(2)} ${(circ-dash).toFixed(2)}"
+        stroke-dashoffset="${(-(offset/total)*circ).toFixed(2)}"
         transform="rotate(-90 ${cx} ${cy})"/>`;
       offset+=amt;
-      const emoji=cat.match(/^\S+/)?.[0]||'';
-      const name=cat.replace(/^\S+\s*/,'');
-      tableRows+=`<tr>
-        <td style="text-align:center;">
-          <div style="width:12px;height:12px;border-radius:3px;background:${color};margin:0 auto;"></div>
-        </td>
-        <td style="color:${color};font-weight:600;">${emoji} ${name}</td>
-        <td class="text-right" style="color:${color};font-weight:700;">${fmt(amt)}</td>
-        <td class="text-right" style="color:${color};font-weight:600;">${Math.round(pct*100)}%</td>
-      </tr>`;
     });
-    return `<div class="cat-wrap">
-      <div class="cat-donut">
-        <svg width="200" height="200" viewBox="0 0 200 200">
-          ${slices}
-          <text x="${cx}" y="${cy-6}" text-anchor="middle" font-size="10" fill="#999">Total</text>
-          <text x="${cx}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="bold" fill="#222">${fmt(total)}</text>
-        </svg>
-      </div>
-      <div class="cat-right">
-        <table>
-          <thead><tr><th style="width:20px;">Warna</th><th>Kategori</th><th class="text-right">Jumlah</th><th class="text-right">Total (%)</th></tr></thead>
-          <tbody>${tableRows}</tbody>
-        </table>
-      </div>
-    </div>`;
+    return `<svg width="180" height="180" viewBox="0 0 180 180">
+      <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#f3f4f6" stroke-width="${sw}"/>
+      ${slices}
+      <text x="${cx}" y="${cy-8}" text-anchor="middle" font-size="9" fill="#9ca3af" font-family="Arial">Total</text>
+      <text x="${cx}" y="${cy+9}" text-anchor="middle" font-size="11" font-weight="bold" fill="#111827" font-family="Arial">${fmtShort(total)}</text>
+    </svg>`;
   }
 
+  // ── SVG Bar Chart ──
   function buildBarChart(txs, period) {
-    const W=540,H=170,pL=62,pB=32,pT=14,pR=12;
+    const W=520, H=160, pL=58, pB=30, pT=16, pR=10;
     const cW=W-pL-pR, cH=H-pB-pT;
     let labels=[], incD=[], expD=[];
     const now=new Date();
 
-    if(period==='week'||period==='all') {
-      const days = period==='week' ? 7 : Math.min(txs.length>0?30:7, 30);
-      for(let i=days-1;i>=0;i--) {
+    if(period==='week') {
+      for(let i=6;i>=0;i--) {
         const d=new Date(now); d.setDate(d.getDate()-i);
         const ds=localDateStr(d);
-        labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
+        labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'\n'+d.getDate());
+        const dx=txs.filter(t=>t.date===ds);
+        incD.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
+        expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
+      }
+    } else if(period==='month'||period==='prev') {
+      const r=getDateRange(period)||{from:'',to:''};
+      const from=new Date(r.from), to=new Date(r.to);
+      for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
+        const ds=localDateStr(d);
+        labels.push(d.getDate()+'');
         const dx=txs.filter(t=>t.date===ds);
         incD.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
         expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
@@ -1513,132 +1506,349 @@ function exportPDF() {
     }
 
     const maxVal=Math.max(...incD,...expD,1);
-    const n=labels.length, bw=Math.max(4,(cW/n)*0.32), gap=(cW/n)*0.08;
-    let bars='',xLbl='',yLbl='';
+    const n=labels.length;
+    const slotW=cW/n;
+    const bw=Math.max(3, Math.min(16, slotW*0.3));
+    const gap=bw*0.4;
+    let bars='',xLbl='',yGrid='';
 
     for(let s=0;s<=4;s++) {
-      const y=pT+cH-(s/4)*cH, v=maxVal*s/4;
-      yLbl+=`<text x="${pL-6}" y="${y+4}" text-anchor="end" font-size="8.5" fill="#aaa">${fmtShort(v)}</text>`;
-      yLbl+=`<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="#eee" stroke-width="0.5"/>`;
+      const y=pT+cH*(1-s/4), v=maxVal*(s/4);
+      yGrid+=`<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W-pR}" y2="${y.toFixed(1)}" stroke="#f0f0f0" stroke-width="0.8"/>`;
+      yGrid+=`<text x="${pL-5}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="8" fill="#9ca3af" font-family="Arial">${fmtShort(v)}</text>`;
     }
     labels.forEach((lbl,i)=>{
-      const x=pL+(i+0.5)*(cW/n);
-      const iH=Math.max(0,(incD[i]/maxVal)*cH), eH=Math.max(0,(expD[i]/maxVal)*cH);
-      bars+=`<rect x="${x-bw-gap/2}" y="${pT+cH-iH}" width="${bw}" height="${iH}" fill="#4ade80" rx="2"/>`;
-      bars+=`<rect x="${x+gap/2}" y="${pT+cH-eH}" width="${bw}" height="${eH}" fill="#f87171" rx="2"/>`;
-      xLbl+=`<text x="${x}" y="${H-pB+13}" text-anchor="middle" font-size="8" fill="#aaa">${lbl}</text>`;
+      const x=pL+(i+0.5)*slotW;
+      const iH=Math.max(0,(incD[i]/maxVal)*cH);
+      const eH=Math.max(0,(expD[i]/maxVal)*cH);
+      if(iH>0) bars+=`<rect x="${(x-bw-gap/2).toFixed(1)}" y="${(pT+cH-iH).toFixed(1)}" width="${bw}" height="${iH.toFixed(1)}" fill="#4ade80" rx="2"/>`;
+      if(eH>0) bars+=`<rect x="${(x+gap/2).toFixed(1)}" y="${(pT+cH-eH).toFixed(1)}" width="${bw}" height="${eH.toFixed(1)}" fill="#f87171" rx="2"/>`;
+      // label hanya tiap beberapa bar kalau banyak
+      if(n<=31 || i%Math.ceil(n/20)===0)
+        xLbl+=`<text x="${x.toFixed(1)}" y="${H-pB+12}" text-anchor="middle" font-size="7.5" fill="#9ca3af" font-family="Arial">${lbl}</text>`;
     });
-
-    return `<div class="chart-wrap"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-      ${yLbl}
-      <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#ccc" stroke-width="1"/>
-      <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#ccc" stroke-width="1"/>
+    return `<svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      ${yGrid}
+      <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#d1d5db" stroke-width="1"/>
+      <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#d1d5db" stroke-width="1"/>
       ${bars}${xLbl}
-      <rect x="${pL}" y="2" width="10" height="8" fill="#4ade80" rx="1"/>
-      <text x="${pL+14}" y="10" font-size="9" fill="#555">Pemasukan</text>
-      <rect x="${pL+80}" y="2" width="10" height="8" fill="#f87171" rx="1"/>
-      <text x="${pL+94}" y="10" font-size="9" fill="#555">Pengeluaran</text>
-    </svg></div>`;
+      <rect x="${pL}" y="3" width="9" height="7" fill="#4ade80" rx="1.5"/>
+      <text x="${pL+12}" y="10" font-size="8.5" fill="#4b5563" font-family="Arial">Pemasukan</text>
+      <rect x="${pL+72}" y="3" width="9" height="7" fill="#f87171" rx="1.5"/>
+      <text x="${pL+84}" y="10" font-size="8.5" fill="#4b5563" font-family="Arial">Pengeluaran</text>
+    </svg>`;
   }
 
-  let html=`<html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <style>
-    *{margin:0;padding:0;box-sizing:border-box;}
-    body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a1a;padding:24px;}
-    h1{font-size:20px;font-weight:700;margin-bottom:4px;}
-    .sub{color:#666;font-size:11px;margin-bottom:20px;}
-    .section{margin-bottom:24px;}
-    .section-title{font-size:13px;font-weight:700;margin-bottom:12px;padding-bottom:6px;border-bottom:2px solid #e5e5e5;color:#1a1a2e;}
-    /* Summary grid — 3 kolom di desktop, 1 kolom di mobile */
-    .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;}
-    .summary-box{background:#f8f8f8;border-radius:8px;padding:12px 14px;}
-    .summary-box .label{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.5px;}
-    .summary-box .val{font-size:16px;font-weight:700;margin-top:4px;}
-    .green{color:#15803d;}.red{color:#dc2626;}
-    /* Chart SVG responsif */
-    .chart-wrap{width:100%;overflow-x:auto;}
-    .chart-wrap svg{min-width:320px;}
-    /* Donut + tabel kategori */
-    .cat-wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;}
-    .cat-donut{flex-shrink:0;}
-    .cat-right{flex:1;min-width:200px;}
-    /* Tabel */
-    table{width:100%;border-collapse:collapse;font-size:11px;}
-    th{background:#1a1a2e;color:#fff;padding:8px 7px;text-align:center;font-size:10px;text-transform:uppercase;letter-spacing:.4px;}
-    td{padding:8px 7px;border-bottom:1px solid #f0f0f0;vertical-align:middle;text-align:center;word-break:break-word;}
-    tr:nth-child(even) td{background:#fafafa;}
-    .badge-in{background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
-    .badge-out{background:#fee2e2;color:#dc2626;padding:2px 7px;border-radius:20px;font-size:10px;font-weight:600;white-space:nowrap;}
-    .text-right{text-align:center;}
-    .footer{margin-top:24px;font-size:10px;color:#aaa;text-align:center;border-top:1px solid #e5e5e5;padding-top:10px;}
-    @media(max-width:480px){
-      body{padding:14px;}
-      .summary-grid{grid-template-columns:1fr;}
-      .cat-wrap{flex-direction:column;}
-      .cat-donut svg{width:160px;height:160px;}
-      table{font-size:10px;}
-      th,td{padding:6px 4px;}
-      .hide-mobile{display:none;}
-    }
-    @media print{
-      body{padding:16px;}
-      .section{page-break-inside:avoid;}
-    }
-  </style></head><body>
-  <h1>x-dape — Laporan Keuangan</h1>
-  <div class="sub">Periode: ${periodLabel} &nbsp;·&nbsp; ${txs.length} transaksi &nbsp;·&nbsp; Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>`;
+  // ── Tanggal print ──
+  const tglPrint = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const username = (window._fbEmail||'').replace('@track.com','').replace('@','') || 'x-dape';
 
+  const sorted = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
+
+  // ═══════ HTML ═══════
+  let html = `<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="UTF-8"/>
+<title>x-dape — Laporan ${periodLabel}</title>
+<style>
+/* ── Reset & Base ── */
+*{margin:0;padding:0;box-sizing:border-box;}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+body{
+  font-family:Arial,Helvetica,sans-serif;
+  font-size:11px;color:#111827;
+  background:#fff;
+  padding:28px 32px;
+  max-width:800px;
+  margin:0 auto;
+}
+
+/* ── Header ── */
+.doc-header{
+  display:flex;justify-content:space-between;align-items:flex-start;
+  border-bottom:2.5px solid #1a1a2e;
+  padding-bottom:14px;margin-bottom:20px;
+}
+.doc-title{font-size:20px;font-weight:700;color:#1a1a2e;letter-spacing:-0.3px;}
+.doc-sub{font-size:10px;color:#6b7280;margin-top:3px;}
+.doc-meta{text-align:right;}
+.doc-meta .period-badge{
+  display:inline-block;background:#1a1a2e;color:#fff;
+  font-size:9px;font-weight:600;letter-spacing:.6px;
+  padding:3px 10px;border-radius:100px;text-transform:uppercase;
+  margin-bottom:4px;
+}
+.doc-meta .print-date{font-size:9px;color:#9ca3af;}
+
+/* ── Section ── */
+.section{margin-bottom:22px;}
+.section-title{
+  font-size:10px;font-weight:700;text-transform:uppercase;
+  letter-spacing:0.8px;color:#6b7280;
+  margin-bottom:10px;padding-bottom:6px;
+  border-bottom:1px solid #e5e7eb;
+  display:flex;align-items:center;gap:6px;
+}
+.section-title span{font-size:13px;}
+
+/* ── Summary Grid ── */
+.summary-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+  margin-bottom:6px;
+}
+.sum-box{
+  border:1px solid #e5e7eb;border-radius:8px;
+  padding:10px 12px;background:#fafafa;
+}
+.sum-box .lbl{font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;}
+.sum-box .val{font-size:15px;font-weight:700;margin-top:3px;line-height:1.2;}
+.sum-box .val.inc{color:#15803d;}
+.sum-box .val.exp{color:#dc2626;}
+.sum-box .val.bal-pos{color:#1d4ed8;}
+.sum-box .val.bal-neg{color:#dc2626;}
+.sum-box .val.neu{color:#374151;}
+.sum-box .sub-note{font-size:8.5px;color:#9ca3af;margin-top:2px;}
+
+/* ── Charts ── */
+.charts-row{display:flex;gap:20px;align-items:flex-start;margin-bottom:4px;}
+.chart-donut-wrap{flex-shrink:0;}
+.chart-bar-wrap{flex:1;min-width:0;}
+.chart-bar-wrap svg{width:100%;height:auto;}
+.chart-label{font-size:9px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
+
+/* ── Kategori ── */
+.cat-table{width:100%;border-collapse:collapse;margin-top:2px;}
+.cat-table th{
+  font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+  color:#fff;background:#1a1a2e;
+  padding:6px 8px;text-align:left;
+}
+.cat-table th.r{text-align:right;}
+.cat-table td{padding:6px 8px;border-bottom:1px solid #f3f4f6;vertical-align:middle;}
+.cat-table tr:nth-child(even) td{background:#f9fafb;}
+.cat-table .cat-bar-bg{
+  height:5px;background:#f3f4f6;border-radius:3px;width:100%;
+  min-width:60px;overflow:hidden;
+}
+.cat-bar-fill{height:100%;border-radius:3px;}
+
+/* ── Transaksi Table ── */
+.tx-table{width:100%;border-collapse:collapse;}
+.tx-table th{
+  font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
+  color:#fff;background:#1a1a2e;
+  padding:7px 8px;text-align:left;
+}
+.tx-table th.r{text-align:right;}
+.tx-table td{
+  padding:6px 8px;border-bottom:1px solid #f3f4f6;
+  vertical-align:middle;font-size:10.5px;
+}
+.tx-table tr:nth-child(even) td{background:#f9fafb;}
+.tx-table tr:last-child td{border-bottom:none;}
+.badge{
+  display:inline-block;padding:2px 8px;border-radius:100px;
+  font-size:9px;font-weight:600;white-space:nowrap;
+}
+.badge-in{background:#dcfce7;color:#15803d;}
+.badge-out{background:#fee2e2;color:#dc2626;}
+.amount-in{color:#15803d;font-weight:700;text-align:right;}
+.amount-out{color:#dc2626;font-weight:700;text-align:right;}
+.td-r{text-align:right;}
+.td-c{text-align:center;}
+
+/* ── Footer ── */
+.doc-footer{
+  margin-top:24px;padding-top:10px;
+  border-top:1px solid #e5e7eb;
+  display:flex;justify-content:space-between;
+  font-size:9px;color:#9ca3af;
+}
+
+/* ── Print rules ── */
+@page{
+  size:A4;
+  margin:14mm 16mm;
+}
+@media print{
+  body{padding:0;max-width:100%;}
+  .section{page-break-inside:avoid;}
+  .tx-table tr{page-break-inside:avoid;}
+}
+</style>
+</head><body>
+
+<!-- HEADER -->
+<div class="doc-header">
+  <div>
+    <div class="doc-title">x-dape</div>
+    <div class="doc-sub">Laporan Keuangan &nbsp;·&nbsp; ${username}</div>
+  </div>
+  <div class="doc-meta">
+    <div class="period-badge">${periodLabel}</div>
+    <div class="print-date">${tglPrint}</div>
+  </div>
+</div>`;
+
+  // ── REKAP ──
   if(inclRecap) {
-    html+=`<div class="section">
-      <div class="section-title">📊 Ringkasan Keuangan</div>
-      <div class="summary-grid">
-        <div class="summary-box"><div class="label">Pemasukan</div><div class="val green">${fmt(inc)}</div></div>
-        <div class="summary-box"><div class="label">Pengeluaran</div><div class="val red">${fmt(exp)}</div></div>
-        <div class="summary-box"><div class="label">Selisih</div><div class="val ${bal>=0?'green':'red'}">${fmt(bal)}</div></div>
-      </div>
-    </div>`;
+    // Summary cards
+    html += `<div class="section">
+  <div class="section-title"><span>📊</span> Ringkasan Keuangan</div>
+  <div class="summary-grid">
+    <div class="sum-box">
+      <div class="lbl">Pemasukan</div>
+      <div class="val inc">${fmt(inc)}</div>
+      <div class="sub-note">${txs.filter(t=>t.type==='income').length} transaksi</div>
+    </div>
+    <div class="sum-box">
+      <div class="lbl">Pengeluaran</div>
+      <div class="val exp">${fmt(exp)}</div>
+      <div class="sub-note">${txs.filter(t=>t.type==='expense').length} transaksi</div>
+    </div>
+    <div class="sum-box">
+      <div class="lbl">Selisih</div>
+      <div class="val ${bal>=0?'bal-pos':'bal-neg'}">${fmt(bal)}</div>
+      <div class="sub-note">Rate tabungan ${savRate}%</div>
+    </div>
+    <div class="sum-box">
+      <div class="lbl">Total Transaksi</div>
+      <div class="val neu">${txs.length}</div>
+      <div class="sub-note">entri tercatat</div>
+    </div>
+  </div>
+</div>`;
 
+    // Charts + kategori
     if(cats.length) {
-      html+=`<div class="section">
-        <div class="section-title">🍩 Pengeluaran per Kategori</div>
-        ${buildDonut(cats, exp)}
-      </div>`;
+      html += `<div class="section">
+  <div class="section-title"><span>🍩</span> Pengeluaran per Kategori</div>
+  <div class="charts-row">
+    <div class="chart-donut-wrap">
+      <div class="chart-label">Proporsi</div>
+      ${buildDonut(cats, exp)}
+    </div>
+    <div style="flex:1;min-width:0;">
+      <div class="chart-label">Tren Arus Kas</div>
+      <div class="chart-bar-wrap">${buildBarChart(txs, period)}</div>
+    </div>
+  </div>
+  <table class="cat-table" style="margin-top:12px;">
+    <thead><tr>
+      <th style="width:24px;"></th>
+      <th>Kategori</th>
+      <th class="r">Jumlah</th>
+      <th class="r" style="width:50px;">%</th>
+      <th style="width:120px;">Proporsi</th>
+    </tr></thead>
+    <tbody>`;
+      cats.forEach(([cat,amt],i)=>{
+        const pct=exp>0?Math.round(amt/exp*100):0;
+        const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
+        const emoji=cat.match(/^\S+/)?.[0]||'';
+        const name=cat.replace(/^\S+\s*/,'');
+        html+=`<tr>
+          <td style="text-align:center;"><div style="width:10px;height:10px;border-radius:3px;background:${color};margin:0 auto;"></div></td>
+          <td>${emoji} ${name}</td>
+          <td class="td-r" style="color:${color};font-weight:700;">${fmt(amt)}</td>
+          <td class="td-r" style="color:${color};font-weight:600;">${pct}%</td>
+          <td><div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%;background:${color};"></div></div></td>
+        </tr>`;
+      });
+      html+=`</tbody></table>
+</div>`;
     }
   }
 
+  // ── DAFTAR TRANSAKSI ──
   if(inclTx) {
     html+=`<div class="section">
-      <div class="section-title">📋 Daftar Transaksi (${txs.length})</div>
-      <table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th>Tipe</th><th class="text-right">Jumlah</th></tr></thead><tbody>`;
-    txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(t=>{
+  <div class="section-title"><span>📋</span> Daftar Transaksi (${sorted.length})</div>
+  <table class="tx-table">
+    <thead><tr>
+      <th style="width:80px;">Tanggal</th>
+      <th>Keterangan</th>
+      <th style="width:100px;">Kategori</th>
+      <th class="td-c" style="width:76px;">Tipe</th>
+      <th class="r" style="width:100px;">Jumlah</th>
+    </tr></thead>
+    <tbody>`;
+    sorted.forEach(t=>{
       const isInc=t.type==='income';
-      html+=`<tr><td>${fmtTanggal(t.date)}</td><td>${t.desc||'-'}</td><td>${t.cat||'-'}</td>
-        <td><span class="${isInc?'badge-in':'badge-out'}">${isInc?'Pemasukan':'Pengeluaran'}</span></td>
-        <td class="text-right ${isInc?'green':'red'}">${isInc?'+':'-'} ${fmt(t.amount)}</td></tr>`;
+      html+=`<tr>
+        <td style="color:#6b7280;white-space:nowrap;">${fmtTanggal(t.date)}</td>
+        <td>${t.icon||''} ${t.desc||'-'}</td>
+        <td style="color:#6b7280;font-size:10px;">${t.cat||'-'}</td>
+        <td class="td-c"><span class="badge ${isInc?'badge-in':'badge-out'}">${isInc?'Masuk':'Keluar'}</span></td>
+        <td class="${isInc?'amount-in':'amount-out'}">${isInc?'+':'-'} ${fmt(t.amount)}</td>
+      </tr>`;
     });
-    html+=`</tbody></table></div>`;
+    html+=`</tbody></table>
+</div>`;
   }
 
-  html+=`<div class="footer">Digenerate oleh x-dape &nbsp;·&nbsp; ${new Date().toLocaleString('id-ID')}</div></body></html>`;
+  // ── FOOTER ──
+  html+=`<div class="doc-footer">
+  <span>x-dape — Aplikasi Keuangan Pribadi</span>
+  <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
+</div>
 
-  const win=window.open('','_blank');
+</body></html>`;
+
+  const win = window.open('','_blank');
   win.document.write(html);
   win.document.close();
   win.focus();
-  setTimeout(()=>{win.print();},600);
+  setTimeout(()=>{ win.print(); }, 800);
   document.getElementById('pdf-overlay').classList.remove('open');
   showToast('📄 PDF siap diunduh');
 }
 
-
 function exportCSV() {
   document.getElementById('csv-overlay').classList.add('open');
+}
+
+// ── Helper: render Chart.js ke PNG base64 (offline, pakai canvas tersembunyi) ──
+async function renderChartToPng(type, labels, data, colors, title, w=600, h=400) {
+  return new Promise(resolve => {
+    const canvas = document.createElement('canvas');
+    canvas.width  = w;
+    canvas.height = h;
+    canvas.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(canvas);
+
+    const bgColors  = colors.map(c => '#' + c);
+    const cfg = {
+      type,
+      data: { labels, datasets:[{ data, backgroundColor: bgColors, borderWidth: 2, borderColor:'#ffffff', hoverOffset: 6 }] },
+      options: {
+        responsive: false,
+        animation:  false,
+        plugins: {
+          title:  { display:true, text: title, font:{size:14,weight:'bold'}, color:'#1a1a2e', padding:{bottom:12} },
+          legend: { position: type==='doughnut'?'right':'bottom', labels:{ font:{size:11}, padding:14, boxWidth:14 } }
+        },
+        ...(type==='doughnut' ? { cutout:'55%' } : {})
+      }
+    };
+    const ch = new Chart(canvas, cfg);
+    // Tunggu 1 frame supaya Chart.js selesai render
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const png = canvas.toDataURL('image/png');
+        ch.destroy();
+        document.body.removeChild(canvas);
+        resolve(png.split(',')[1]); // kembalikan base64 tanpa prefix
+      });
+    });
+  });
 }
 
 async function doExportCSV() {
   const period      = document.getElementById('csv-period').value;
   const txs         = filterByPeriod(state.transactions, period).filter(t=>t);
   const periodLabel = {all:'Semua',month:'Bulan-Ini',prev:'Bulan-Lalu',week:'7-Hari'}[period]||'Semua';
+  const PERIOD_LBL  = {all:'Semua Data',month:'Bulan Ini',prev:'Bulan Lalu',week:'7 Hari Terakhir'}[period]||'Semua';
   const sorted      = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
 
   const inc  = sorted.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -1651,19 +1861,144 @@ async function doExportCSV() {
     '🍔 Makanan':'F87171','☕ Minuman':'FB923C','🛵 Transport':'FACC15',
     '🛒 Belanja':'2DD4BF','💊 Kesehatan':'34D399','🎮 Hiburan':'F472B6',
     '📱 Digital & Subscription':'38BDF8','📚 Pendidikan':'FBBF24',
-    '🏠 Rumah':'4ADE80','💼 Gaji':'A78BFA','💸 Lainnya':'E879F9'
+    '🏠 Rumah':'4ADE80','💰 Keuangan / Finansial':'6366F1',
+    '💼 Gaji':'A78BFA','💸 Lainnya':'E879F9'
   };
-  const FCOLS_XL = ['F87171','FB923C','FACC15','34D399','F472B6','38BDF8','A78BFA','E879F9'];
+  const FCOLS_XL = ['F87171','FB923C','FACC15','34D399','F472B6','38BDF8','6366F1','A78BFA','E879F9'];
 
-  showToast('⏳ Membuat Excel...');
+  showToast('⏳ Membuat grafik...');
   document.getElementById('csv-overlay').classList.remove('open');
 
-  const wb    = new ExcelJS.Workbook();
-  wb.creator  = 'x-dape';
-  wb.created  = new Date();
+  // ══ RENDER CHART KE PNG (pakai Chart.js yang sudah ada) ══
+  let donutPng = null, barPng = null;
 
-  // ══ SHEET 1: TRANSAKSI ══
-  const wsTx  = wb.addWorksheet('Transaksi');
+  if(cats.length) {
+    const catLabels = cats.map(([c])=>c);
+    const catVals   = cats.map(([,v])=>v);
+    const catColors = cats.map(([c],i)=>CAT_COLORS_XL[c]||FCOLS_XL[i%FCOLS_XL.length]);
+
+    // Donut chart
+    donutPng = await renderChartToPng(
+      'doughnut', catLabels, catVals, catColors,
+      'Pengeluaran per Kategori', 620, 380
+    );
+
+    // Bar chart: Pemasukan vs Pengeluaran
+    barPng = await renderChartToPng(
+      'bar',
+      ['Pemasukan','Pengeluaran'],
+      [inc, exp],
+      ['34D399','F87171'],
+      'Ringkasan Keuangan', 460, 280
+    );
+  }
+
+  showToast('⏳ Membuat Excel...');
+
+  const wb   = new ExcelJS.Workbook();
+  wb.creator = 'x-dape';
+  wb.created = new Date();
+
+  // ══ SHEET 1: REKAP ══
+  const wsRekap = wb.addWorksheet('Rekap');
+  wsRekap.views = [{ showGridLines: false }];
+
+  // Kolom widths
+  wsRekap.columns = [
+    {key:'a',width:3},{key:'b',width:26},{key:'c',width:18},
+    {key:'d',width:14},{key:'e',width:3}
+  ];
+
+  const hdrStyle = (cell, txt, bgArgb='FF1A1A2E', fgArgb='FFFFFFFF', sz=11, al='left') => {
+    cell.value = txt;
+    cell.font  = {bold:true, color:{argb:fgArgb}, size:sz, name:'Arial'};
+    cell.fill  = {type:'pattern', pattern:'solid', fgColor:{argb:bgArgb}};
+    cell.alignment = {horizontal:al, vertical:'middle'};
+  };
+
+  // ── Judul ──
+  wsRekap.mergeCells('B1:D1');
+  hdrStyle(wsRekap.getCell('B1'), `x-dape — Laporan Keuangan (${PERIOD_LBL})`, 'FF1A1A2E', 'FFFFFFFF', 13);
+  wsRekap.getRow(1).height = 36;
+
+  wsRekap.mergeCells('B2:D2');
+  wsRekap.getCell('B2').value = `Digenerate: ${new Date().toLocaleString('id-ID')}`;
+  wsRekap.getCell('B2').font  = {size:9, color:{argb:'FF6B7280'}, name:'Arial'};
+  wsRekap.getRow(2).height = 18;
+  wsRekap.getRow(3).height = 10;
+
+  // ── Summary Cards ──
+  const summaries = [
+    ['Pemasukan', inc, 'FF15803D', 'FFD1FAE5'],
+    ['Pengeluaran', exp, 'FFDC2626', 'FFFEE2E2'],
+    ['Selisih', inc-exp, (inc-exp)>=0?'FF15803D':'FFDC2626', (inc-exp)>=0?'FFD1FAE5':'FFFEE2E2'],
+    ['Jml Transaksi', sorted.length, 'FF1D4ED8', 'FFDBEAFE'],
+  ];
+  summaries.forEach(([lbl, val, clr, bg], i) => {
+    const row = 4 + i;
+    wsRekap.mergeCells(`B${row}:C${row}`);
+    wsRekap.getCell(`B${row}`).value = lbl;
+    wsRekap.getCell(`B${row}`).font  = {size:10, bold:true, color:{argb:clr}, name:'Arial'};
+    wsRekap.getCell(`B${row}`).fill  = {type:'pattern', pattern:'solid', fgColor:{argb:bg}};
+    wsRekap.getCell(`B${row}`).alignment = {horizontal:'left', vertical:'middle'};
+    wsRekap.getCell(`D${row}`).value = val;
+    wsRekap.getCell(`D${row}`).font  = {size:11, bold:true, color:{argb:clr}, name:'Arial'};
+    wsRekap.getCell(`D${row}`).fill  = {type:'pattern', pattern:'solid', fgColor:{argb:bg}};
+    wsRekap.getCell(`D${row}`).numFmt = i<3 ? '#,##0' : '0';
+    wsRekap.getCell(`D${row}`).alignment = {horizontal:'right', vertical:'middle'};
+    wsRekap.getRow(row).height = 26;
+  });
+  wsRekap.getRow(8).height = 12;
+
+  // ── Tabel Kategori ──
+  const colHdrs = ['B','C','D'];
+  const colTxts = ['Kategori','Jumlah','%'];
+  colHdrs.forEach((col,i)=>{
+    hdrStyle(wsRekap.getCell(`${col}9`), colTxts[i], 'FF374151', 'FFFFFFFF', 10, i===2?'center':i===1?'right':'left');
+  });
+  wsRekap.getRow(9).height = 22;
+
+  cats.forEach(([cat,amt],i)=>{
+    const row = 10+i;
+    const pct = exp>0?Math.round(amt/exp*100):0;
+    const bg  = i%2===0?'FFF9FAFB':'FFFFFFFF';
+    wsRekap.getCell(`B${row}`).value = cat;
+    wsRekap.getCell(`B${row}`).font  = {size:10, name:'Arial'};
+    wsRekap.getCell(`B${row}`).fill  = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+    wsRekap.getCell(`B${row}`).alignment = {horizontal:'left',vertical:'middle'};
+    wsRekap.getCell(`C${row}`).value = amt;
+    wsRekap.getCell(`C${row}`).font  = {size:10,bold:true,color:{argb:'FFDC2626'},name:'Arial'};
+    wsRekap.getCell(`C${row}`).fill  = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+    wsRekap.getCell(`C${row}`).numFmt = '#,##0';
+    wsRekap.getCell(`C${row}`).alignment = {horizontal:'right',vertical:'middle'};
+    wsRekap.getCell(`D${row}`).value = pct+'%';
+    wsRekap.getCell(`D${row}`).font  = {size:10,name:'Arial'};
+    wsRekap.getCell(`D${row}`).fill  = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
+    wsRekap.getCell(`D${row}`).alignment = {horizontal:'center',vertical:'middle'};
+    wsRekap.getRow(row).height = 20;
+  });
+
+  // ── Sisipkan gambar chart PNG ke sheet Rekap ──
+  if(donutPng) {
+    const donutId = wb.addImage({ base64: donutPng, extension:'png' });
+    wsRekap.addImage(donutId, {
+      tl: { col:5, row:0 },    // kolom F baris 1
+      br: { col:14, row:22 },  // lebar ~620px, tinggi ~380px
+      editAs: 'oneCell'
+    });
+  }
+  if(barPng) {
+    const barId = wb.addImage({ base64: barPng, extension:'png' });
+    wsRekap.addImage(barId, {
+      tl: { col:5, row:23 },
+      br: { col:14, row:37 },
+      editAs: 'oneCell'
+    });
+  }
+
+  // ══ SHEET 2: TRANSAKSI ══
+  const wsTx = wb.addWorksheet('Transaksi');
+  wsTx.views = [{ showGridLines: false }];
   wsTx.columns = [
     {header:'Tanggal',    key:'date', width:14},
     {header:'Waktu',      key:'time', width:9},
@@ -1674,113 +2009,31 @@ async function doExportCSV() {
   ];
   wsTx.getRow(1).eachCell(cell => {
     cell.fill      = {type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A2E'}};
-    cell.font      = {bold:true,color:{argb:'FFFFFFFF'},size:11};
+    cell.font      = {bold:true,color:{argb:'FFFFFFFF'},size:11,name:'Arial'};
     cell.alignment = {horizontal:'center',vertical:'middle'};
   });
   wsTx.getRow(1).height = 28;
 
   sorted.forEach((t,i) => {
-    const isInc   = t.type==='income';
-    const bg      = i%2===0 ? 'FFF8F9FA' : 'FFFFFFFF';
-    const tClr    = isInc ? 'FF15803D' : 'FFDC2626';
-    const row     = wsTx.addRow({
+    const isInc = t.type==='income';
+    const bg    = i%2===0?'FFF8F9FA':'FFFFFFFF';
+    const tClr  = isInc?'FF15803D':'FFDC2626';
+    const row   = wsTx.addRow({
       date:t.date, time:t.time||'',
       tipe:isInc?'Pemasukan':'Pengeluaran',
       desc:t.desc||'', cat:t.cat||'',
       amt:Number(t.amount)||0
     });
-    row.height = 22;
+    row.height = 20;
     row.eachCell((cell,colNum) => {
       cell.fill      = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
-      cell.font      = {size:10, color:{argb:colNum===3||colNum===6?tClr:'FF1A1A1A'}, bold:colNum===3||colNum===6};
+      cell.font      = {size:10,name:'Arial',color:{argb:colNum===3||colNum===6?tClr:'FF1A1A1A'},bold:colNum===3||colNum===6};
       cell.alignment = {horizontal:colNum===6?'right':colNum<=3?'center':'left',vertical:'middle'};
       if(colNum===6) cell.numFmt = '#,##0';
     });
   });
 
-  // ══ SHEET 2: REKAP ══
-  const wsRekap = wb.addWorksheet('Rekap');
-  wsRekap.columns = [{key:'a',width:28},{key:'b',width:20},{key:'c',width:14}];
-
-  // Judul
-  const r1 = wsRekap.addRow(['Ringkasan Keuangan']);
-  wsRekap.mergeCells(`A${r1.number}:C${r1.number}`);
-  r1.getCell(1).font      = {bold:true,size:14,color:{argb:'FF1A1A2E'}};
-  r1.getCell(1).alignment = {horizontal:'left',vertical:'middle'};
-  r1.height = 32;
-
-  // Summary
-  [[`Pemasukan`,inc,'FF15803D'],[`Pengeluaran`,exp,'FFDC2626'],
-   [`Selisih`,inc-exp,(inc-exp)>=0?'FF15803D':'FFDC2626']].forEach(([lbl,val,clr])=>{
-    const r = wsRekap.addRow([lbl,val]);
-    r.height = 24;
-    r.getCell(1).font = {bold:true,size:11,color:{argb:clr}};
-    r.getCell(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F8F8'}};
-    r.getCell(2).font = {bold:true,size:11,color:{argb:clr}};
-    r.getCell(2).fill = {type:'pattern',pattern:'solid',fgColor:{argb:'FFF8F8F8'}};
-    r.getCell(2).numFmt = '#,##0';
-    r.getCell(2).alignment = {horizontal:'right'};
-  });
-
-  wsRekap.addRow([]); // kosong
-
-  // Header kategori
-  const rHead = wsRekap.addRow(['Kategori','Jumlah','Total (%)']);
-  rHead.height = 26;
-  rHead.eachCell(cell=>{
-    cell.fill      = {type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A2E'}};
-    cell.font      = {bold:true,color:{argb:'FFFFFFFF'},size:10};
-    cell.alignment = {horizontal:'center',vertical:'middle'};
-  });
-
-  // Data kategori + catat baris start untuk chart
-  const catStartRow = wsRekap.rowCount + 1;
-  cats.forEach(([cat,amt],i)=>{
-    const pct = exp>0?Math.round(amt/exp*100):0;
-    const bg  = i%2===0?'FFF8F9FA':'FFFFFFFF';
-    const r   = wsRekap.addRow([cat, amt, pct+'%']);
-    r.height  = 22;
-    r.getCell(1).fill = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
-    r.getCell(1).font = {size:10};
-    r.getCell(1).alignment = {horizontal:'left',vertical:'middle'};
-    r.getCell(2).fill   = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
-    r.getCell(2).font   = {size:10,color:{argb:'FFDC2626'}};
-    r.getCell(2).numFmt = '#,##0';
-    r.getCell(2).alignment = {horizontal:'right',vertical:'middle'};
-    r.getCell(3).fill = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
-    r.getCell(3).font = {size:10};
-    r.getCell(3).alignment = {horizontal:'right',vertical:'middle'};
-  });
-
-  const catEndRow = wsRekap.rowCount;
-
-  // ══ DONUT CHART ══
-  if(cats.length) {
-    const chartColors = cats.map(([cat],i)=>({
-      type:'solid',
-      color:{argb:'FF'+(CAT_COLORS_XL[cat]||FCOLS_XL[i%FCOLS_XL.length])}
-    }));
-
-    const chart = wb.addChart('doughnut', {
-      title:   {name:'Pengeluaran per Kategori'},
-      series:  [{
-        name:       {formula:`Rekap!$B$${rHead.number}`},
-        categories: {formula:`Rekap!$A$${catStartRow}:$A$${catEndRow}`},
-        values:     {formula:`Rekap!$B$${catStartRow}:$B$${catEndRow}`},
-        dataPoints: cats.map(([cat],i)=>({
-          idx:i,
-          fill:{type:'solid',color:{argb:'FF'+(CAT_COLORS_XL[cat]||FCOLS_XL[i%FCOLS_XL.length])}}
-        }))
-      }],
-      legend:  {position:'r'},
-      plotArea:{layout:{}},
-      tl:      {col:4, row:0},
-      br:      {col:12, row:20}
-    });
-    wsRekap.addChart(chart);
-  }
-
-  // Download
+  // ── Download ──
   const buf  = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const url  = URL.createObjectURL(blob);
@@ -1789,7 +2042,7 @@ async function doExportCSV() {
   a.download = `xdape-${periodLabel}-${new Date().toISOString().slice(0,10)}.xlsx`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('✓ Excel berhasil diunduh');
+  showToast('✓ Excel berhasil diunduh 🔽');
 }
 
 function clearData() {
