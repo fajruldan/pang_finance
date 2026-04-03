@@ -74,6 +74,7 @@ let state = {
     { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
     { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
     { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
+    { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
   ],
   goals: []
 };
@@ -172,6 +173,7 @@ function doLogout() {
       { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
       { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
       { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
+      { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
     ],
     goals: []
   };
@@ -666,10 +668,11 @@ function renderRecap() {
     '📱 Digital & Subscription':'#38bdf8',
     '📚 Pendidikan':            '#fbbf24',
     '🏠 Rumah':                 '#4ade80',
+    '💰 Keuangan / Finansial':  '#6366f1',
     '💼 Gaji':                  '#a78bfa',
     '💸 Lainnya':               '#e879f9'
   };
-  const COLS=['#f87171','#fb923c','#facc15','#a78bfa','#34d399','#f472b6','#38bdf8','#fbbf24','#4ade80','#818cf8','#e879f9'];
+  const COLS=['#f87171','#fb923c','#facc15','#a78bfa','#34d399','#f472b6','#38bdf8','#fbbf24','#4ade80','#6366f1','#818cf8','#e879f9'];
   
   if(donutChart) {
     donutChart.data.labels=cats;
@@ -1441,9 +1444,10 @@ function exportPDF() {
     '🍔 Makanan':'#f87171','☕ Minuman':'#fb923c','🚗 Transport':'#facc15',
     '🛒 Belanja':'#2dd4bf','💊 Kesehatan':'#34d399','🎮 Hiburan':'#f472b6',
     '📱 Digital & Subscription':'#38bdf8','📚 Pendidikan':'#fbbf24',
-    '🏠 Rumah':'#4ade80','💼 Gaji':'#a78bfa','💸 Lainnya':'#e879f9'
+    '🏠 Rumah':'#4ade80','💰 Keuangan / Finansial':'#6366f1',
+    '💼 Gaji':'#a78bfa','💸 Lainnya':'#e879f9'
   };
-  const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#a78bfa','#e879f9'];
+  const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
 
   // ── SVG DONUT ──
   function buildDonut(cats, total) {
