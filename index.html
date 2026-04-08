@@ -1010,8 +1010,10 @@ input[type="date"].form-input:focus {
       <div class="sidebar-item"        id="snav-recap"    onclick="goScreen('recap')">   <span class="s-icon">📊</span> Rekap</div>
       <div class="sidebar-item"        id="snav-history"  onclick="goScreen('history')"> <span class="s-icon">📋</span> Riwayat</div>
       <div class="sidebar-item"        id="snav-budget"   onclick="goScreen('budget')">  <span class="s-icon">🎯</span> Budget</div>
-      <div class="sidebar-item"        id="snav-goals"    onclick="goScreen('goals')">   <span class="s-icon">💰</span> Tabungan</div>
-      <div class="sidebar-item"        id="snav-settings" onclick="goScreen('settings')"><span class="s-icon">⚙️</span> Pengaturan</div>
+      <div class="sidebar-item"        id="snav-goals"     onclick="goScreen('goals')">     <span class="s-icon">💰</span> Tabungan</div>
+      <div class="sidebar-item"        id="snav-recurring" onclick="goScreen('recurring')">  <span class="s-icon">🔁</span> Rutin</div>
+      <div class="sidebar-item"        id="snav-data"      onclick="goScreen('data')">      <span class="s-icon">📁</span> Data</div>
+      <div class="sidebar-item"        id="snav-settings"  onclick="goScreen('settings')">  <span class="s-icon">⚙️</span> Pengaturan</div>
     </div>
     <div class="sidebar-foot">
       <div class="sync-pill" onclick="manualSync()">
@@ -1090,10 +1092,10 @@ input[type="date"].form-input:focus {
             <span class="qb-label">Lihat</span>
             <div class="qb-text">Tabungan</div>
           </div>
-          <div class="quick-btn" onclick="openExportPDF()">
-            <div class="qb-icon">📄</div>
-            <span class="qb-label">Export</span>
-            <div class="qb-text">File PDF</div>
+          <div class="quick-btn" onclick="openScanModal()">
+            <div class="qb-icon">📸</div>
+            <span class="qb-label">Scan</span>
+            <div class="qb-text">Struk / Nota</div>
           </div>
         </div>
 
@@ -1233,6 +1235,43 @@ input[type="date"].form-input:focus {
       </div>
     </div>
 
+    <!-- RECURRING TRANSACTIONS -->
+    <div class="screen" id="screen-recurring">
+      <div class="page">
+        <div class="page-title">Terjadwal</div>
+        <button class="add-item-btn" onclick="openRecurModal()" style="margin-bottom:14px;">+ Tambah Terjadwal</button>
+        <div id="recurring-list" style="margin-top:4px;"></div>
+      </div>
+    </div>
+
+    <!-- DATA -->
+    <div class="screen" id="screen-data">
+      <div class="page">
+        <div class="page-title">Data</div>
+        <div class="settings-section">
+          <div class="settings-item" onclick="exportCSV()">
+            <div class="settings-left"><span class="s-item-ico">📊</span><div><div class="s-item-text">Export XLSX</div><div class="s-item-sub">Unduh transaksi format Excel</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+          <div class="settings-item" onclick="openExportPDF()">
+            <div class="settings-left"><span class="s-item-ico">📄</span><div><div class="s-item-text">Export PDF</div><div class="s-item-sub">Unduh laporan transaksi & rekap</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+          <div class="settings-item" onclick="exportCSVPlain()">
+            <div class="settings-left"><span class="s-item-ico">📋</span><div><div class="s-item-text">Export CSV</div><div class="s-item-sub">Format teks sederhana</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+        </div>
+        <div class="settings-section">
+          <div class="settings-head" style="color:var(--red);">Berbahaya</div>
+          <div class="settings-item" onclick="clearData()">
+            <div class="settings-left"><span class="s-item-ico">🗑️</span><div><div class="s-item-text" style="color:var(--red);">Hapus Semua Data</div><div class="s-item-sub">Tidak bisa dikembalikan</div></div></div>
+            <span class="s-arrow">→</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- SETTINGS -->
     <div class="screen" id="screen-settings">
       <div class="page">
@@ -1274,6 +1313,47 @@ input[type="date"].form-input:focus {
         </div>
 
         <div class="settings-section">
+          <div class="settings-head">Scan Struk AI (Gemini)</div>
+          <div class="card-sm" style="margin-bottom:10px;">
+            <div class="form-group" style="margin-bottom:8px;">
+              <label class="form-label">Gemini API Key</label>
+              <div style="display:flex;gap:8px;">
+                <input class="form-input" id="gemini-key-input" type="password"
+                  placeholder="Masukkan API key Gemini..."
+                  style="flex:1;font-size:13px;"/>
+                <button onclick="saveGeminiKey()"
+                  style="padding:10px 14px;background:var(--sub);color:var(--bg);border:none;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">
+                  Simpan
+                </button>
+              </div>
+            </div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.6;">
+              Dapatkan API key gratis di <span style="color:var(--sub);">aistudio.google.com</span> → Get API Key.
+              Digunakan untuk fitur Scan Struk di Beranda.
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-head">Notifikasi</div>
+          <div class="card-sm" style="margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div>
+                <div class="s-item-text">🔔 Reminder Deadline Tabungan</div>
+                <div class="s-item-sub" id="notif-status">Belum diaktifkan</div>
+              </div>
+              <button id="notif-toggle-btn" onclick="toggleNotifPermission()"
+                style="padding:8px 16px;border-radius:var(--r);border:1px solid var(--border);background:var(--raised);color:var(--text);font-family:var(--font);font-size:13px;cursor:pointer;white-space:nowrap;">
+                🔔 Aktifkan
+              </button>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6;">
+              Dapatkan notifikasi saat deadline tabungan tinggal 30, 7, 3, dan 1 hari lagi.
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-section">
           <div class="settings-head">Keamanan</div>
           <div class="settings-item">
             <div class="settings-left"><span class="s-item-ico">👤</span><div><div class="s-item-text">Akun</div><div class="s-item-sub" id="settings-username">-</div></div></div>
@@ -1292,21 +1372,7 @@ input[type="date"].form-input:focus {
           </div>
         </div>
 
-        <div class="settings-section">
-          <div class="settings-head">Data</div>
-          <div class="settings-item" onclick="exportCSV()">
-            <div class="settings-left"><span class="s-item-ico">📊</span><div><div class="s-item-text">Export XLSX</div><div class="s-item-sub">Unduh transaksi format Excel</div></div></div>
-            <span class="s-arrow">→</span>
-          </div>
-          <div class="settings-item" onclick="openExportPDF()">
-            <div class="settings-left"><span class="s-item-ico">📄</span><div><div class="s-item-text">Export PDF</div><div class="s-item-sub">Unduh laporan transaksi & rekap</div></div></div>
-            <span class="s-arrow">→</span>
-          </div>
-          <div class="settings-item" onclick="clearData()">
-            <div class="settings-left"><span class="s-item-ico">🗑️</span><div><div class="s-item-text" style="color:var(--red);">Hapus Semua Data</div><div class="s-item-sub">Tidak bisa dikembalikan</div></div></div>
-            <span class="s-arrow">→</span>
-          </div>
-        </div>
+
       </div>
     </div>
 
@@ -1318,8 +1384,10 @@ input[type="date"].form-input:focus {
     <div class="nav-item"        id="mnav-recap"    onclick="goScreen('recap')">   <span class="nav-icon">📊</span><span class="nav-label">Rekap</span></div>
     <div class="nav-item"        id="mnav-history"  onclick="goScreen('history')"> <span class="nav-icon">📋</span><span class="nav-label">Riwayat</span></div>
     <div class="nav-item"        id="mnav-budget"   onclick="goScreen('budget')">  <span class="nav-icon">🎯</span><span class="nav-label">Budget</span></div>
-    <div class="nav-item"        id="mnav-goals"    onclick="goScreen('goals')">   <span class="nav-icon">💰</span><span class="nav-label">Tabungan</span></div>
-    <div class="nav-item"        id="mnav-settings" onclick="goScreen('settings')"><span class="nav-icon">⚙️</span><span class="nav-label">Pengaturan</span></div>
+    <div class="nav-item"        id="mnav-goals"     onclick="goScreen('goals')">     <span class="nav-icon">💰</span><span class="nav-label">Tabungan</span></div>
+    <div class="nav-item"        id="mnav-recurring" onclick="goScreen('recurring')">  <span class="nav-icon">🔁</span><span class="nav-label">Rutin</span></div>
+    <div class="nav-item"        id="mnav-data"      onclick="goScreen('data')">      <span class="nav-icon">📁</span><span class="nav-label">Data</span></div>
+    <div class="nav-item"        id="mnav-settings"  onclick="goScreen('settings')">  <span class="nav-icon">⚙️</span><span class="nav-label">Pengaturan</span></div>
   </nav>
 
   <button class="fab" onclick="openModal()">+</button>
@@ -1465,6 +1533,135 @@ input[type="date"].form-input:focus {
       </select>
     </div>
     <button class="submit-btn" onclick="exportPDF()">📄 Download PDF</button>
+  </div>
+</div>
+
+<!-- MODAL RECURRING TRANSACTION -->
+<div class="overlay" id="recur-overlay" onclick="closeOverlay(event,'recur-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="recur-modal-title">Terjadwal Baru</div>
+    <div class="type-row">
+      <div class="type-btn expense on" id="recur-type-exp" onclick="setRecurType('expense')">− Pengeluaran</div>
+      <div class="type-btn income"     id="recur-type-inc" onclick="setRecurType('income')">+ Pemasukan</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nama Transaksi</label>
+      <input class="form-input" id="recur-desc" placeholder="Contoh: Gaji, Netflix, Kos..."/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Jumlah (Rp)</label>
+      <input type="text" class="form-input" id="recur-amount" placeholder="0" inputmode="numeric"
+        oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Kategori</label>
+      <select class="form-input" id="recur-cat">
+        <option>🍔 Makanan</option><option>☕ Minuman</option><option>🛵 Transport</option>
+        <option>🛒 Belanja</option><option>💊 Kesehatan</option><option>🎮 Hiburan</option>
+        <option>📱 Digital & Subscription</option><option>📚 Pendidikan</option>
+        <option>🏠 Rumah</option><option>💰 Keuangan / Finansial</option>
+        <option>💼 Gaji</option><option>💸 Lainnya</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Frekuensi</label>
+      <select class="form-input" id="recur-freq" onchange="toggleRecurInterval(this.value)">
+        <option value="daily">Setiap Hari</option>
+        <option value="weekly">Setiap Minggu</option>
+        <option value="monthly" selected>Setiap Bulan</option>
+        <option value="yearly">Setiap Tahun</option>
+        <option value="custom">Setiap X Bulan (custom)</option>
+      </select>
+    </div>
+    <!-- Input interval: muncul hanya saat custom -->
+    <div class="form-group" id="recur-interval-wrap" style="display:none;">
+      <label class="form-label">Setiap Berapa Bulan? (1–24)</label>
+      <input class="form-input" id="recur-interval" type="number" min="1" max="24" value="2"
+        placeholder="2" style="text-align:center;font-size:20px;font-weight:bold;"/>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">
+        Contoh: 2 = setiap 2 bulan, 3 = setiap 3 bulan (per kuartal), dst.
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" id="recur-day-label">Tanggal Eksekusi (1–28)</label>
+      <input class="form-input" id="recur-day" type="number" min="1" max="28" value="1"
+        placeholder="1" style="text-align:center;font-size:18px;font-weight:bold;"/>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;">Untuk mingguan: 0=Minggu, 1=Senin, ..., 6=Sabtu</div>
+    </div>
+    <button class="submit-btn" id="recur-submit-btn" onclick="saveRecurring()">✓ Simpan Terjadwal</button>
+  </div>
+</div>
+
+<!-- MODAL SCAN STRUK -->
+<div class="overlay" id="scan-overlay" onclick="closeOverlay(event,'scan-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📸 Scan Struk / Nota</div>
+
+    <!-- Upload area -->
+    <div id="scan-upload-area" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 0;">
+      <div style="font-size:48px;">🧾</div>
+      <div style="font-size:14px;color:var(--muted);text-align:center;">Foto atau upload gambar struk/nota belanja</div>
+      <label style="display:inline-flex;align-items:center;gap:8px;padding:12px 20px;background:var(--raised);border:1.5px dashed var(--border-2);border-radius:var(--r);cursor:pointer;font-size:14px;color:var(--sub);">
+        📁 Pilih Foto
+        <input type="file" id="scan-file" accept="image/*" capture="environment"
+          style="display:none;" onchange="handleScanFile(this)"/>
+      </label>
+    </div>
+
+    <!-- Preview -->
+    <img id="scan-preview" style="display:none;width:100%;border-radius:var(--r);margin-bottom:12px;max-height:200px;object-fit:contain;background:var(--raised);" alt="Preview struk"/>
+
+    <!-- Tombol analisis -->
+    <button id="scan-analyze-btn" onclick="analyzeScanImage()"
+      style="display:none;width:100%;padding:12px;background:var(--sub);color:var(--bg);border:none;border-radius:var(--r);font-family:var(--font);font-size:15px;font-weight:600;cursor:pointer;margin-bottom:14px;">
+      🔍 Analisis dengan AI
+    </button>
+
+    <!-- Hasil scan -->
+    <div id="scan-result-area" style="display:none;">
+      <div style="font-size:12px;color:var(--green);margin-bottom:10px;font-weight:600;">✓ Berhasil dianalisis — periksa dan simpan</div>
+      <div class="type-row">
+        <div class="type-btn expense on" id="scan-type-exp" onclick="setScanTxType('expense')">− Pengeluaran</div>
+        <div class="type-btn income"     id="scan-type-inc" onclick="setScanTxType('income')">+ Pemasukan</div>
+      </div>
+      <input type="hidden" id="scan-result-type" value="expense"/>
+      <div class="form-group">
+        <label class="form-label">Keterangan</label>
+        <input class="form-input" id="scan-result-desc" placeholder="Nama transaksi"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Jumlah (Rp)</label>
+        <input type="text" class="form-input" id="scan-result-amount" placeholder="0"
+          inputmode="numeric" oninput="fmtInput(this)"
+          style="text-align:right;font-size:18px;font-weight:bold;"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kategori</label>
+        <select class="form-input" id="scan-result-cat">
+          <option>🍔 Makanan</option><option>☕ Minuman</option><option>🛵 Transport</option>
+          <option>🛒 Belanja</option><option>💊 Kesehatan</option><option>🎮 Hiburan</option>
+          <option>📱 Digital & Subscription</option><option>📚 Pendidikan</option>
+          <option>🏠 Rumah</option><option>💰 Keuangan / Finansial</option>
+          <option>💼 Gaji</option><option>💸 Lainnya</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tanggal</label>
+        <input class="form-input" id="scan-result-date" type="date" onclick="this.showPicker()"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Catatan AI</label>
+        <input class="form-input" id="scan-result-notes" placeholder="-" readonly
+          style="color:var(--muted);font-size:13px;"/>
+      </div>
+      <button class="submit-btn" onclick="saveScanTx()">✓ Simpan Transaksi</button>
+      <button onclick="openScanModal()"
+        style="width:100%;padding:10px;margin-top:8px;background:none;border:1px solid var(--border);border-radius:var(--r);color:var(--muted);font-family:var(--font);font-size:14px;cursor:pointer;">
+        📸 Scan Ulang
+      </button>
+    </div>
   </div>
 </div>
 
