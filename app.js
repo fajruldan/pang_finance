@@ -1448,9 +1448,6 @@ function exportPDF() {
 
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
-  // Buka window SEKARANG — harus synchronous dari user click agar tidak diblokir popup blocker
-  const win = window.open('', '_blank');
-
   const txs = filterByPeriod(state.transactions, period).filter(t => t);
   const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir' }[period] || '';
 
@@ -1833,29 +1830,18 @@ body{
 
   html+=`\n</body></html>`;
 
+  // Langsung download file HTML — tidak ada popup print dialog
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'xdape-laporan-' + todayStr() + '.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
   document.getElementById('pdf-overlay').classList.remove('open');
-
-  if(win) {
-    // Berhasil buka tab baru
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    setTimeout(() => { win.print(); }, 800);
-    showToast('📄 Membuka halaman cetak...');
-  } else {
-    // Popup diblokir — fallback: download sebagai file HTML yang bisa diprint
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = 'xdape-laporan-' + todayStr() + '.html';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    showToast('📥 File diunduh — buka lalu Ctrl+P untuk cetak');
-  }
+  showToast('📥 Laporan diunduh — buka file untuk melihat & cetak');
 }
 
 function exportCSV() {
