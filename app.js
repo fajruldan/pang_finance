@@ -76,7 +76,8 @@ let state = {
     { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
     { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
   ],
-  goals: []
+  goals: [],
+  recurring: []  // terjadwal otomatis
 };
 
 const save = () => localStorage.setItem(userStorageKey(SK), JSON.stringify(state));
@@ -175,9 +176,9 @@ function doLogout() {
       { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
       { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
     ],
-    goals: []
+    goals: [],
+    recurring: []
   };
-  // Reset semua state variabel
   historyDateFrom = ''; historyDateTo = '';
   editingTxId = null;
   currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
@@ -241,10 +242,25 @@ async function bootApp() {
   updateUserInfo();
   initCharts();   
   renderAll();
+  renderRecurring();
   checkBudgetAlerts();
   setupScriptTemplate();
   checkOffline();
   updateSyncUI();
+  updateNotifToggleUI();
+  loadGeminiKey();
+
+  // Proses terjadwal — ditunda sampai setelah loadFromSheets selesai
+  // supaya tidak dobel dengan data yang sudah ada di Sheets
+  if(gsUrl) {
+    setTimeout(async () => {
+      await loadFromSheets();
+      await processRecurring();
+    }, 500);
+  } else {
+    // Tidak ada Sheets — langsung proses
+    setTimeout(() => processRecurring(), 500);
+  }
 
   // Sync setelah DOM siap
   applyBalVis();
@@ -252,7 +268,8 @@ async function bootApp() {
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
   goScreen(lastScreen);
 
-  if(gsUrl) setTimeout(loadFromSheets, 500);
+  // checkGoalDeadlineNotif setelah semua data siap
+  setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
   window.addEventListener('offline', ()=>  checkOffline());
@@ -274,12 +291,13 @@ function goScreen(name) {
   const target = document.getElementById('screen-'+name);
   if(target) target.classList.add('active');
   
-  ['home','recap','history','budget','goals','settings'].forEach(n => {
+  ['home','recap','history','budget','goals','recurring','data','settings'].forEach(n => {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
   });
-  if(name==='recap')   { buildRecapSelectors(); renderRecap(); }
-  if(name==='history') renderHistory();
+  if(name==='recap')      { buildRecapSelectors(); renderRecap(); }
+  if(name==='history')    renderHistory();
+  if(name==='recurring')  renderRecurring();
   localStorage.setItem('xdape_last_screen', name);
   window.scrollTo(0,0);
 }
@@ -1308,8 +1326,9 @@ async function loadFromSheets() {
       state.transactions = dedupTransaksi(merged).sort((a,b) => b.date.localeCompare(a.date));
     }
 
-    if(Array.isArray(data.goals)   && data.goals.length   > 0) state.goals   = data.goals;
-    if(Array.isArray(data.budgets) && data.budgets.length > 0) state.budgets = data.budgets;
+    if(Array.isArray(data.goals)     && data.goals.length     > 0) state.goals     = data.goals;
+    if(Array.isArray(data.budgets)   && data.budgets.length   > 0) state.budgets   = data.budgets;
+    if(Array.isArray(data.recurring) && data.recurring.length > 0) state.recurring = data.recurring;
 
     save(); renderAll(); updateSyncUI('online');
     // ✅ Sync tampilan pill periode sesuai currentPeriod setelah data masuk
@@ -1824,6 +1843,19 @@ function exportCSV() {
   document.getElementById('csv-overlay').classList.add('open');
 }
 
+function exportCSVPlain() {
+  const rows = [['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Jumlah','Synced']];
+  state.transactions.filter(t=>t).forEach(t=>
+    rows.push([t.id,t.date,t.time||'',t.type,t.desc,t.cat,t.amount,t.synced?'ya':'tidak'])
+  );
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(csv);
+  a.download = 'xdape-' + todayStr() + '.csv';
+  a.click();
+  showToast('✓ CSV berhasil diunduh');
+}
+
 // ── Helper: render Chart.js ke PNG base64 (offline, pakai canvas tersembunyi) ──
 async function renderChartToPng(type, labels, data, colors, title, w=600, h=400) {
   return new Promise(resolve => {
@@ -2071,6 +2103,677 @@ const SCRIPT = `// Paste di Google Apps Script
 function doPost(e) { /* ... lihat dokumentasi */ }`;
 function setupScriptTemplate(){const el=document.getElementById('script-template');if(el)el.textContent=SCRIPT;}
 function copyScript(){navigator.clipboard.writeText(SCRIPT).then(()=>showToast('Script disalin')).catch(()=>showToast('Gagal menyalin'));}
+
+// ══════════════════════════════════════════════════════════════
+// ─── FITUR 1: RECURRING TRANSACTION ──────────────────────────
+// ══════════════════════════════════════════════════════════════
+
+const FREQ_LABELS = { daily:'Setiap Hari', weekly:'Setiap Minggu', monthly:'Setiap Bulan', yearly:'Setiap Tahun', custom:'Setiap X Bulan' };
+const FREQ_ICONS  = { daily:'📅', weekly:'🗓️', monthly:'📆', yearly:'🎯', custom:'🔁' };
+
+let recurEmoji = '💸';
+const RECUR_EMOJIS = ['💰','💼','🍔','☕','🛵','🛒','💊','🎮','📱','📚','🏠','💸','✈️','🎓','💍','📺'];
+
+let editingRecurId = null;
+
+function openRecurModal() {
+  editingRecurId = null;
+  buildRecurEmojiRow();
+  const titleEl = document.getElementById('recur-modal-title');
+  if(titleEl) titleEl.textContent = 'Terjadwal Baru';
+  const submitEl = document.getElementById('recur-submit-btn');
+  if(submitEl) submitEl.textContent = '✓ Simpan Terjadwal';
+  document.getElementById('recur-desc').value = '';
+  document.getElementById('recur-amount').value = '';
+  document.getElementById('recur-amount').dataset.raw = '0';
+  document.getElementById('recur-day').value = '1';
+  document.getElementById('recur-freq').value = 'monthly';
+  const intEl = document.getElementById('recur-interval');
+  if(intEl) intEl.value = '1';
+  toggleRecurInterval('monthly');
+  document.getElementById('recur-type-exp').classList.add('on');
+  document.getElementById('recur-type-inc').classList.remove('on');
+  recurType = 'expense';
+  document.getElementById('recur-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+}
+
+function openEditRecur(i) {
+  const r = state.recurring[i];
+  if(!r) return;
+  editingRecurId = r.id;
+  buildRecurEmojiRow();
+  const titleEl = document.getElementById('recur-modal-title');
+  if(titleEl) titleEl.textContent = 'Edit Terjadwal';
+  const submitEl = document.getElementById('recur-submit-btn');
+  if(submitEl) submitEl.textContent = '✓ Simpan Perubahan';
+
+  document.getElementById('recur-desc').value = r.desc || '';
+  const num = Number(r.amount) || 0;
+  const amtEl = document.getElementById('recur-amount');
+  if(amtEl) { amtEl.value = num > 0 ? num.toLocaleString('id-ID') : ''; amtEl.dataset.raw = num; }
+
+  const catEl = document.getElementById('recur-cat');
+  if(catEl) {
+    for(let o of catEl.options) {
+      if(o.value === r.cat) { catEl.value = r.cat; break; }
+    }
+  }
+
+  document.getElementById('recur-freq').value = r.freq || 'monthly';
+  const intEl = document.getElementById('recur-interval');
+  if(intEl) intEl.value = r.interval || 1;
+  document.getElementById('recur-day').value = r.day || 1;
+  toggleRecurInterval(r.freq || 'monthly');
+
+  recurType = r.type || 'expense';
+  document.getElementById('recur-type-exp').classList.toggle('on', recurType === 'expense');
+  document.getElementById('recur-type-inc').classList.toggle('on', recurType === 'income');
+
+  document.getElementById('recur-overlay').classList.add('open');
+  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+}
+
+function buildRecurEmojiRow() {
+  const c = document.getElementById('recur-emoji-row');
+  if(c) c.innerHTML = RECUR_EMOJIS.map(e =>
+    `<div class="emoji-btn${e===recurEmoji?' on':''}" onclick="selectRecurEmoji(this,'${e}')">${e}</div>`
+  ).join('');
+}
+
+function selectRecurEmoji(el, e) {
+  recurEmoji = e;
+  document.querySelectorAll('#recur-emoji-row .emoji-btn').forEach(b => b.classList.remove('on'));
+  if(el) el.classList.add('on');
+}
+
+// Tampilkan/sembunyikan input interval berdasarkan frekuensi
+function toggleRecurInterval(freq) {
+  const wrap = document.getElementById('recur-interval-wrap');
+  if(!wrap) return;
+  // Tampilkan input interval hanya untuk custom
+  wrap.style.display = freq === 'custom' ? 'block' : 'none';
+  // Untuk weekly, label "hari" berbeda
+  const dayLabel = document.getElementById('recur-day-label');
+  if(dayLabel) {
+    if(freq === 'weekly') {
+      dayLabel.textContent = 'Hari (0=Min, 1=Sen, ..., 6=Sab)';
+    } else {
+      dayLabel.textContent = 'Tanggal Eksekusi (1–28)';
+    }
+  }
+}
+
+let recurType = 'expense';
+function setRecurType(t) {
+  recurType = t;
+  document.getElementById('recur-type-exp')?.classList.toggle('on', t==='expense');
+  document.getElementById('recur-type-inc')?.classList.toggle('on', t==='income');
+}
+
+function saveRecurring() {
+  const desc     = document.getElementById('recur-desc').value.trim();
+  const amount   = getRaw('recur-amount');
+  const cat      = document.getElementById('recur-cat').value;
+  const freq     = document.getElementById('recur-freq').value;
+  const day      = parseInt(document.getElementById('recur-day').value) || 1;
+  const interval = freq === 'custom' ? (parseInt(document.getElementById('recur-interval').value) || 1) : 1;
+
+  if(!desc)                { showToast('Masukkan nama transaksi'); return; }
+  if(!amount || amount<=0) { showToast('Masukkan jumlah yang valid'); return; }
+  if(freq === 'custom' && (interval < 1 || interval > 24)) {
+    showToast('Interval harus antara 1–24 bulan'); return;
+  }
+
+  if(!state.recurring) state.recurring = [];
+
+  if(editingRecurId) {
+    // Mode edit — update item yang ada
+    const idx = state.recurring.findIndex(r => r.id === editingRecurId);
+    if(idx !== -1) {
+      state.recurring[idx] = {
+        ...state.recurring[idx],
+        desc, amount, cat,
+        icon: cat.split(' ')[0] || '💸',
+        type: recurType,
+        freq, interval, day
+      };
+      save();
+      document.getElementById('recur-overlay').classList.remove('open');
+      editingRecurId = null;
+      renderRecurring();
+      showToast(`✓ "${desc}" diperbarui`);
+      syncRecurringToSheets();
+    }
+    return;
+  }
+
+  // Mode tambah baru
+  const item = {
+    id:       crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+    desc, amount, cat,
+    icon:     cat.split(' ')[0] || '💸',
+    type:     recurType,
+    freq, interval, day,
+    active:   true,
+    lastRun:  null
+  };
+
+  state.recurring.push(item);
+  save();
+  document.getElementById('recur-overlay').classList.remove('open');
+  renderRecurring();
+  syncRecurringToSheets();
+
+  const freqText = freq === 'custom'
+    ? `setiap ${interval} bulan`
+    : FREQ_LABELS[freq]?.toLowerCase() || freq;
+  showToast(`✓ "${desc}" — ${freqText}`);
+}
+
+function deleteRecurring(i) {
+  const item = state.recurring[i];
+  if(!item) return;
+  const old = document.getElementById('del-dialog'); if(old) old.remove();
+  const div = document.createElement('div'); div.id = 'del-dialog';
+  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Terjadwal?</div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${item.icon} ${item.desc}</div>
+    <div style="display:flex;gap:10px;">
+      <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
+      <button onclick="confirmDeleteRecurring(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+    </div>
+  </div>`;
+  document.body.appendChild(div);
+}
+
+function confirmDeleteRecurring(i) {
+  state.recurring.splice(i, 1);
+  save();
+  document.getElementById('del-dialog')?.remove();
+  renderRecurring();
+  showToast('Transaksi rutin dihapus');
+  syncRecurringToSheets();
+}
+
+function toggleRecurring(i) {
+  if(!state.recurring[i]) return;
+  state.recurring[i].active = !state.recurring[i].active;
+  save();
+  renderRecurring();
+  syncRecurringToSheets();
+}
+
+function renderRecurring() {
+  const el = document.getElementById('recurring-list');
+  if(!el) return;
+  if(!state.recurring || !state.recurring.length) {
+    el.innerHTML = `<div style="text-align:center;color:var(--muted);padding:40px 0;font-size:14px;">
+      <div style="font-size:32px;margin-bottom:10px;">🔁</div>
+      Belum ada terjadwal.<br>Tambah untuk otomatisasi pencatatan!
+    </div>`;
+    return;
+  }
+  el.innerHTML = state.recurring.map((r, i) => {
+    const freqLabel = r.freq === 'custom'
+      ? `Setiap ${r.interval || 1} Bulan`
+      : (FREQ_LABELS[r.freq] || r.freq);
+    const dayLabel  = r.freq === 'monthly' ? `Tgl ${r.day}` :
+                      r.freq === 'custom'  ? `Tgl ${r.day}` :
+                      r.freq === 'weekly'  ? `Hari ke-${r.day+1}` : '';
+    const isInc = r.type === 'income';
+    return `<div class="recur-card" style="margin-bottom:10px;opacity:${r.active?1:0.5};" onclick="openEditRecur(${i})">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="width:42px;height:42px;border-radius:12px;background:var(--raised);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.icon}</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.desc}</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px;">${freqLabel}${dayLabel?' · '+dayLabel:''} · ${r.cat||'-'}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${r.lastRun ? '✓ Terakhir: '+fmtTanggal(r.lastRun) : '⏳ Belum berjalan'}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-size:15px;font-weight:700;color:${isInc?'var(--green)':'var(--red)'};">${isInc?'+':'-'} ${fmt(r.amount)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-left:8px;" onclick="event.stopPropagation()">
+          <button onclick="toggleRecurring(${i})" style="background:${r.active?'var(--green)':'var(--raised)'};border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:${r.active?'#000':'var(--muted)'};cursor:pointer;white-space:nowrap;">${r.active?'ON':'OFF'}</button>
+          <button onclick="runRecurringNow(${i})" title="Jalankan & sync ke Sheets sekarang" style="background:none;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:var(--muted);cursor:pointer;">▶</button>
+          <button onclick="deleteRecurring(${i})" style="background:none;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:var(--muted);cursor:pointer;">🗑️</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Jalankan satu terjadwal sekarang (force run + sync)
+async function runRecurringNow(i) {
+  const r = state.recurring[i];
+  if(!r) return;
+  const today = todayStr();
+
+  const tx = {
+    id:     crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + i,
+    type:   r.type,
+    desc:   r.desc,
+    cat:    r.cat,
+    icon:   r.icon,
+    amount: r.amount,
+    date:   today,
+    time:   new Date().toTimeString().slice(0,5),
+    synced: false,
+    fromRecurring: true
+  };
+
+  state.transactions.unshift(tx);
+  state.recurring[i].lastRun = today;
+  save();
+  renderAll();
+  renderRecurring();
+  showToast(`✓ "${r.desc}" ditambahkan`);
+
+  if(navigator.onLine) {
+    const url = await getUserGsUrl();
+    if(url) {
+      await syncSingleTx(tx);
+    } else {
+      showToast('Tersimpan lokal — atur URL GAS di Pengaturan');
+    }
+  }
+}
+
+// Jalankan recurring saat boot — cek mana yang perlu dieksekusi hari ini
+async function processRecurring() {
+  if(!state.recurring || !state.recurring.length) return;
+  const today    = todayStr();
+  const todayDate = new Date(today);
+  const todayDay  = todayDate.getDate();
+  const todayDow  = todayDate.getDay();
+  let added = 0;
+  const newTxs = [];
+
+  state.recurring.forEach((r, i) => {
+    if(!r.active) return;
+    if(r.lastRun === today) return;
+
+    let shouldRun = false;
+
+    if(r.freq === 'daily') {
+      shouldRun = true;
+    } else if(r.freq === 'weekly') {
+      shouldRun = todayDow === (r.day || 1);
+    } else if(r.freq === 'monthly') {
+      shouldRun = todayDay === (r.day || 1);
+    } else if(r.freq === 'custom') {
+      const interval = r.interval || 1;
+      if(!r.lastRun) {
+        shouldRun = todayDay === (r.day || 1);
+      } else {
+        const last = new Date(r.lastRun);
+        const diffMonths = (todayDate.getFullYear() - last.getFullYear()) * 12
+          + (todayDate.getMonth() - last.getMonth());
+        shouldRun = diffMonths >= interval && todayDay === (r.day || 1);
+      }
+    } else if(r.freq === 'yearly') {
+      if(!r.lastRun) {
+        shouldRun = true;
+      } else {
+        const last = new Date(r.lastRun);
+        const diffMonths = (todayDate.getFullYear() - last.getFullYear()) * 12
+          + (todayDate.getMonth() - last.getMonth());
+        shouldRun = diffMonths >= 11;
+      }
+    }
+
+    if(shouldRun) {
+      const tx = {
+        id:     crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + i,
+        type:   r.type,
+        desc:   r.desc,
+        cat:    r.cat,
+        icon:   r.icon,
+        amount: r.amount,
+        date:   today,
+        time:   new Date().toTimeString().slice(0,5),
+        synced: false,
+        fromRecurring: true
+      };
+      state.transactions.unshift(tx);
+      state.recurring[i].lastRun = today;
+      newTxs.push(tx);
+      added++;
+    }
+  });
+
+  if(added > 0) {
+    save();
+    renderAll();
+    showToast(`🔁 ${added} terjadwal ditambahkan`);
+
+    // Sync ke Sheets — tunggu online dan GAS URL tersedia
+    if(navigator.onLine) {
+      const url = await getUserGsUrl();
+      if(url) {
+        for(const tx of newTxs) {
+          await syncSingleTx(tx);
+        }
+      } else {
+        // Tidak ada URL — akan tersync saat manualSync / autoSync
+        showToast('🔁 Transaksi rutin disimpan lokal — sync saat online');
+      }
+    }
+    // Kalau offline, autoSync akan jalan saat koneksi kembali
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ─── FITUR 2: NOTIFIKASI REMINDER DEADLINE TABUNGAN ──────────
+// ══════════════════════════════════════════════════════════════
+
+async function requestNotifPermission() {
+  if(!('Notification' in window)) {
+    showToast('Browser tidak support notifikasi'); return false;
+  }
+  if(Notification.permission === 'granted') return true;
+  if(Notification.permission === 'denied') {
+    showToast('Notifikasi diblokir. Aktifkan di pengaturan browser.'); return false;
+  }
+  const result = await Notification.requestPermission();
+  return result === 'granted';
+}
+
+function checkGoalDeadlineNotif() {
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  if(!state.goals || !state.goals.length) return;
+
+  const today    = new Date(todayStr());
+  const notifKey = userStorageKey('xdape_notif_sent');
+  const sent     = JSON.parse(localStorage.getItem(notifKey) || '{}');
+
+  state.goals.forEach(g => {
+    if(!g.deadlineDate) return;
+    const deadline  = new Date(g.deadlineDate);
+    const diffDays  = Math.round((deadline - today) / 86400000);
+    const pct       = g.target > 0 ? Math.round((g.current / g.target) * 100) : 0;
+
+    // Kirim notifikasi untuk: 30 hari, 7 hari, 3 hari, 1 hari, hari H, lewat deadline
+    const triggers = [30, 7, 3, 1, 0, -1];
+    triggers.forEach(d => {
+      if(diffDays !== d) return;
+      const key = `${g.name}_${d}_${todayStr()}`;
+      if(sent[key]) return; // sudah dikirim hari ini
+
+      let title, body, icon = g.icon || '💰';
+      if(d > 0) {
+        title = `${icon} ${g.name} — ${d} hari lagi!`;
+        body  = `Progress: ${pct}% (${fmt(g.current)} dari ${fmt(g.target)}). Ayo setor dana!`;
+      } else if(d === 0) {
+        title = `${icon} ${g.name} — Hari ini deadline!`;
+        body  = `Progress akhir: ${pct}%. ${pct >= 100 ? '🎉 Target tercapai!' : 'Yuk kejar targetnya!'}`;
+      } else {
+        title = `${icon} ${g.name} — Deadline terlewat`;
+        body  = `Deadline sudah lewat ${Math.abs(d)} hari. Progress: ${pct}%.`;
+      }
+
+      new Notification(title, {
+        body,
+        icon: '/img/logo.png',
+        badge: '/img/logo.png',
+        tag: key
+      });
+
+      sent[key] = true;
+    });
+  });
+
+  localStorage.setItem(notifKey, JSON.stringify(sent));
+}
+
+function updateNotifToggleUI() {
+  const btn = document.getElementById('notif-toggle-btn');
+  const status = document.getElementById('notif-status');
+  if(!btn || !status) return;
+  const supported = 'Notification' in window;
+  const perm = supported ? Notification.permission : 'unsupported';
+  if(!supported) {
+    btn.textContent = 'Tidak Didukung';
+    btn.disabled = true;
+    status.textContent = 'Browser tidak mendukung notifikasi';
+  } else if(perm === 'granted') {
+    btn.textContent = '🔔 Aktif';
+    btn.style.background = 'var(--green)';
+    btn.style.color = '#000';
+    status.textContent = 'Notifikasi reminder aktif';
+    status.style.color = 'var(--green)';
+  } else if(perm === 'denied') {
+    btn.textContent = '🔕 Diblokir';
+    status.textContent = 'Aktifkan di pengaturan browser';
+    status.style.color = 'var(--red)';
+  } else {
+    btn.textContent = '🔔 Aktifkan';
+    status.textContent = 'Belum diaktifkan';
+  }
+}
+
+async function toggleNotifPermission() {
+  const ok = await requestNotifPermission();
+  if(ok) {
+    showToast('🔔 Notifikasi diaktifkan!');
+    checkGoalDeadlineNotif();
+  }
+  updateNotifToggleUI();
+}
+
+// ══════════════════════════════════════════════════════════════
+// ─── FITUR 3: SCAN STRUK / FOTO NOTA PAKAI AI ────────────────
+// ══════════════════════════════════════════════════════════════
+
+function openScanModal() {
+  document.getElementById('scan-preview').src = '';
+  document.getElementById('scan-preview').style.display = 'none';
+  document.getElementById('scan-result-area').style.display = 'none';
+  document.getElementById('scan-upload-area').style.display = 'flex';
+  document.getElementById('scan-file').value = '';
+  document.getElementById('scan-overlay').classList.add('open');
+}
+
+function handleScanFile(input) {
+  const file = input.files[0];
+  if(!file) return;
+  if(!file.type.startsWith('image/')) { showToast('Pilih file gambar'); return; }
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    const preview = document.getElementById('scan-preview');
+    preview.src = e.target.result;
+    preview.style.display = 'block';
+    document.getElementById('scan-upload-area').style.display = 'none';
+    document.getElementById('scan-analyze-btn').style.display = 'block';
+    document.getElementById('scan-result-area').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function analyzeScanImage() {
+  const preview = document.getElementById('scan-preview');
+  if(!preview.src || preview.src === window.location.href) {
+    showToast('Upload foto struk dulu'); return;
+  }
+
+  const btn = document.getElementById('scan-analyze-btn');
+  btn.textContent = '🔍 Menganalisis...';
+  btn.disabled = true;
+
+  try {
+    // Ambil base64 dari preview
+    const base64Data = preview.src.split(',')[1];
+    const mimeType   = preview.src.split(';')[0].split(':')[1];
+
+    // Gemini API — ganti YOUR_GEMINI_API_KEY dengan API key kamu
+    const GEMINI_KEY = window._geminiKey || localStorage.getItem(userStorageKey('xdape_gemini_key')) || '';
+    if(!GEMINI_KEY) { showToast('Atur Gemini API key di Pengaturan dulu'); btn.textContent = '🔍 Analisis Ulang'; btn.disabled = false; return; }
+    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${GEMINI_KEY}`;
+
+    const prompt = `Analisa struk/nota belanja ini dan ekstrak informasi transaksi.
+Balas HANYA dengan JSON seperti ini (tanpa penjelasan lain, tanpa markdown):
+{
+  "desc": "nama toko atau deskripsi singkat transaksi",
+  "amount": 12500,
+  "cat": "pilih PERSIS salah satu: 🍔 Makanan, ☕ Minuman, 🛵 Transport, 🛒 Belanja, 💊 Kesehatan, 🎮 Hiburan, 📱 Digital & Subscription, 📚 Pendidikan, 🏠 Rumah, 💰 Keuangan / Finansial, 💼 Gaji, 💸 Lainnya",
+  "date": "YYYY-MM-DD (tanggal di struk, kalau tidak ada pakai ${todayStr()})",
+  "type": "expense atau income",
+  "notes": "catatan singkat opsional maks 50 karakter"
+}
+Kalau bukan struk/nota: {"error": "bukan struk"}`;
+
+    const response = await fetch(GEMINI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: mimeType, data: base64Data } },
+            { text: prompt }
+          ]
+        }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 500 }
+      })
+    });
+
+    const data = await response.json();
+    if(data.error) throw new Error(data.error.message || 'Gemini API error');
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+
+    let result;
+    try {
+      result = JSON.parse(text.replace(/```json|```/g, '').trim());
+    } catch(e) {
+      throw new Error('Format respons tidak valid');
+    }
+
+    if(result.error) {
+      showToast('⚠ Gambar bukan struk/nota yang valid');
+      btn.textContent = '🔍 Analisis Ulang';
+      btn.disabled = false;
+      return;
+    }
+
+    // Tampilkan hasil di form
+    document.getElementById('scan-result-desc').value   = result.desc   || '';
+    document.getElementById('scan-result-amount').value = result.amount ? Number(result.amount).toLocaleString('id-ID') : '';
+    document.getElementById('scan-result-amount').dataset.raw = result.amount || 0;
+    document.getElementById('scan-result-date').value   = result.date   || todayStr();
+    document.getElementById('scan-result-notes').value  = result.notes  || '';
+
+    // Set kategori
+    const catSel = document.getElementById('scan-result-cat');
+    if(catSel) {
+      for(let o of catSel.options) {
+        if(o.value === result.cat || o.value.includes(result.cat?.split(' ').slice(1).join(' '))) {
+          catSel.value = o.value; break;
+        }
+      }
+    }
+    // Set tipe
+    const isInc = result.type === 'income';
+    document.getElementById('scan-type-exp').classList.toggle('on', !isInc);
+    document.getElementById('scan-type-inc').classList.toggle('on', isInc);
+    document.getElementById('scan-result-type').value = result.type || 'expense';
+
+    document.getElementById('scan-result-area').style.display = 'block';
+    btn.style.display = 'none';
+
+  } catch(e) {
+    showToast('Gagal menganalisis: ' + e.message);
+    btn.textContent = '🔍 Analisis Ulang';
+    btn.disabled = false;
+  }
+}
+
+let scanTxType = 'expense';
+function setScanTxType(t) {
+  scanTxType = t;
+  document.getElementById('scan-result-type').value = t;
+  document.getElementById('scan-type-exp')?.classList.toggle('on', t==='expense');
+  document.getElementById('scan-type-inc')?.classList.toggle('on', t==='income');
+}
+
+async function saveScanTx() {
+  const desc   = document.getElementById('scan-result-desc').value.trim();
+  const amount = getRaw('scan-result-amount');
+  const cat    = document.getElementById('scan-result-cat').value;
+  const date   = document.getElementById('scan-result-date').value;
+  const type   = document.getElementById('scan-result-type').value || scanTxType;
+
+  if(!desc)            { showToast('Isi keterangan transaksi'); return; }
+  if(!amount || amount <= 0) { showToast('Isi jumlah yang valid'); return; }
+  if(!date)            { showToast('Pilih tanggal'); return; }
+
+  const tx = {
+    id:     crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+    type, desc, cat,
+    icon:   cat.split(' ')[0] || '💸',
+    amount, date,
+    time:   new Date().toTimeString().slice(0,5),
+    synced: false
+  };
+
+  state.transactions.unshift(tx);
+  save();
+  document.getElementById('scan-overlay').classList.remove('open');
+  renderAll();
+  showToast('✓ Transaksi dari struk disimpan');
+  if(navigator.onLine) await syncSingleTx(tx);
+}
+
+// ─── GEMINI API KEY ─────────────────────────────────────────────────────────
+function saveGeminiKey() {
+  const input = document.getElementById('gemini-key-input');
+  if(!input) return;
+  const key = input.value.trim();
+  if(!key) { showToast('Masukkan API key dulu'); return; }
+  localStorage.setItem(userStorageKey('xdape_gemini_key'), key);
+  window._geminiKey = key;
+  input.value = '';
+  input.placeholder = '✓ API key tersimpan';
+  showToast('✓ Gemini API key disimpan');
+}
+
+function loadGeminiKey() {
+  const GEMINI_DEFAULT = 'AIzaSyCMotTWRf_ITLGrSsZvobSiMfsMiiJih6s';
+  const key = localStorage.getItem(userStorageKey('xdape_gemini_key')) || GEMINI_DEFAULT;
+  window._geminiKey = key;
+  const input = document.getElementById('gemini-key-input');
+  if(input) input.placeholder = '✓ API key sudah diatur';
+}
+
+// ─── SYNC RECURRING TO SHEETS ──────────────────────────────────────────────
+async function syncRecurringToSheets() {
+  if(!navigator.onLine) return;
+  const url = await getUserGsUrl();
+  if(!url) return;
+
+  try {
+    await fetch(url, {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'save_all_recurring',
+        recurring: (state.recurring || []).map(r => ({
+          id:       r.id,
+          desc:     r.desc,
+          amount:   r.amount,
+          cat:      r.cat,
+          type:     r.type,
+          freq:     r.freq,
+          interval: r.interval || 1,
+          day:      r.day,
+          active:   r.active,
+          lastRun:  r.lastRun || ''
+        }))
+      })
+    });
+  } catch(e) {
+    console.warn('syncRecurringToSheets error:', e.message);
+  }
+}
 
 // ─── TOAST ─────────────────────────────────────────────────────────────────
 let _t;
