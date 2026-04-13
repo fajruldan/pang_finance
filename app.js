@@ -271,6 +271,7 @@ async function bootApp() {
   // checkGoalDeadlineNotif setelah semua data siap
   setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
+  initTopbarScrollBehavior();
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
   window.addEventListener('offline', ()=>  checkOffline());
 }
@@ -285,8 +286,98 @@ function updateUserInfo() {
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
 
+
+// ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
+function initTopbarScrollBehavior() {
+  let lastY = 0;
+
+  function onScroll(y) {
+    const diff = y - lastY;
+    const fab    = document.querySelector('.fab');
+    const topbar = document.querySelector('.topbar');
+
+    if(diff > 8 && y > 80) {
+      // Scroll down — sembunyikan topbar (mobile) & FAB
+      if(window.innerWidth < 900 && topbar) topbar.classList.add('topbar-hidden');
+      if(fab) fab.classList.add('fab-hidden');
+    } else if(diff < -8) {
+      // Scroll up — tampilkan keduanya
+      if(topbar) topbar.classList.remove('topbar-hidden');
+      if(fab)    fab.classList.remove('fab-hidden');
+    }
+    lastY = y;
+  }
+
+  // Mobile: scroll di window
+  window.addEventListener('scroll', () => onScroll(window.scrollY), { passive: true });
+
+  // Desktop: scroll di main-content
+  const mc = document.querySelector('.main-content');
+  if(mc) mc.addEventListener('scroll', () => onScroll(mc.scrollTop), { passive: true });
+}
+
+// Guard resize
+window.addEventListener('resize', () => {
+  if(window.innerWidth >= 900) {
+    document.body.style.overflow = '';
+    document.getElementById('app-sidebar')?.classList.remove('open');
+    document.querySelector('.topbar')?.classList.remove('topbar-hidden');
+  }
+});
+
+
+// ─── MOBILE DRAWER ─────────────────────────────────────────────────────────
+function openDrawer() {
+  const sidebar  = document.getElementById('app-sidebar');
+  const backdrop = document.getElementById('drawer-backdrop');
+  if(!sidebar || !backdrop) return;
+  sidebar.classList.add('open');
+  backdrop.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDrawer() {
+  const sidebar  = document.getElementById('app-sidebar');
+  const backdrop = document.getElementById('drawer-backdrop');
+  if(!sidebar || !backdrop) return;
+  sidebar.classList.remove('open');
+  backdrop.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// Swipe gesture: swipe kanan dari tepi kiri untuk buka, swipe kiri untuk tutup
+(function() {
+  let sx = 0, dragging = false;
+  document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; dragging = false; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if(!dragging && Math.abs(e.touches[0].clientX - sx) > 8) dragging = true;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if(!dragging) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const sidebar = document.getElementById('app-sidebar');
+    const isOpen = sidebar?.classList.contains('open');
+    if(!isOpen && sx < 36 && dx > 60) openDrawer();
+    if(isOpen && dx < -60) closeDrawer();
+    dragging = false;
+  }, { passive: true });
+})();
+
 // ─── NAV ───────────────────────────────────────────────────────────────────
+const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','settings']);
+
 function goScreen(name) {
+  closeDrawer();
+  // Reset topbar
+  document.querySelector('.topbar')?.classList.remove('topbar-hidden');
+
+  // FAB: sembunyikan di screen tertentu, tampilkan di lainnya
+  const fab = document.querySelector('.fab');
+  if(fab) {
+    if(FAB_HIDDEN_SCREENS.has(name)) fab.classList.add('fab-hidden');
+    else fab.classList.remove('fab-hidden');
+  }
+
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-'+name);
   if(target) target.classList.add('active');
@@ -295,7 +386,7 @@ function goScreen(name) {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
   });
-  if(name==='recap')      { buildRecapSelectors(); renderRecap(); }
+  if(name==='recap')      { initDonutChart(); buildRecapSelectors(); renderRecap(); }
   if(name==='history')    renderHistory();
   if(name==='recurring')  renderRecurring();
   localStorage.setItem('xdape_last_screen', name);
@@ -509,6 +600,23 @@ function setFilter(el, f) {
 }
 
 // ─── CHARTS ────────────────────────────────────────────────────────────────
+// ─── DONUT CHART LAZY INIT ─────────────────────────────────────────────────
+function initDonutChart() {
+  if(donutChart) return;
+  const donutEl = document.getElementById('donut-chart');
+  if(!donutEl) return;
+  donutChart = new Chart(donutEl.getContext('2d'), {
+    type:'doughnut',
+    data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderWidth:0, hoverOffset:6 }] },
+    options:{
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout:'68%',
+      plugins:{ legend:{ position:'bottom', labels:{color:'#cccccc',font:{size:12},padding:14,boxWidth:10} } }
+    }
+  });
+}
+
 const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:'#cccccc', font:{size:12} } } } });
 
 function initCharts() {
@@ -528,13 +636,7 @@ function initCharts() {
     }}
   });
 
-  donutChart = new Chart(document.getElementById('donut-chart').getContext('2d'), {
-    type:'doughnut',
-    data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderWidth:0, hoverOffset:6 }] },
-    options:{ responsive:true, maintainAspectRatio:false, cutout:'68%',
-      plugins:{ legend:{ position:'bottom', labels:{color:'#cccccc',font:{size:12},padding:14,boxWidth:10} } }
-    }
-  });
+  // donutChart: lazy init via initDonutChart() saat screen recap dibuka
 
   trendChart = new Chart(document.getElementById('trend-chart').getContext('2d'), {
     type:'line',
