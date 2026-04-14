@@ -112,7 +112,7 @@ function openChangePass() {
   document.getElementById('pass-confirm').value = '';
   document.getElementById('pass-error').textContent = '';
   document.getElementById('pass-overlay').classList.add('open');
-  setTimeout(() => document.getElementById('pass-old').focus(), 300);
+  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('pass-old').focus(), 300);
 }
 
 async function saveChangePass() {
@@ -931,7 +931,7 @@ function editBudgetLimit(i) {
   const inp = document.getElementById('budget-limit-inp');
   inp.value = (Number(b.limit)||0).toLocaleString('id-ID');
   inp.dataset.raw = Number(b.limit)||0;
-  setTimeout(() => inp.focus(), 100);
+  if(window.innerWidth >= 900) setTimeout(() => inp.focus(), 100);
 }
 
 async function confirmEditBudget(i) {
@@ -1032,7 +1032,7 @@ function openGoalMoneyDialog(i, isDeposit) {
     </div>
   </div>`;
   document.body.appendChild(div);
-  setTimeout(()=>document.getElementById('money-inp').focus(),100);
+  if(window.innerWidth >= 900) setTimeout(()=>document.getElementById('money-inp').focus(),100);
 }
 function confirmGoalMoney(i, isDeposit) {
   const n=getRaw('money-inp'); if(!n||n<=0){showToast('Masukkan jumlah yang valid');return;}
@@ -1086,7 +1086,7 @@ function openAddBudgetModal() {
   document.getElementById('new-budget-limit').value = '';
   document.getElementById('new-budget-limit').dataset.raw = '0';
   document.getElementById('add-budget-overlay').classList.add('open');
-  setTimeout(() => document.getElementById('new-budget-name').focus(), 300);
+  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('new-budget-name').focus(), 300);
 }
 
 function buildBudgetEmojiRow() {
@@ -1168,7 +1168,7 @@ function openGoalModal() {
   document.getElementById('goal-current').value='';
   document.getElementById('goal-deadline').value='';
   document.getElementById('goal-overlay').classList.add('open');
-  setTimeout(()=>document.getElementById('goal-name').focus(),300);
+  if(window.innerWidth >= 900) setTimeout(()=>document.getElementById('goal-name').focus(),300);
 }
 function buildGoalEmojiRow() {
   const container = document.getElementById('goal-emoji-row');
@@ -1229,7 +1229,7 @@ function openEditTx(id) {
   setTxType(tx.type || 'expense');
   document.getElementById('modal-title-tx').textContent = 'Edit Transaksi';
   document.getElementById('tx-overlay').classList.add('open');
-  setTimeout(() => { if(inp) inp.focus(); }, 300);
+  if(window.innerWidth >= 900) setTimeout(() => { if(inp) inp.focus(); }, 300);
 }
 
 function closeEditMode() {
@@ -1250,7 +1250,7 @@ function openModal() {
   if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
-  setTimeout(()=>{if(inp)inp.focus();},300);
+  if(window.innerWidth >= 900) setTimeout(()=>{ if(inp) inp.focus(); },300);
 }
 function closeOverlay(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('open');}
 function setTxType(t){
@@ -2254,7 +2254,7 @@ function openRecurModal() {
   document.getElementById('recur-type-inc').classList.remove('on');
   recurType = 'expense';
   document.getElementById('recur-overlay').classList.add('open');
-  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('recur-desc').focus(), 300);
 }
 
 function openEditRecur(i) {
@@ -2290,7 +2290,7 @@ function openEditRecur(i) {
   document.getElementById('recur-type-inc').classList.toggle('on', recurType === 'income');
 
   document.getElementById('recur-overlay').classList.add('open');
-  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('recur-desc').focus(), 300);
 }
 
 function buildRecurEmojiRow() {
