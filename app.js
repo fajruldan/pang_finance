@@ -663,7 +663,7 @@ function getChartData(period) {
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
-      labels.push(HARI[d.getDay()]+'\n('+d.getDate()+')');
+      labels.push([HARI[d.getDay()], '('+d.getDate()+')']);
       const dx=txs.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
@@ -682,7 +682,7 @@ function getChartData(period) {
       }
       const tglAwal = parseInt(wDates[0].slice(8,10));
       const tglAkhir= parseInt(wDates[6].slice(8,10));
-      labels.push('Minggu ke-'+(4-w)+'\n('+tglAwal+'-'+tglAkhir+')');
+      labels.push(['Minggu ke-'+(4-w), '('+tglAwal+'-'+tglAkhir+')']);
       const wInc=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='income').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
       const wExp=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='expense').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
       inc.push(wInc);
