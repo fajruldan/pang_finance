@@ -112,7 +112,7 @@ function openChangePass() {
   document.getElementById('pass-confirm').value = '';
   document.getElementById('pass-error').textContent = '';
   document.getElementById('pass-overlay').classList.add('open');
-  setTimeout(() => document.getElementById('pass-old').focus(), 300);
+  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('pass-old').focus(), 300);
 }
 
 async function saveChangePass() {
@@ -914,7 +914,7 @@ function editBudgetLimit(i) {
   const inp = document.getElementById('budget-limit-inp');
   inp.value = (Number(b.limit)||0).toLocaleString('id-ID');
   inp.dataset.raw = Number(b.limit)||0;
-  setTimeout(() => inp.focus(), 100);
+  if(window.innerWidth >= 900) setTimeout(() => inp.focus(), 100);
 }
 
 async function confirmEditBudget(i) {
@@ -1233,8 +1233,7 @@ function openModal() {
   if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
-  // Hanya auto-focus di desktop — mobile jangan (keyboard muncul duluan)
-  if(window.innerWidth >= 900) setTimeout(()=>{ if(inp) inp.focus(); }, 300);
+  if(window.innerWidth >= 900) setTimeout(()=>{ if(inp) inp.focus(); },300);
 }
 function closeOverlay(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('open');}
 function setTxType(t){
