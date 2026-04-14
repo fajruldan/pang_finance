@@ -662,7 +662,7 @@ function getChartData(period) {
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
-      labels.push(HARI[d.getDay()]+' '+d.getDate());
+      labels.push(HARI[d.getDay()]+'\n('+d.getDate()+')');
       const dx=txs.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
@@ -671,22 +671,16 @@ function getChartData(period) {
   }
 
   if(period==='month') {
-    // 1 Bulan = 4 minggu, per minggu dijumlahkan
-    const labels=[], inc=[], exp=[];
-    for(let w=3;w>=0;w--) {
-      // Kumpulkan 7 hari untuk minggu ini
-      const wDates=[];
-      for(let d=6;d>=0;d--) {
-        const dt=new Date(now); dt.setDate(dt.getDate()-(w*7+d));
-        wDates.push(localDateStr(dt));
-      }
-      const tglAwal = parseInt(wDates[0].slice(8,10));
-      const tglAkhir= parseInt(wDates[6].slice(8,10));
-      labels.push('Minggu ke-'+(4-w)+'\n'+tglAwal+'-'+tglAkhir);
-      const wInc=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='income').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
-      const wExp=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='expense').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
-      inc.push(wInc);
-      exp.push(wExp);
+    // 1 Bulan = 30 hari terakhir, label: tanggal, tampil tiap 5 hari
+    const labels=[],inc=[],exp=[];
+    for(let i=29;i>=0;i--) {
+      const d=new Date(now); d.setDate(d.getDate()-i);
+      const ds=localDateStr(d);
+      // Tampilkan label tiap 5 hari agar tidak padat
+      labels.push(i%5===0 ? String(d.getDate()) : '');
+      const dx=txs.filter(t=>t.date===ds);
+      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
+      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
     }
     return {labels,inc,exp};
   }
