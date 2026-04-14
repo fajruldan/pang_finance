@@ -671,16 +671,22 @@ function getChartData(period) {
   }
 
   if(period==='month') {
-    // 1 Bulan = 30 hari terakhir, label: tanggal, tampil tiap 5 hari
-    const labels=[],inc=[],exp=[];
-    for(let i=29;i>=0;i--) {
-      const d=new Date(now); d.setDate(d.getDate()-i);
-      const ds=localDateStr(d);
-      // Tampilkan label tiap 5 hari agar tidak padat
-      labels.push(i%5===0 ? String(d.getDate()) : '');
-      const dx=txs.filter(t=>t.date===ds);
-      inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
-      exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
+    // 1 Bulan = 4 minggu, per minggu dijumlahkan
+    const labels=[], inc=[], exp=[];
+    for(let w=3;w>=0;w--) {
+      // Kumpulkan 7 hari untuk minggu ini
+      const wDates=[];
+      for(let d=6;d>=0;d--) {
+        const dt=new Date(now); dt.setDate(dt.getDate()-(w*7+d));
+        wDates.push(localDateStr(dt));
+      }
+      const tglAwal = parseInt(wDates[0].slice(8,10));
+      const tglAkhir= parseInt(wDates[6].slice(8,10));
+      labels.push('Minggu ke-'+(4-w)+'\n'+tglAwal+'-'+tglAkhir);
+      const wInc=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='income').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
+      const wExp=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='expense').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
+      inc.push(wInc);
+      exp.push(wExp);
     }
     return {labels,inc,exp};
   }
@@ -1942,26 +1948,13 @@ body{
 
   html+=`\n</body></html>`;
 
-  // Di mobile: download sebagai file HTML (bisa dibuka dan print/save PDF dari browser)
-  // Di desktop: buka tab baru dan print langsung
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url  = URL.createObjectURL(blob);
-
-  if(window.innerWidth < 900) {
-    // Mobile: langsung download file, lalu user bisa buka di browser dan print/save PDF
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'xdape-laporan-' + new Date().toISOString().slice(0,10) + '.html';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-    showToast('📄 File diunduh — buka di browser lalu Save as PDF');
-  } else {
-    // Desktop: buka tab dan print
-    const win = window.open(url, '_blank');
-    setTimeout(() => { win.print(); URL.revokeObjectURL(url); }, 800);
-    showToast('📄 PDF siap — pilih Save as PDF saat dialog print muncul');
-  }
+  const win = window.open('','_blank');
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  setTimeout(()=>{ win.print(); }, 800);
   document.getElementById('pdf-overlay').classList.remove('open');
+  showToast('📄 PDF siap diunduh');
 }
 
 function exportCSV() {
@@ -2039,35 +2032,31 @@ async function doExportCSV() {
   };
   const FCOLS_XL = ['F87171','FB923C','FACC15','34D399','F472B6','38BDF8','6366F1','A78BFA','E879F9'];
 
+  showToast('⏳ Membuat grafik...');
   document.getElementById('csv-overlay').classList.remove('open');
 
-  // Di mobile: skip render chart (terlalu berat, sering crash)
-  // Di desktop: render chart ke PNG
+  // ══ RENDER CHART KE PNG (pakai Chart.js yang sudah ada) ══
   let donutPng = null, barPng = null;
-  const isMobile = window.innerWidth < 900;
 
-  if(!isMobile && cats.length) {
-    showToast('⏳ Membuat grafik...');
+  if(cats.length) {
     const catLabels = cats.map(([c])=>c);
     const catVals   = cats.map(([,v])=>v);
     const catColors = cats.map(([c],i)=>CAT_COLORS_XL[c]||FCOLS_XL[i%FCOLS_XL.length]);
 
-    try {
-      donutPng = await renderChartToPng(
-        'doughnut', catLabels, catVals, catColors,
-        'Pengeluaran per Kategori', 620, 380
-      );
-      barPng = await renderChartToPng(
-        'bar',
-        ['Pemasukan','Pengeluaran'],
-        [inc, exp],
-        ['34D399','F87171'],
-        'Ringkasan Keuangan', 460, 280
-      );
-    } catch(e) {
-      console.warn('Chart render gagal:', e.message);
-      donutPng = null; barPng = null;
-    }
+    // Donut chart
+    donutPng = await renderChartToPng(
+      'doughnut', catLabels, catVals, catColors,
+      'Pengeluaran per Kategori', 620, 380
+    );
+
+    // Bar chart: Pemasukan vs Pengeluaran
+    barPng = await renderChartToPng(
+      'bar',
+      ['Pemasukan','Pengeluaran'],
+      [inc, exp],
+      ['34D399','F87171'],
+      'Ringkasan Keuangan', 460, 280
+    );
   }
 
   showToast('⏳ Membuat Excel...');
