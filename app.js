@@ -227,6 +227,7 @@ let mainChart, donutChart, trendChart;
 let currentPeriod='all', currentFilter='all', currentRecapPeriod='week';
 let txType='expense';
 let historyDateFrom = '', historyDateTo = '';
+let currentChartPeriod = 'week'; // period chart beranda, terpisah dari filter saldo
 
 async function bootApp() {
   load(); 
@@ -451,7 +452,7 @@ function renderAll() {
 
 function updateMainChart() {
   if(!mainChart) return; 
-  const d = getChartData(currentPeriod === 'all' ? 'year' : currentPeriod === 'month' ? 'month' : 'week');
+  const d = getChartData(currentChartPeriod);
   mainChart.data.labels = d.labels;
   mainChart.data.datasets[0].data = d.inc;
   mainChart.data.datasets[1].data = d.exp;
@@ -681,7 +682,7 @@ function getChartData(period) {
       }
       const tglAwal = parseInt(wDates[0].slice(8,10));
       const tglAkhir= parseInt(wDates[6].slice(8,10));
-      labels.push('Minggu ke-'+(4-w)+'\n'+tglAwal+'-'+tglAkhir);
+      labels.push('Minggu ke-'+(4-w)+'\n('+tglAwal+'-'+tglAkhir+')');
       const wInc=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='income').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
       const wExp=wDates.reduce((s,ds)=>s+txs.filter(t=>t.date===ds&&t.type==='expense').reduce((x,t)=>x+(Number(t.amount)||0),0),0);
       inc.push(wInc);
@@ -700,6 +701,7 @@ function getChartData(period) {
 }
 
 function switchChartPeriod(el, p) {
+  currentChartPeriod = p;
   document.querySelectorAll('.chart-tab').forEach(t=>t.classList.remove('active'));
   if(el) el.classList.add('active');
   const d=getChartData(p);
