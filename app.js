@@ -112,7 +112,7 @@ function openChangePass() {
   document.getElementById('pass-confirm').value = '';
   document.getElementById('pass-error').textContent = '';
   document.getElementById('pass-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('pass-old').focus(), 300);
+  setTimeout(() => document.getElementById('pass-old').focus(), 300);
 }
 
 async function saveChangePass() {
@@ -654,33 +654,43 @@ function initCharts() {
 function getChartData(period) {
   const now = new Date();
   const txs = state.transactions.filter(t => t !== null);
+
   if(period==='week') {
+    // 1 Minggu = 7 hari terakhir, label: nama hari + tanggal
     const labels=[],inc=[],exp=[];
+    const HARI = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
     for(let i=6;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
-      labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]);
+      labels.push(HARI[d.getDay()]+' '+d.getDate());
       const dx=txs.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
     }
     return {labels,inc,exp};
   }
+
   if(period==='month') {
+    // 1 Bulan = 30 hari terakhir, label: tanggal, tampil tiap 5 hari
     const labels=[],inc=[],exp=[];
     for(let i=29;i>=0;i--) {
       const d=new Date(now); d.setDate(d.getDate()-i);
       const ds=localDateStr(d);
-      labels.push(i%4===0 ? ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()] : '');
+      // Tampilkan label tiap 5 hari agar tidak padat
+      labels.push(i%5===0 ? String(d.getDate()) : '');
       const dx=txs.filter(t=>t.date===ds);
       inc.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
       exp.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
     }
     return {labels,inc,exp};
   }
+
+  // 12 Bulan = per bulan di tahun ini
   const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const inc=new Array(12).fill(0), exp=new Array(12).fill(0);
-  txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income')inc[m]+= (Number(t.amount)||0);else exp[m]+=(Number(t.amount)||0); });
+  const thisYear = now.getFullYear().toString();
+  txs.filter(t=>t && t.date && t.date.startsWith(thisYear))
+     .forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income')inc[m]+=(Number(t.amount)||0);else exp[m]+=(Number(t.amount)||0); });
   return {labels:months,inc,exp};
 }
 
@@ -914,7 +924,7 @@ function editBudgetLimit(i) {
   const inp = document.getElementById('budget-limit-inp');
   inp.value = (Number(b.limit)||0).toLocaleString('id-ID');
   inp.dataset.raw = Number(b.limit)||0;
-  if(window.innerWidth >= 900) setTimeout(() => inp.focus(), 100);
+  setTimeout(() => inp.focus(), 100);
 }
 
 async function confirmEditBudget(i) {
@@ -1015,7 +1025,7 @@ function openGoalMoneyDialog(i, isDeposit) {
     </div>
   </div>`;
   document.body.appendChild(div);
-  if(window.innerWidth >= 900) setTimeout(()=>document.getElementById('money-inp').focus(),100);
+  setTimeout(()=>document.getElementById('money-inp').focus(),100);
 }
 function confirmGoalMoney(i, isDeposit) {
   const n=getRaw('money-inp'); if(!n||n<=0){showToast('Masukkan jumlah yang valid');return;}
@@ -1069,7 +1079,7 @@ function openAddBudgetModal() {
   document.getElementById('new-budget-limit').value = '';
   document.getElementById('new-budget-limit').dataset.raw = '0';
   document.getElementById('add-budget-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('new-budget-name').focus(), 300);
+  setTimeout(() => document.getElementById('new-budget-name').focus(), 300);
 }
 
 function buildBudgetEmojiRow() {
@@ -1151,7 +1161,7 @@ function openGoalModal() {
   document.getElementById('goal-current').value='';
   document.getElementById('goal-deadline').value='';
   document.getElementById('goal-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(()=>document.getElementById('goal-name').focus(),300);
+  setTimeout(()=>document.getElementById('goal-name').focus(),300);
 }
 function buildGoalEmojiRow() {
   const container = document.getElementById('goal-emoji-row');
@@ -1212,7 +1222,7 @@ function openEditTx(id) {
   setTxType(tx.type || 'expense');
   document.getElementById('modal-title-tx').textContent = 'Edit Transaksi';
   document.getElementById('tx-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => { if(inp) inp.focus(); }, 300);
+  setTimeout(() => { if(inp) inp.focus(); }, 300);
 }
 
 function closeEditMode() {
@@ -1233,7 +1243,7 @@ function openModal() {
   if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(()=>{ if(inp) inp.focus(); },300);
+  setTimeout(()=>{if(inp)inp.focus();},300);
 }
 function closeOverlay(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('open');}
 function setTxType(t){
@@ -1932,13 +1942,26 @@ body{
 
   html+=`\n</body></html>`;
 
-  const win = window.open('','_blank');
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(()=>{ win.print(); }, 800);
+  // Di mobile: download sebagai file HTML (bisa dibuka dan print/save PDF dari browser)
+  // Di desktop: buka tab baru dan print langsung
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+
+  if(window.innerWidth < 900) {
+    // Mobile: langsung download file, lalu user bisa buka di browser dan print/save PDF
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'xdape-laporan-' + new Date().toISOString().slice(0,10) + '.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    showToast('📄 File diunduh — buka di browser lalu Save as PDF');
+  } else {
+    // Desktop: buka tab dan print
+    const win = window.open(url, '_blank');
+    setTimeout(() => { win.print(); URL.revokeObjectURL(url); }, 800);
+    showToast('📄 PDF siap — pilih Save as PDF saat dialog print muncul');
+  }
   document.getElementById('pdf-overlay').classList.remove('open');
-  showToast('📄 PDF siap diunduh');
 }
 
 function exportCSV() {
@@ -2016,31 +2039,35 @@ async function doExportCSV() {
   };
   const FCOLS_XL = ['F87171','FB923C','FACC15','34D399','F472B6','38BDF8','6366F1','A78BFA','E879F9'];
 
-  showToast('⏳ Membuat grafik...');
   document.getElementById('csv-overlay').classList.remove('open');
 
-  // ══ RENDER CHART KE PNG (pakai Chart.js yang sudah ada) ══
+  // Di mobile: skip render chart (terlalu berat, sering crash)
+  // Di desktop: render chart ke PNG
   let donutPng = null, barPng = null;
+  const isMobile = window.innerWidth < 900;
 
-  if(cats.length) {
+  if(!isMobile && cats.length) {
+    showToast('⏳ Membuat grafik...');
     const catLabels = cats.map(([c])=>c);
     const catVals   = cats.map(([,v])=>v);
     const catColors = cats.map(([c],i)=>CAT_COLORS_XL[c]||FCOLS_XL[i%FCOLS_XL.length]);
 
-    // Donut chart
-    donutPng = await renderChartToPng(
-      'doughnut', catLabels, catVals, catColors,
-      'Pengeluaran per Kategori', 620, 380
-    );
-
-    // Bar chart: Pemasukan vs Pengeluaran
-    barPng = await renderChartToPng(
-      'bar',
-      ['Pemasukan','Pengeluaran'],
-      [inc, exp],
-      ['34D399','F87171'],
-      'Ringkasan Keuangan', 460, 280
-    );
+    try {
+      donutPng = await renderChartToPng(
+        'doughnut', catLabels, catVals, catColors,
+        'Pengeluaran per Kategori', 620, 380
+      );
+      barPng = await renderChartToPng(
+        'bar',
+        ['Pemasukan','Pengeluaran'],
+        [inc, exp],
+        ['34D399','F87171'],
+        'Ringkasan Keuangan', 460, 280
+      );
+    } catch(e) {
+      console.warn('Chart render gagal:', e.message);
+      donutPng = null; barPng = null;
+    }
   }
 
   showToast('⏳ Membuat Excel...');
@@ -2237,7 +2264,7 @@ function openRecurModal() {
   document.getElementById('recur-type-inc').classList.remove('on');
   recurType = 'expense';
   document.getElementById('recur-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
 }
 
 function openEditRecur(i) {
@@ -2273,7 +2300,7 @@ function openEditRecur(i) {
   document.getElementById('recur-type-inc').classList.toggle('on', recurType === 'income');
 
   document.getElementById('recur-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
 }
 
 function buildRecurEmojiRow() {
