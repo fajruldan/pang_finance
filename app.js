@@ -275,24 +275,6 @@ async function bootApp() {
   initTopbarScrollBehavior();
   window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
   window.addEventListener('offline', ()=>  checkOffline());
-
-  // Auto-refresh dari Sheets saat user kembali ke tab
-  document.addEventListener('visibilitychange', async () => {
-    if(document.visibilityState === 'visible' && navigator.onLine) {
-      const url = await getUserGsUrl();
-      if(url) {
-        await loadFromSheets();
-      }
-    }
-  });
-
-  // Auto-refresh setiap 60 detik kalau online dan ada GS URL
-  setInterval(async () => {
-    if(navigator.onLine && document.visibilityState === 'visible') {
-      const url = await getUserGsUrl();
-      if(url) await loadFromSheets();
-    }
-  }, 60000);
 }
 
 function updateUserInfo() {
@@ -472,8 +454,8 @@ function updateMainChart() {
   if(!mainChart) return; 
   const d = getChartData(currentChartPeriod);
   mainChart.data.labels = d.labels;
-  mainChart.data.datasets[0].data = d.inc;
-  mainChart.data.datasets[1].data = d.exp;
+  mainChart.data.datasets[0].data = d.inc.map(v=>v||null);
+  mainChart.data.datasets[1].data = d.exp.map(v=>v||null);
   mainChart.update();
 }
 
@@ -646,13 +628,16 @@ function initCharts() {
   mainChart = new Chart(ctx, {
     type:'bar',
     data:{ labels:d.labels, datasets:[
-      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false, barPercentage:0.85, categoryPercentage:0.95 },
-      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.85, categoryPercentage:0.95 }
+      { label:'Pemasukan',   data:d.inc.map(v=>v||null), backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 },
+      { label:'Pengeluaran', data:d.exp.map(v=>v||null), backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 }
     ]},
-    options:{ ...chartBase(), scales:{
-      y:{ display:false },
-      x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} } }
-    }}
+    options:{ ...chartBase(),
+      skipNull: true,
+      scales:{
+        y:{ display:false },
+        x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} } }
+      }
+    }
   });
 
   // donutChart: lazy init via initDonutChart() saat screen recap dibuka
@@ -724,8 +709,8 @@ function switchChartPeriod(el, p) {
   if(el) el.classList.add('active');
   const d=getChartData(p);
   mainChart.data.labels=d.labels;
-  mainChart.data.datasets[0].data=d.inc;
-  mainChart.data.datasets[1].data=d.exp;
+  mainChart.data.datasets[0].data=d.inc.map(v=>v||null);
+  mainChart.data.datasets[1].data=d.exp.map(v=>v||null);
   mainChart.update();
 }
 
