@@ -112,7 +112,7 @@ function openChangePass() {
   document.getElementById('pass-confirm').value = '';
   document.getElementById('pass-error').textContent = '';
   document.getElementById('pass-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('pass-old').focus(), 300);
+  setTimeout(() => document.getElementById('pass-old').focus(), 300);
 }
 
 async function saveChangePass() {
@@ -454,8 +454,8 @@ function updateMainChart() {
   if(!mainChart) return; 
   const d = getChartData(currentChartPeriod);
   mainChart.data.labels = d.labels;
-  mainChart.data.datasets[0].data = d.inc;
-  mainChart.data.datasets[1].data = d.exp;
+  mainChart.data.datasets[0].data = d.inc.map(v=>v||null);
+  mainChart.data.datasets[1].data = d.exp.map(v=>v||null);
   mainChart.update();
 }
 
@@ -628,13 +628,16 @@ function initCharts() {
   mainChart = new Chart(ctx, {
     type:'bar',
     data:{ labels:d.labels, datasets:[
-      { label:'Pemasukan',   data:d.inc, backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false, barPercentage:0.6, categoryPercentage:0.8 },
-      { label:'Pengeluaran', data:d.exp, backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.6, categoryPercentage:0.8 }
+      { label:'Pemasukan',   data:d.inc.map(v=>v||null), backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 },
+      { label:'Pengeluaran', data:d.exp.map(v=>v||null), backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 }
     ]},
-    options:{ ...chartBase(), scales:{
-      y:{ display:false },
-      x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} } }
-    }}
+    options:{ ...chartBase(),
+      skipNull: true,
+      scales:{
+        y:{ display:false },
+        x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} } }
+      }
+    }
   });
 
   // donutChart: lazy init via initDonutChart() saat screen recap dibuka
@@ -706,8 +709,8 @@ function switchChartPeriod(el, p) {
   if(el) el.classList.add('active');
   const d=getChartData(p);
   mainChart.data.labels=d.labels;
-  mainChart.data.datasets[0].data=d.inc;
-  mainChart.data.datasets[1].data=d.exp;
+  mainChart.data.datasets[0].data=d.inc.map(v=>v||null);
+  mainChart.data.datasets[1].data=d.exp.map(v=>v||null);
   mainChart.update();
 }
 
@@ -931,7 +934,7 @@ function editBudgetLimit(i) {
   const inp = document.getElementById('budget-limit-inp');
   inp.value = (Number(b.limit)||0).toLocaleString('id-ID');
   inp.dataset.raw = Number(b.limit)||0;
-  if(window.innerWidth >= 900) setTimeout(() => inp.focus(), 100);
+  setTimeout(() => inp.focus(), 100);
 }
 
 async function confirmEditBudget(i) {
@@ -1032,7 +1035,7 @@ function openGoalMoneyDialog(i, isDeposit) {
     </div>
   </div>`;
   document.body.appendChild(div);
-  if(window.innerWidth >= 900) setTimeout(()=>document.getElementById('money-inp').focus(),100);
+  setTimeout(()=>document.getElementById('money-inp').focus(),100);
 }
 function confirmGoalMoney(i, isDeposit) {
   const n=getRaw('money-inp'); if(!n||n<=0){showToast('Masukkan jumlah yang valid');return;}
@@ -1086,7 +1089,7 @@ function openAddBudgetModal() {
   document.getElementById('new-budget-limit').value = '';
   document.getElementById('new-budget-limit').dataset.raw = '0';
   document.getElementById('add-budget-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('new-budget-name').focus(), 300);
+  setTimeout(() => document.getElementById('new-budget-name').focus(), 300);
 }
 
 function buildBudgetEmojiRow() {
@@ -1168,7 +1171,7 @@ function openGoalModal() {
   document.getElementById('goal-current').value='';
   document.getElementById('goal-deadline').value='';
   document.getElementById('goal-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(()=>document.getElementById('goal-name').focus(),300);
+  setTimeout(()=>document.getElementById('goal-name').focus(),300);
 }
 function buildGoalEmojiRow() {
   const container = document.getElementById('goal-emoji-row');
@@ -1229,7 +1232,7 @@ function openEditTx(id) {
   setTxType(tx.type || 'expense');
   document.getElementById('modal-title-tx').textContent = 'Edit Transaksi';
   document.getElementById('tx-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => { if(inp) inp.focus(); }, 300);
+  setTimeout(() => { if(inp) inp.focus(); }, 300);
 }
 
 function closeEditMode() {
@@ -1250,7 +1253,7 @@ function openModal() {
   if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(()=>{ if(inp) inp.focus(); },300);
+  setTimeout(()=>{if(inp)inp.focus();},300);
 }
 function closeOverlay(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('open');}
 function setTxType(t){
@@ -2254,7 +2257,7 @@ function openRecurModal() {
   document.getElementById('recur-type-inc').classList.remove('on');
   recurType = 'expense';
   document.getElementById('recur-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
 }
 
 function openEditRecur(i) {
@@ -2290,7 +2293,7 @@ function openEditRecur(i) {
   document.getElementById('recur-type-inc').classList.toggle('on', recurType === 'income');
 
   document.getElementById('recur-overlay').classList.add('open');
-  if(window.innerWidth >= 900) setTimeout(() => document.getElementById('recur-desc').focus(), 300);
+  setTimeout(() => document.getElementById('recur-desc').focus(), 300);
 }
 
 function buildRecurEmojiRow() {
