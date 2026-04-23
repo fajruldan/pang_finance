@@ -1560,18 +1560,19 @@ function checkOffline() {
 
 // ─── EXPORT PDF ────────────────────────────────────────────────────────────
 function openExportPDF() {
-  document.getElementById('pdf-overlay').classList.add('open');
+  const overlay = document.getElementById('pdf-overlay');
+  if(overlay) overlay.classList.add('open');
 }
 
 function exportPDF() {
-  const inclTx    = document.getElementById('pdf-opt-tx').checked;
-  const inclRecap = document.getElementById('pdf-opt-recap').checked;
-  const period    = document.getElementById('pdf-period').value;
+  const inclTx    = document.getElementById('pdf-opt-tx')?.checked;
+  const inclRecap = document.getElementById('pdf-opt-recap')?.checked;
+  const period    = document.getElementById('pdf-period')?.value || 'all';
 
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
   const txs = filterByPeriod(state.transactions, period).filter(t => t);
-  const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir' }[period] || '';
+  const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir' }[period] || 'Semua Data';
 
   const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -1593,7 +1594,7 @@ function exportPDF() {
 
   // ── SVG Donut Chart ──
   function buildDonut(cats, total) {
-    if(!cats.length) return '';
+    if(!cats.length || total <= 0) return '';
     const R=72, cx=90, cy=90, sw=32, circ=2*Math.PI*R;
     let slices='', offset=0;
     cats.forEach(([cat,amt],i) => {
@@ -1630,8 +1631,11 @@ function exportPDF() {
         expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
       }
     } else if(period==='month'||period==='prev') {
-      const r=getDateRange(period)||{from:'',to:''};
+      const r = getDateRange(period);
+      // FIX: guard null/invalid date — fallback ke week kalau range tidak valid
+      if(!r || !r.from || !r.to) return buildBarChart(txs, 'week');
       const from=new Date(r.from), to=new Date(r.to);
+      if(isNaN(from.getTime()) || isNaN(to.getTime())) return buildBarChart(txs, 'week');
       for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
         const ds=localDateStr(d);
         labels.push(d.getDate()+'');
@@ -1702,6 +1706,33 @@ body{
   padding:28px 32px;
   max-width:800px;
   margin:0 auto;
+}
+
+/* ── Print Bar (tidak ikut tercetak) ── */
+.print-bar{
+  position:fixed;bottom:0;left:0;right:0;
+  background:#1a1a2e;color:#fff;
+  padding:12px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;font-family:Arial,sans-serif;font-size:13px;
+  z-index:9999;box-shadow:0 -4px 24px rgba(0,0,0,.3);
+}
+.print-bar strong{font-size:14px;}
+.print-bar .hint{color:#9ca3af;font-size:11px;margin-left:10px;}
+.print-bar .btn-print{
+  background:#fff;color:#1a1a2e;border:none;
+  padding:9px 20px;border-radius:8px;
+  font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.print-bar .btn-print:hover{background:#e5e7eb;}
+.print-bar .btn-close{
+  background:transparent;color:#6b7280;border:none;
+  padding:8px 10px;font-size:18px;cursor:pointer;line-height:1;
+}
+.print-bar .btn-close:hover{color:#fff;}
+@media print{
+  .print-bar{display:none !important;}
+  body{padding:0 !important;max-width:100% !important;}
 }
 
 /* ── Header ── */
@@ -1814,21 +1845,32 @@ body{
   margin:14mm 16mm;
 }
 @media print{
-  body{padding:0;max-width:100%;}
-  /* Cegah section pecah ke halaman baru, KECUALI section transaksi yang boleh pecah */
   .section{page-break-inside:avoid;}
   .section.tx-section{page-break-inside:auto;}
   .tx-table tr{page-break-inside:avoid;}
-  /* Footer selalu nempel ke konten sebelumnya */
   .doc-footer{
     page-break-before:avoid !important;
     page-break-inside:avoid !important;
   }
-  /* Jangan biarkan halaman kosong */
   @page{orphans:4;widows:4;}
 }
 </style>
 </head><body>
+
+<!-- PRINT BAR — tidak ikut tercetak -->
+<div class="print-bar">
+  <div>
+    <strong>x-dape — Laporan ${periodLabel}</strong>
+    <span class="hint">Pilih "Simpan sebagai PDF" di dialog cetak</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+    <button class="btn-close" onclick="window.close()" title="Tutup">✕</button>
+  </div>
+</div>
+
+<!-- Spacer agar konten tidak tertutup print bar -->
+<div style="padding-bottom:68px;">
 
 <!-- HEADER -->
 <div class="doc-header">
@@ -1950,15 +1992,33 @@ body{
 </div>`;
   }
 
-  html+=`\n</body></html>`;
+  // Tutup div spacer & body
+  html+=`\n</div>\n</body></html>`;
 
-  const win = window.open('','_blank');
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(()=>{ win.print(); }, 800);
-  document.getElementById('pdf-overlay').classList.remove('open');
-  showToast('📄 PDF siap diunduh');
+  // ══════════════════════════════════════════════════════════════
+  // FIX: Ganti window.open (diblokir Chrome) → Blob URL + <a> click
+  // Tidak butuh popup permission, tidak bisa diblokir browser
+  // ══════════════════════════════════════════════════════════════
+  try {
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href   = url;
+    a.target = '_blank';
+    a.rel    = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    // Bebaskan memori setelah tab terbuka
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast('📄 Laporan dibuka — klik Cetak / Simpan PDF');
+  } catch(err) {
+    showToast('Gagal membuat laporan: ' + err.message);
+    console.error('exportPDF error:', err);
+  }
+
+  const overlay = document.getElementById('pdf-overlay');
+  if(overlay) overlay.classList.remove('open');
 }
 
 function exportCSV() {
