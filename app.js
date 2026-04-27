@@ -447,6 +447,7 @@ const fmtShort = n => {
 function getDateRange(period) {
   const now = new Date();
   if(period==='week')  { const d=new Date(now); d.setDate(d.getDate()-6); return {from:localDateStr(d), to:localDateStr(now)}; }
+  if(period==='2week') { const d=new Date(now); d.setDate(d.getDate()-13); return {from:localDateStr(d), to:localDateStr(now)}; }
   if(period==='month') { return {from:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01', to:localDateStr(now)}; }
   if(period==='prev')  { const y=now.getMonth()===0?now.getFullYear()-1:now.getFullYear(), m=now.getMonth()===0?12:now.getMonth(); return {from:y+'-'+String(m).padStart(2,'0')+'-01', to:y+'-'+String(m).padStart(2,'0')+'-'+new Date(y,m,0).getDate()}; }
   if(period.startsWith('ym:')) { const [y,m]=period.slice(3).split('-'); return {from:y+'-'+m+'-01', to:y+'-'+m+'-'+new Date(parseInt(y),parseInt(m),0).getDate()}; }
@@ -1610,7 +1611,7 @@ function exportPDF() {
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
   const txs = filterByPeriod(state.transactions, period).filter(t => t);
-  const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir' }[period] || 'Semua Data';
+  const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir', '2week':'2 Minggu Terakhir' }[period] || 'Semua Data';
 
   const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -2115,8 +2116,8 @@ async function renderChartToPng(type, labels, data, colors, title, w=600, h=400)
 async function doExportCSV() {
   const period      = document.getElementById('csv-period').value;
   const txs         = filterByPeriod(state.transactions, period).filter(t=>t);
-  const periodLabel = {all:'Semua',month:'Bulan-Ini',prev:'Bulan-Lalu',week:'7-Hari'}[period]||'Semua';
-  const PERIOD_LBL  = {all:'Semua Data',month:'Bulan Ini',prev:'Bulan Lalu',week:'7 Hari Terakhir'}[period]||'Semua';
+  const periodLabel = {all:'Semua',month:'Bulan-Ini',prev:'Bulan-Lalu',week:'7-Hari','2week':'2-Minggu'}[period]||'Semua';
+  const PERIOD_LBL  = {all:'Semua Data',month:'Bulan Ini',prev:'Bulan Lalu',week:'7 Hari Terakhir','2week':'2 Minggu Terakhir'}[period]||'Semua';
   const sorted      = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
 
   const inc  = sorted.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
