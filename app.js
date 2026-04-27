@@ -326,20 +326,36 @@ function updateUserInfo() {
 }
 
 
-// ─── TOPBAR AUTO-HIDE (scroll) ───────────────────────────────────────
+// ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
 function initTopbarScrollBehavior() {
   let lastY = 0;
+
+  // Helper: cek screen aktif termasuk yang FAB-nya HARUS selalu hidden
+  function isFabAlwaysHiddenOnActiveScreen() {
+    const active = document.querySelector('.screen.active');
+    if(!active) return false;
+    const screenName = active.id.replace('screen-', '');
+    return FAB_HIDDEN_SCREENS.has(screenName);
+  }
 
   function onScroll(y) {
     const diff = y - lastY;
     const topbar = document.querySelector('.topbar');
+    const fab    = document.querySelector('.fab');
 
     if(diff > 8 && y > 80) {
-      // Scroll down — sembunyikan topbar (mobile)
+      // Scroll down — sembunyikan topbar (mobile) & FAB
       if(window.innerWidth < 900 && topbar) topbar.classList.add('topbar-hidden');
+      if(fab) {
+        fab.classList.add('fab-scroll-hidden');
+      }
     } else if(diff < -8) {
       // Scroll up — tampilkan topbar
       if(topbar) topbar.classList.remove('topbar-hidden');
+      // FAB hanya muncul kalau screen aktif memang seharusnya menampilkan FAB
+      if(fab && !isFabAlwaysHiddenOnActiveScreen()) {
+        fab.classList.remove('fab-scroll-hidden');
+      }
     }
     lastY = y;
   }
@@ -407,15 +423,15 @@ function goScreen(name) {
   // Reset topbar
   document.querySelector('.topbar')?.classList.remove('topbar-hidden');
 
-  // FAB: pakai display + class biar dijamin nyala
+  // FAB: kontrol via class. Reset scroll-hidden tiap pindah screen
   const fab = document.querySelector('.fab');
   if(fab) {
+    fab.style.display = ''; // bersihkan inline style sisa
+    fab.classList.remove('fab-scroll-hidden');
     if(FAB_HIDDEN_SCREENS.has(name)) {
       fab.classList.add('fab-hidden');
-      fab.style.display = 'none';
     } else {
       fab.classList.remove('fab-hidden');
-      fab.style.display = 'flex';
     }
   }
 
@@ -3020,11 +3036,11 @@ function syncFabToActiveScreen() {
   const shouldHide = FAB_HIDDEN_SCREENS.has(screenName);
   if(shouldHide) {
     fab.classList.add('fab-hidden');
-    fab.style.display = 'none';
   } else {
     fab.classList.remove('fab-hidden');
-    fab.style.display = 'flex';
   }
+  // Reset inline style supaya CSS yang ambil alih (biar transisi scroll-hide jalan)
+  fab.style.display = '';
 }
 // Run setiap 500ms — kalau ada yg ngacauin state FAB, langsung di-correct
 setInterval(syncFabToActiveScreen, 500);
