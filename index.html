@@ -75,12 +75,45 @@ body::before {
   gap: 20px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transform: scale(.98);
+  transition: opacity .45s cubic-bezier(.4,0,.2,1), transform .45s cubic-bezier(.4,0,.2,1);
 }
 #pin-screen.visible {
   opacity: 1;
   pointer-events: all;
+  transform: scale(1);
 }
+/* Animasi staggered untuk konten pin-screen */
+#pin-screen .pin-logo,
+#pin-screen .pin-title,
+#pin-screen .login-form {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+}
+#pin-screen.visible .pin-logo    { opacity: 1; transform: translateY(0); transition-delay: .15s; }
+#pin-screen.visible .pin-title   { opacity: 1; transform: translateY(0); transition-delay: .25s; }
+#pin-screen.visible .login-form  { opacity: 1; transform: translateY(0); transition-delay: .35s; }
+
+/* Spinner kecil di tombol login saat loading */
+.login-btn.loading {
+  pointer-events: none;
+  opacity: .85;
+  position: relative;
+  color: transparent;
+}
+.login-btn.loading::after {
+  content: '';
+  position: absolute;
+  width: 18px; height: 18px;
+  top: 50%; left: 50%;
+  margin: -9px 0 0 -9px;
+  border: 2px solid rgba(0,0,0,.25);
+  border-top-color: var(--bg);
+  border-radius: 50%;
+  animation: btn-spin .7s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
 .pin-logo {
   font-family: var(--font);
   font-size: 28px;
@@ -130,12 +163,31 @@ body::before {
 .login-btn:hover { opacity: .88; }
 .login-btn:active { transform: scale(.98); }
 
+/* Shake animation untuk error login */
+.login-form.shake { animation: login-shake .42s cubic-bezier(.36,.07,.19,.97); }
+@keyframes login-shake {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
 
 /* ─── LAYOUT ─────────────────────────── */
 
 /* App hidden until JS unlocks it — JS sets display via class, not inline style */
-#app { display: none; min-height: 100vh; position: relative; z-index: 1; }
+#app {
+  display: none;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+}
 #app.visible { display: block; }
+#app.visible.app-in { opacity: 1; transform: translateY(0); }
+#app.app-out { opacity: 0; transform: translateY(8px); }
 
 /* Mobile defaults */
 .sidebar      { display: none; }
@@ -991,8 +1043,24 @@ input[type="date"].form-input:focus {
       // WAJIB set _fbUid dulu sebelum bootApp, karena load() pakai userStorageKey(_fbUid)
       window._fbUid   = user.uid;
       window._fbEmail = user.email;
-      document.getElementById('pin-screen').style.display = 'none';
-      document.getElementById('app').classList.add('visible');
+      const pin = document.getElementById('pin-screen');
+      const app = document.getElementById('app');
+
+      // Fade out pin-screen dulu (kalau lagi visible), baru tampilkan app
+      pin.classList.remove('visible');
+
+      // Show app dengan animasi fade-in
+      app.style.display = '';   // reset inline style (kalau ada sisa)
+      app.classList.add('visible');
+      // trigger reflow biar transisi jalan
+      void app.offsetWidth;
+      requestAnimationFrame(() => app.classList.add('app-in'));
+
+      // Sembunyikan pin-screen setelah animasi selesai (display:none agar tidak nge-blok klik)
+      setTimeout(() => {
+        if (!pin.classList.contains('visible')) pin.style.display = 'none';
+      }, 500);
+
       if (!window._appBooted) {
         window._appBooted = true;
         // Pastikan app.js sudah loaded
@@ -1019,9 +1087,24 @@ input[type="date"].form-input:focus {
           window._fbUid     = null;
           window._fbEmail   = null;
           const pin = document.getElementById('pin-screen');
-          pin.classList.add('visible');
-          document.getElementById('app').classList.remove('visible');
-          setTimeout(() => document.getElementById('login-user')?.focus(), 300);
+          const app = document.getElementById('app');
+
+          // Fade out app dulu (kalau lagi visible)
+          app.classList.remove('app-in');
+          app.classList.add('app-out');
+
+          // PENTING: reset inline display:none yang dipasang masukApp()
+          pin.style.display = '';
+          // trigger reflow lalu tampilkan pin-screen dengan fade-in
+          void pin.offsetWidth;
+          requestAnimationFrame(() => pin.classList.add('visible'));
+
+          // Setelah animasi selesai, hide app sepenuhnya
+          setTimeout(() => {
+            app.classList.remove('visible', 'app-out');
+          }, 500);
+
+          setTimeout(() => document.getElementById('login-user')?.focus(), 600);
         }
       }, 2000);
     });
