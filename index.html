@@ -83,22 +83,22 @@ body::before {
   pointer-events: all;
   transform: scale(1);
 }
-/* Animasi staggered untuk konten pin-screen */
+/* Staggered entrance untuk konten pin-screen */
 #pin-screen .pin-logo,
 #pin-screen .pin-title,
 #pin-screen .login-form {
   opacity: 0;
-  transform: translateY(12px);
-  transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+  transform: translateY(14px);
+  transition: opacity .55s cubic-bezier(.4,0,.2,1), transform .55s cubic-bezier(.4,0,.2,1);
 }
-#pin-screen.visible .pin-logo    { opacity: 1; transform: translateY(0); transition-delay: .15s; }
-#pin-screen.visible .pin-title   { opacity: 1; transform: translateY(0); transition-delay: .25s; }
-#pin-screen.visible .login-form  { opacity: 1; transform: translateY(0); transition-delay: .35s; }
+#pin-screen.visible .pin-logo    { opacity: 1; transform: translateY(0); transition-delay: .12s; }
+#pin-screen.visible .pin-title   { opacity: 1; transform: translateY(0); transition-delay: .22s; }
+#pin-screen.visible .login-form  { opacity: 1; transform: translateY(0); transition-delay: .32s; }
 
-/* Spinner kecil di tombol login saat loading */
+/* Spinner di tombol login saat loading */
 .login-btn.loading {
   pointer-events: none;
-  opacity: .85;
+  opacity: .9;
   position: relative;
   color: transparent;
 }
@@ -114,6 +114,103 @@ body::before {
   animation: btn-spin .7s linear infinite;
 }
 @keyframes btn-spin { to { transform: rotate(360deg); } }
+
+/* ─── AUTH TRANSITION OVERLAY (logout zoom-out + login welcome) ──── */
+#auth-transition {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .35s ease;
+}
+#auth-transition.show {
+  opacity: 1;
+  pointer-events: all;
+}
+.auth-trans-logo {
+  font-family: var(--font);
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: 2px;
+  color: var(--text);
+  opacity: 0;
+  transform: scale(.85);
+  transition: opacity .5s cubic-bezier(.34,1.56,.64,1), transform .5s cubic-bezier(.34,1.56,.64,1);
+}
+.auth-trans-logo em { color: var(--sub); font-style: normal; }
+#auth-transition.show .auth-trans-logo {
+  opacity: 1;
+  transform: scale(1);
+}
+.auth-trans-text {
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: .5px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .4s ease .15s, transform .4s ease .15s;
+  min-height: 18px;
+}
+#auth-transition.show .auth-trans-text {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Checkmark sukses (untuk login) */
+.auth-trans-check {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  background: var(--sub, #10b981);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity .45s cubic-bezier(.34,1.56,.64,1), transform .45s cubic-bezier(.34,1.56,.64,1);
+}
+#auth-transition.show.success .auth-trans-check {
+  opacity: 1;
+  transform: scale(1);
+  transition-delay: .15s;
+}
+.auth-trans-check svg {
+  width: 34px; height: 34px;
+  stroke: #fff;
+  stroke-width: 3.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.auth-trans-check svg path {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  transition: stroke-dashoffset .4s ease .35s;
+}
+#auth-transition.show.success .auth-trans-check svg path {
+  stroke-dashoffset: 0;
+}
+
+/* App fade dengan zoom (untuk Twitter-style logout) */
+#app.zooming-out {
+  animation: app-zoom-out .55s cubic-bezier(.4,0,.2,1) forwards;
+}
+@keyframes app-zoom-out {
+  0%   { opacity: 1; transform: scale(1); filter: blur(0); }
+  100% { opacity: 0; transform: scale(.92); filter: blur(4px); }
+}
+#app.zooming-in {
+  animation: app-zoom-in .5s cubic-bezier(.4,0,.2,1) forwards;
+}
+@keyframes app-zoom-in {
+  0%   { opacity: 0; transform: scale(1.04); filter: blur(4px); }
+  100% { opacity: 1; transform: scale(1);    filter: blur(0); }
+}
 .pin-logo {
   font-family: var(--font);
   font-size: 28px;
@@ -181,13 +278,10 @@ body::before {
   min-height: 100vh;
   position: relative;
   z-index: 1;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+  transform-origin: center center;
+  will-change: transform, opacity, filter;
 }
 #app.visible { display: block; }
-#app.visible.app-in { opacity: 1; transform: translateY(0); }
-#app.app-out { opacity: 0; transform: translateY(8px); }
 
 /* Mobile defaults */
 .sidebar      { display: none; }
@@ -1039,48 +1133,99 @@ input[type="date"].form-input:focus {
       await updatePassword(user, newPass);
     };
 
-    function masukApp(user) {
-      // WAJIB set _fbUid dulu sebelum bootApp, karena load() pakai userStorageKey(_fbUid)
+    // ── Helper: tampilkan auth transition overlay ──
+    function showAuthTransition({ text = '', success = false } = {}) {
+      const el = document.getElementById('auth-transition');
+      const txt = document.getElementById('auth-trans-text');
+      txt.textContent = text;
+      el.classList.toggle('success', success);
+      // restart animasi check kalau muncul lagi
+      if (success) {
+        const path = el.querySelector('.auth-trans-check svg path');
+        if (path) {
+          path.style.transition = 'none';
+          path.style.strokeDashoffset = '30';
+          void path.offsetWidth;
+          path.style.transition = '';
+        }
+      }
+      el.classList.add('show');
+    }
+    function hideAuthTransition() {
+      document.getElementById('auth-transition').classList.remove('show', 'success');
+    }
+    // expose ke app.js (buat doLogout)
+    window._showAuthTransition = showAuthTransition;
+    window._hideAuthTransition = hideAuthTransition;
+
+    function masukApp(user, opts = {}) {
+      // WAJIB set _fbUid dulu sebelum bootApp
       window._fbUid   = user.uid;
       window._fbEmail = user.email;
       const pin = document.getElementById('pin-screen');
       const app = document.getElementById('app');
+      const isFirstLoad = opts.firstLoad === true;
 
-      // Fade out pin-screen dulu (kalau lagi visible), baru tampilkan app
+      // Fade out pin-screen
       pin.classList.remove('visible');
 
-      // Show app dengan animasi fade-in
-      app.style.display = '';   // reset inline style (kalau ada sisa)
-      app.classList.add('visible');
-      // trigger reflow biar transisi jalan
-      void app.offsetWidth;
-      requestAnimationFrame(() => app.classList.add('app-in'));
+      // Reset inline style kalau ada sisa dari sebelumnya
+      app.style.display = '';
 
-      // Sembunyikan pin-screen setelah animasi selesai (display:none agar tidak nge-blok klik)
-      setTimeout(() => {
-        if (!pin.classList.contains('visible')) pin.style.display = 'none';
-      }, 500);
+      const showAppNow = () => {
+        // Pastikan #app visible & jalankan zoom-in animation
+        app.classList.remove('zooming-out');
+        app.classList.add('visible');
+        // restart zoom-in
+        app.classList.remove('zooming-in');
+        void app.offsetWidth;
+        app.classList.add('zooming-in');
 
-      if (!window._appBooted) {
-        window._appBooted = true;
-        // Pastikan app.js sudah loaded
-        if (typeof bootApp === 'function') {
-          bootApp();
-        } else {
-          window.addEventListener('load', () => { if(typeof bootApp === 'function') bootApp(); });
+        // Sembunyikan pin-screen sepenuhnya setelah animasi
+        setTimeout(() => {
+          if (!pin.classList.contains('visible')) pin.style.display = 'none';
+        }, 600);
+
+        if (!window._appBooted) {
+          window._appBooted = true;
+          if (typeof bootApp === 'function') {
+            bootApp();
+          } else {
+            window.addEventListener('load', () => { if(typeof bootApp === 'function') bootApp(); });
+          }
         }
+      };
+
+      if (isFirstLoad) {
+        // Auto-login (refresh halaman) — langsung tampilkan app tanpa welcome screen
+        showAppNow();
+      } else {
+        // Login manual — tampilkan welcome + checkmark, baru fade ke app
+        const username = (user.email || '').split('@')[0];
+        showAuthTransition({ text: `Selamat datang, ${username}`, success: true });
+
+        // Setelah ~1.4s, fade out transition + reveal app
+        setTimeout(() => {
+          showAppNow();
+          // overlay fade out bareng app fade in (agak sedikit telat biar smooth)
+          setTimeout(() => hideAuthTransition(), 100);
+        }, 1400);
       }
     }
 
     onAuthStateChanged(auth, user => {
       const loading = document.getElementById('loading-screen');
+      const isInitial = !window._authInitialized;
+      window._authInitialized = true;
+
       setTimeout(() => {
         loading.classList.add('hide');
         setTimeout(() => loading.style.display = 'none', 400);
 
         if (user) {
           localStorage.setItem('xdape_session', '1');
-          masukApp(user);
+          // initial load = auto-login (tanpa welcome screen yg mengganggu refresh)
+          masukApp(user, { firstLoad: isInitial });
         } else {
           localStorage.removeItem('xdape_session');
           window._appBooted = false;
@@ -1089,22 +1234,19 @@ input[type="date"].form-input:focus {
           const pin = document.getElementById('pin-screen');
           const app = document.getElementById('app');
 
-          // Fade out app dulu (kalau lagi visible)
-          app.classList.remove('app-in');
-          app.classList.add('app-out');
-
-          // PENTING: reset inline display:none yang dipasang masukApp()
+          // PENTING: reset inline display:none yang mungkin dipasang masukApp()
           pin.style.display = '';
-          // trigger reflow lalu tampilkan pin-screen dengan fade-in
-          void pin.offsetWidth;
-          requestAnimationFrame(() => pin.classList.add('visible'));
-
-          // Setelah animasi selesai, hide app sepenuhnya
+          // Tampilkan pin-screen dengan staggered entrance
+          requestAnimationFrame(() => {
+            void pin.offsetWidth;
+            pin.classList.add('visible');
+          });
+          // Setelah staggered selesai, hide app sepenuhnya
           setTimeout(() => {
-            app.classList.remove('visible', 'app-out');
-          }, 500);
+            app.classList.remove('visible', 'zooming-in', 'zooming-out');
+          }, 700);
 
-          setTimeout(() => document.getElementById('login-user')?.focus(), 600);
+          setTimeout(() => document.getElementById('login-user')?.focus(), 800);
         }
       }, 2000);
     });
@@ -1115,6 +1257,15 @@ input[type="date"].form-input:focus {
 <!-- LOADING SCREEN -->
 <div id="loading-screen">
   <div class="loader"></div>
+</div>
+
+<!-- AUTH TRANSITION OVERLAY (login welcome / logout zoom-out) -->
+<div id="auth-transition" aria-hidden="true">
+  <div class="auth-trans-check">
+    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+  </div>
+  <div class="auth-trans-logo">x-<em>dape</em></div>
+  <div class="auth-trans-text" id="auth-trans-text"></div>
 </div>
 
 <!-- LOGIN SCREEN -->
