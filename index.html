@@ -1281,7 +1281,11 @@ input[type="date"].form-input:focus {
             app.classList.remove('visible', 'zooming-in', 'zooming-out');
           }, 700);
 
-          setTimeout(() => document.getElementById('login-user')?.focus(), 800);
+          setTimeout(() => {
+            const el = document.getElementById('login-user');
+            const isMobile = window.innerWidth < 900 || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            if(el && !isMobile) el.focus();
+          }, 800);
         }
       }, 2000);
     });
