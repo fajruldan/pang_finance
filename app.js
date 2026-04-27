@@ -3037,7 +3037,15 @@ function syncFabToActiveScreen() {
     document.body.classList.remove('app-ready');
   }
   
-  // 2. Sync class fab-hidden berdasarkan screen aktif
+  // 2. Toggle body.modal-open kalau ada overlay yang open
+  const anyOverlayOpen = !!document.querySelector('.overlay.open');
+  if(anyOverlayOpen) {
+    document.body.classList.add('modal-open');
+  } else {
+    document.body.classList.remove('modal-open');
+  }
+  
+  // 3. Sync class fab-hidden berdasarkan screen aktif
   const fab = document.querySelector('.fab');
   if(!fab) return;
   const active = document.querySelector('.screen.active');
@@ -3056,3 +3064,23 @@ setInterval(syncFabToActiveScreen, 500);
 // Run juga pas page load
 window.addEventListener('load', syncFabToActiveScreen);
 document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
+
+// MutationObserver: respon instan saat overlay buka/tutup atau screen berubah
+(function setupFabObserver() {
+  const observer = new MutationObserver(syncFabToActiveScreen);
+  function startObserving() {
+    document.querySelectorAll('.overlay').forEach(el => {
+      observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    document.querySelectorAll('.screen').forEach(el => {
+      observer.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    const app = document.getElementById('app');
+    if(app) observer.observe(app, { attributes: true, attributeFilter: ['class'] });
+  }
+  if(document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startObserving);
+  } else {
+    startObserving();
+  }
+})();
