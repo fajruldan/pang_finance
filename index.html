@@ -413,12 +413,14 @@ body::before {
   bottom: 76px; right: 16px;
   width: 56px; height: 56px; border-radius: 50%;
   background: var(--text); color: var(--bg);
-  display: flex !important; align-items: center; justify-content: center;
+  display: none; align-items: center; justify-content: center;
   font-size: 28px; cursor: pointer; border: none;
   box-shadow: 0 4px 24px rgba(0,0,0,.5), 0 1px 4px rgba(0,0,0,.3);
   transition: transform .25s ease, opacity .25s ease;
   z-index: 9999;
 }
+/* FAB hanya tampil kalau app sudah ke-unlock (login berhasil) */
+body.app-ready .fab { display: flex; }
 .fab:hover  { transform: scale(1.08); box-shadow: 0 8px 32px rgba(0,0,0,.5); }
 .fab:active { transform: scale(.93); }
 /* Scroll hide — temporary, dengan animasi */
@@ -428,7 +430,7 @@ body::before {
   pointer-events: none !important;
 }
 /* Screen-level hide — permanent di Budget/Goals/dll */
-.fab.fab-hidden {
+body.app-ready .fab.fab-hidden {
   display: none !important;
 }
 
@@ -1701,8 +1703,10 @@ input[type="date"].form-input:focus {
     <div class="nav-item"        id="mnav-settings"  onclick="goScreen('settings')">  <span class="nav-icon">⚙️</span><span class="nav-label">Pengaturan</span></div>
   </nav>
 
-  <button class="fab" onclick="openModal()">+</button>
 </div>
+
+<!-- FAB di luar #app supaya position:fixed beneran relatif ke viewport, gak ke parent yang punya transform/will-change -->
+<button class="fab" onclick="openModal()">+</button>
 
 <!-- MODAL TRANSAKSI -->
 <div class="overlay" id="tx-overlay" onclick="if(event.target===this){this.classList.remove('open');closeEditMode();}">
