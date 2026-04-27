@@ -162,27 +162,46 @@ body::before {
   transform: translateY(0);
 }
 
-/* Checkmark sukses (untuk login) */
+/* Checkmark untuk login (hijau) / logout (kuning) */
 .auth-trans-check {
-  width: 64px; height: 64px;
+  width: 80px; height: 80px;
   border-radius: 50%;
-  background: var(--sub, #10b981);
+  background: #22c55e;
+  box-shadow: 0 8px 24px rgba(34,197,94,.35), 0 0 0 0 rgba(34,197,94,.5);
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
   transform: scale(0);
-  transition: opacity .45s cubic-bezier(.34,1.56,.64,1), transform .45s cubic-bezier(.34,1.56,.64,1);
+  transition: opacity .5s cubic-bezier(.34,1.56,.64,1), transform .5s cubic-bezier(.34,1.56,.64,1);
 }
-#auth-transition.show.success .auth-trans-check {
+/* Logout pakai kuning */
+#auth-transition.warning .auth-trans-check {
+  background: #facc15;
+  box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 0 rgba(250,204,21,.55);
+}
+#auth-transition.show.success .auth-trans-check,
+#auth-transition.show.warning .auth-trans-check {
   opacity: 1;
   transform: scale(1);
   transition-delay: .15s;
+  animation: check-pulse 1.4s ease-out .55s;
+}
+#auth-transition.show.warning .auth-trans-check {
+  animation: check-pulse-warning 1.4s ease-out .55s;
+}
+@keyframes check-pulse {
+  0%   { box-shadow: 0 8px 24px rgba(34,197,94,.35), 0 0 0 0 rgba(34,197,94,.5); }
+  100% { box-shadow: 0 8px 24px rgba(34,197,94,.35), 0 0 0 22px rgba(34,197,94,0); }
+}
+@keyframes check-pulse-warning {
+  0%   { box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 0 rgba(250,204,21,.55); }
+  100% { box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 22px rgba(250,204,21,0); }
 }
 .auth-trans-check svg {
-  width: 34px; height: 34px;
+  width: 44px; height: 44px;
   stroke: #fff;
-  stroke-width: 3.5;
+  stroke-width: 4;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -190,9 +209,10 @@ body::before {
 .auth-trans-check svg path {
   stroke-dasharray: 30;
   stroke-dashoffset: 30;
-  transition: stroke-dashoffset .4s ease .35s;
+  transition: stroke-dashoffset .45s cubic-bezier(.65,0,.45,1) .4s;
 }
-#auth-transition.show.success .auth-trans-check svg path {
+#auth-transition.show.success .auth-trans-check svg path,
+#auth-transition.show.warning .auth-trans-check svg path {
   stroke-dashoffset: 0;
 }
 
@@ -1134,13 +1154,14 @@ input[type="date"].form-input:focus {
     };
 
     // ── Helper: tampilkan auth transition overlay ──
-    function showAuthTransition({ text = '', success = false } = {}) {
+    function showAuthTransition({ text = '', success = false, warning = false } = {}) {
       const el = document.getElementById('auth-transition');
       const txt = document.getElementById('auth-trans-text');
       txt.textContent = text;
       el.classList.toggle('success', success);
+      el.classList.toggle('warning', warning);
       // restart animasi check kalau muncul lagi
-      if (success) {
+      if (success || warning) {
         const path = el.querySelector('.auth-trans-check svg path');
         if (path) {
           path.style.transition = 'none';
@@ -1152,7 +1173,7 @@ input[type="date"].form-input:focus {
       el.classList.add('show');
     }
     function hideAuthTransition() {
-      document.getElementById('auth-transition').classList.remove('show', 'success');
+      document.getElementById('auth-transition').classList.remove('show', 'success', 'warning');
     }
     // expose ke app.js (buat doLogout)
     window._showAuthTransition = showAuthTransition;
