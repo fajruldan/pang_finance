@@ -145,11 +145,12 @@ async function doLogin() {
   const btn       = document.querySelector('.login-btn');
   if(!userInput || !pass) { errEl.textContent = 'Isi username dan password'; return; }
   errEl.textContent = '';
-  btn.textContent   = 'Masuk...';
+  btn.classList.add('loading');
   btn.disabled      = true;
   try {
     const email = usernameToEmail(userInput);
     await window._fbSignIn(email, pass);
+    // animasi transisi ke app dihandle oleh onAuthStateChanged di index.html
   } catch(e) {
     let msg = 'Username atau password salah';
     if(e.code === 'auth/too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
@@ -157,8 +158,15 @@ async function doLogin() {
     errEl.textContent = msg;
     document.getElementById('login-pass').value = '';
     document.getElementById('login-pass').focus();
+    // Bikin form sedikit shake biar feedback-nya jelas
+    const form = document.querySelector('.login-form');
+    if(form) {
+      form.classList.remove('shake');
+      void form.offsetWidth;
+      form.classList.add('shake');
+    }
   } finally {
-    btn.textContent = 'Masuk';
+    btn.classList.remove('loading');
     btn.disabled    = false;
   }
 }
@@ -182,14 +190,19 @@ function doLogout() {
   historyDateFrom = ''; historyDateTo = '';
   editingTxId = null;
   currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
+
+  // Tutup drawer/overlay yang mungkin masih kebuka biar logout bersih
+  document.querySelectorAll('.overlay.open, .modal.open').forEach(el => el.classList.remove('open'));
+  if (typeof closeDrawer === 'function') closeDrawer();
+
+  // Trigger signOut — animasi fade-out app + fade-in pin-screen dihandle oleh onAuthStateChanged
   if(window._fbSignOut) window._fbSignOut();
-  document.getElementById('app').classList.remove('visible');
-  document.getElementById('pin-screen').classList.add('visible');
+
+  // Reset form login
   document.getElementById('login-user').value = '';
   document.getElementById('login-pass').value = '';
   document.getElementById('login-error').textContent = '';
   window._appBooted = false;
-  setTimeout(() => document.getElementById('login-user').focus(), 100);
 }
 
 function unlockApp() {
