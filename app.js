@@ -3029,6 +3029,15 @@ initPin();
 // ─── FAB SAFETY NET ────────────────────────────────────────────────────────
 // Pastikan FAB selalu sesuai state screen aktif, gak peduli error di tempat lain
 function syncFabToActiveScreen() {
+  // 1. Toggle body.app-ready berdasarkan apakah #app sudah visible
+  const app = document.getElementById('app');
+  if(app && app.classList.contains('visible')) {
+    document.body.classList.add('app-ready');
+  } else {
+    document.body.classList.remove('app-ready');
+  }
+  
+  // 2. Sync class fab-hidden berdasarkan screen aktif
   const fab = document.querySelector('.fab');
   if(!fab) return;
   const active = document.querySelector('.screen.active');
@@ -3039,7 +3048,7 @@ function syncFabToActiveScreen() {
   } else {
     fab.classList.remove('fab-hidden');
   }
-  // Reset inline style supaya CSS yang ambil alih (biar transisi scroll-hide jalan)
+  // Bersihkan inline style supaya CSS yang ambil alih
   fab.style.display = '';
 }
 // Run setiap 500ms — kalau ada yg ngacauin state FAB, langsung di-correct
