@@ -330,6 +330,14 @@ function updateUserInfo() {
 function initTopbarScrollBehavior() {
   let lastY = 0;
 
+  // Helper: cek apakah screen aktif termasuk yang FAB-nya harus selalu hidden
+  function isFabAlwaysHiddenOnActiveScreen() {
+    const active = document.querySelector('.screen.active');
+    if(!active) return false;
+    const screenName = active.id.replace('screen-', '');
+    return FAB_HIDDEN_SCREENS.has(screenName);
+  }
+
   function onScroll(y) {
     const diff = y - lastY;
     const fab    = document.querySelector('.fab');
@@ -340,9 +348,12 @@ function initTopbarScrollBehavior() {
       if(window.innerWidth < 900 && topbar) topbar.classList.add('topbar-hidden');
       if(fab) fab.classList.add('fab-hidden');
     } else if(diff < -8) {
-      // Scroll up — tampilkan keduanya
+      // Scroll up — tampilkan topbar
       if(topbar) topbar.classList.remove('topbar-hidden');
-      if(fab)    fab.classList.remove('fab-hidden');
+      // FAB hanya ditampilkan kalau screen aktif memang seharusnya nampilin FAB
+      if(fab && !isFabAlwaysHiddenOnActiveScreen()) {
+        fab.classList.remove('fab-hidden');
+      }
     }
     lastY = y;
   }
