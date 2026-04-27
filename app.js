@@ -150,7 +150,7 @@ async function doLogin() {
   try {
     const email = usernameToEmail(userInput);
     await window._fbSignIn(email, pass);
-    // animasi transisi ke app dihandle oleh onAuthStateChanged di index.html
+    // Welcome screen + transisi ke app dihandle oleh masukApp() di index.html
   } catch(e) {
     let msg = 'Username atau password salah';
     if(e.code === 'auth/too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
@@ -158,7 +158,7 @@ async function doLogin() {
     errEl.textContent = msg;
     document.getElementById('login-pass').value = '';
     document.getElementById('login-pass').focus();
-    // Bikin form sedikit shake biar feedback-nya jelas
+    // Shake form sebagai feedback error
     const form = document.querySelector('.login-form');
     if(form) {
       form.classList.remove('shake');
@@ -172,37 +172,59 @@ async function doLogin() {
 }
 
 function doLogout() {
-  state = {
-    transactions: [],
-    budgets: [
-      { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
-      { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
-      { name:'Transport', icon:'🛵', limit:500000,  color:'#3b82f6' },
-      { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
-      { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
-      { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
-      { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
-      { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
-    ],
-    goals: [],
-    recurring: []
-  };
-  historyDateFrom = ''; historyDateTo = '';
-  editingTxId = null;
-  currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
-
   // Tutup drawer/overlay yang mungkin masih kebuka biar logout bersih
   document.querySelectorAll('.overlay.open, .modal.open').forEach(el => el.classList.remove('open'));
   if (typeof closeDrawer === 'function') closeDrawer();
 
-  // Trigger signOut — animasi fade-out app + fade-in pin-screen dihandle oleh onAuthStateChanged
-  if(window._fbSignOut) window._fbSignOut();
+  const app = document.getElementById('app');
 
-  // Reset form login
-  document.getElementById('login-user').value = '';
-  document.getElementById('login-pass').value = '';
-  document.getElementById('login-error').textContent = '';
-  window._appBooted = false;
+  // STEP 1: Zoom-out + blur app (Twitter-style)
+  app.classList.remove('zooming-in');
+  app.classList.add('zooming-out');
+
+  // STEP 2: Setelah app fade out (~400ms), tampilkan logo flash
+  setTimeout(() => {
+    if (window._showAuthTransition) {
+      window._showAuthTransition({ text: 'Sampai jumpa kembali', success: false });
+    }
+  }, 400);
+
+  // STEP 3: Setelah logo tampil sebentar (~1s total), reset state + signOut
+  setTimeout(() => {
+    // Reset state aplikasi
+    state = {
+      transactions: [],
+      budgets: [
+        { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
+        { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
+        { name:'Transport', icon:'🛵', limit:500000,  color:'#3b82f6' },
+        { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
+        { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
+        { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
+        { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
+        { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
+      ],
+      goals: [],
+      recurring: []
+    };
+    historyDateFrom = ''; historyDateTo = '';
+    editingTxId = null;
+    currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
+
+    // Trigger signOut — onAuthStateChanged akan tampilkan pin-screen
+    if(window._fbSignOut) window._fbSignOut();
+
+    // Reset form login (di belakang overlay)
+    document.getElementById('login-user').value = '';
+    document.getElementById('login-pass').value = '';
+    document.getElementById('login-error').textContent = '';
+    window._appBooted = false;
+  }, 1100);
+
+  // STEP 4: Hide overlay setelah pin-screen tampil
+  setTimeout(() => {
+    if (window._hideAuthTransition) window._hideAuthTransition();
+  }, 1700);
 }
 
 function unlockApp() {
