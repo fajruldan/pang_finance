@@ -182,10 +182,10 @@ function doLogout() {
   app.classList.remove('zooming-in');
   app.classList.add('zooming-out');
 
-  // STEP 2: Setelah app fade out (~400ms), tampilkan logo flash
+  // STEP 2: Setelah app fade out (~400ms), tampilkan logo flash + checkmark kuning
   setTimeout(() => {
     if (window._showAuthTransition) {
-      window._showAuthTransition({ text: 'Sampai jumpa kembali', success: false });
+      window._showAuthTransition({ text: 'Sampai jumpa kembali', warning: true });
     }
   }, 400);
 
@@ -213,6 +213,9 @@ function doLogout() {
 
     // Trigger signOut — onAuthStateChanged akan tampilkan pin-screen
     if(window._fbSignOut) window._fbSignOut();
+
+    // Reset last screen biar login berikutnya selalu ke beranda
+    localStorage.removeItem('xdape_last_screen');
 
     // Reset form login (di belakang overlay)
     document.getElementById('login-user').value = '';
