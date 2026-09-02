@@ -151,7 +151,7 @@ function initPin() {
 async function doLogin() {
   const userInput = (document.getElementById('login-user').value || '').trim();
   const pass      = (document.getElementById('login-pass').value || '');
-  const errEl     = document.getElementById('login-error');
+  const errEl      = document.getElementById('login-error');
   const btn       = document.querySelector('.login-btn');
   if(!userInput || !pass) { errEl.textContent = 'Isi username dan password'; return; }
   errEl.textContent = '';
@@ -335,6 +335,7 @@ function updateUserInfo() {
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
 
+
 // ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
 function initTopbarScrollBehavior() {
   let lastY = 0;
@@ -385,6 +386,7 @@ window.addEventListener('resize', () => {
     document.querySelector('.topbar')?.classList.remove('topbar-hidden');
   }
 });
+
 
 // ─── MOBILE DRAWER ─────────────────────────────────────────────────────────
 function openDrawer() {
@@ -566,15 +568,12 @@ function txCard(t) {
   const desc = t.desc || 'Tanpa keterangan';
   const date = t.date ? fmtTanggal(t.date) : '-';
   const cat = t.cat || 'Lainnya';
-  
-  // Icon attachment struk
-  const receiptBadge = t.receipt ? ` <a href="${t.receipt}" target="_blank" onclick="event.stopPropagation()" style="color:#3b82f6;text-decoration:none;font-weight:bold;margin-left:4px;" title="Lihat Struk">📎</a>` : '';
 
   return `<div class="tx-item" id="tx-${t.id}" onclick="openEditTx('${t.id}')">
     <div class="tx-ico">${icon}</div>
     <div class="tx-meta">
       <div class="tx-name">${desc}</div>
-      <div class="tx-sub">${date} · ${cat}${receiptBadge}</div>
+      <div class="tx-sub">${date} · ${cat}</div>
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
@@ -1274,63 +1273,6 @@ function saveGoal() {
 
 // ─── EDIT TRANSAKSI ────────────────────────────────────────────────────────
 let editingTxId = null;
-let currentReceiptUrl = ''; // Variabel sementara penyimpan URL struk
-
-async function handleTxReceiptFile(input) {
-  const file = input.files[0];
-  if(!file) return;
-  
-  // Tampilkan indikator loading, sembunyikan tombol
-  document.getElementById('tx-receipt-label-wrap').style.display = 'none';
-  document.getElementById('tx-receipt-preview').style.display = 'none';
-  document.getElementById('tx-receipt-uploading').style.display = 'flex';
-  
-  const reader = new FileReader();
-  reader.onload = async (e) => {
-    const base64Data = e.target.result.split(',')[1];
-    
-    try {
-      const url = await getUserGsUrl();
-      if(!url) { showToast("Atur URL Pengaturan terlebih dahulu"); throw new Error("No URL"); }
-      
-      // Request ke GAS tanpa "mode: 'no-cors'" agar kita bisa membaca respons (URL Foto)
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({
-          action: 'upload_receipt',
-          filename: file.name,
-          mimeType: file.type,
-          base64: base64Data
-        })
-      });
-      
-      const data = await res.json();
-      if(data.status === 'ok') {
-        currentReceiptUrl = data.url;
-        document.getElementById('tx-receipt-img').src = currentReceiptUrl;
-        document.getElementById('tx-receipt-preview').style.display = 'block';
-      } else {
-        showToast("Gagal upload: " + data.pesan);
-        removeTxReceipt();
-      }
-    } catch (err) {
-      showToast("Upload foto gagal: " + err.message);
-      removeTxReceipt();
-    } finally {
-      document.getElementById('tx-receipt-uploading').style.display = 'none';
-      input.value = ''; // Reset input
-    }
-  };
-  reader.readAsDataURL(file);
-}
-
-function removeTxReceipt() {
-  currentReceiptUrl = '';
-  document.getElementById('tx-receipt-preview').style.display = 'none';
-  document.getElementById('tx-receipt-label-wrap').style.display = 'inline-flex';
-  document.getElementById('tx-receipt-img').src = '';
-}
 
 function openEditTx(id) {
   const tx = state.transactions.find(t => t && String(t.id) === String(id));
@@ -1355,17 +1297,6 @@ function openEditTx(id) {
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = tx.date || todayStr();
   setTxType(tx.type || 'expense');
-  
-  // Tampilkan form foto struk jika transaksi ini sudah punya URL-nya
-  if(tx.receipt) {
-    currentReceiptUrl = tx.receipt;
-    document.getElementById('tx-receipt-img').src = tx.receipt;
-    document.getElementById('tx-receipt-preview').style.display = 'block';
-    document.getElementById('tx-receipt-label-wrap').style.display = 'none';
-  } else {
-    removeTxReceipt();
-  }
-  
   document.getElementById('modal-title-tx').textContent = 'Edit Transaksi';
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(() => { autoFocus(inp); }, 300);
@@ -1388,9 +1319,6 @@ function openModal() {
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = todayStr();
   setTxType('expense');
-  
-  removeTxReceipt(); // Reset state struk agar form foto kosong kembali
-  
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(()=>{autoFocus(inp);},300);
 }
@@ -1421,7 +1349,7 @@ async function saveTx() {
       const cleanTime = String(rawTime).match(/\d{2}:\d{2}/) 
         ? String(rawTime).match(/\d{2}:\d{2}/)[0]
         : new Date().toTimeString().slice(0,5);
-      const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, receipt:currentReceiptUrl, synced:false, edited:true };
+      const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
       state.transactions[idx] = updated;
       save();
       document.getElementById('tx-overlay').classList.remove('open');
@@ -1434,7 +1362,7 @@ async function saveTx() {
   }
 
   const tx={id:crypto.randomUUID?crypto.randomUUID():Date.now().toString(),
-    type:txType,desc,cat,icon,amount,date:txDateVal,receipt:currentReceiptUrl,
+    type:txType,desc,cat,icon,amount,date:txDateVal,
     time:now.toTimeString().slice(0,5),synced:false};
   state.transactions.unshift(tx);
   save();
@@ -1500,7 +1428,7 @@ async function syncSingleTx(tx, isEdit = false) {
       body: JSON.stringify({
         action, id:tx.id, type:tx.type, desc:tx.desc,
         cat:tx.cat, icon:tx.icon, amount:tx.amount,
-        date:tx.date, time:tx.time, receipt:tx.receipt||''
+        date:tx.date, time:tx.time
       })
     });
   } catch(e) {
@@ -1531,7 +1459,7 @@ async function manualSync() {
         body: JSON.stringify({
           action, id:tx.id, type:tx.type, desc:tx.desc,
           cat:tx.cat, icon:tx.icon, amount:tx.amount,
-          date:tx.date, time:tx.time, receipt:tx.receipt||''
+          date:tx.date, time:tx.time
         })
       });
       markSynced(tx.id);
@@ -1579,7 +1507,6 @@ async function loadFromSheets() {
           date:   sanitizeDate(t.date),
           time:   cleanTime,
           amount: Number(t.amount) || 0,
-          receipt: t.receipt || '',
           synced: true
         };
       });
