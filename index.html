@@ -1634,27 +1634,27 @@ input[type="date"].form-input:focus {
           </div>
         </div>
 
-        <div class="settings-section">
-          <div class="settings-head">Scan Struk AI (Gemini)</div>
-          <div class="card-sm" style="margin-bottom:10px;">
-            <div class="form-group" style="margin-bottom:8px;">
-              <label class="form-label">Gemini API Key</label>
-              <div style="display:flex;gap:8px;">
-                <input class="form-input" id="gemini-key-input" type="password"
-                  placeholder="Masukkan API key Gemini..."
-                  style="flex:1;font-size:13px;"/>
-                <button onclick="saveGeminiKey()"
-                  style="padding:10px 14px;background:var(--sub);color:var(--bg);border:none;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">
-                  Simpan
-                </button>
-              </div>
-            </div>
-            <div style="font-size:11px;color:var(--muted);line-height:1.6;">
-              Dapatkan API key gratis di <span style="color:var(--sub);">aistudio.google.com</span> → Get API Key.
-              Digunakan untuk fitur Scan Struk di Beranda.
+      <div class="settings-section">
+        <div class="settings-head">Scan Struk AI (ChatGPT)</div>
+        <div class="card-sm" style="margin-bottom:10px;">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label">OpenAI API Key</label>
+            <div style="display:flex;gap:8px;">
+              <input class="form-input" id="gemini-key-input" type="password"
+                placeholder="Masukkan OpenAI API key..."
+                style="flex:1;font-size:13px;"/>
+              <button onclick="saveOpenAIKey()"
+                style="padding:10px 14px;background:var(--sub);color:var(--bg);border:none;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">
+                Simpan
+              </button>
             </div>
           </div>
+          <div style="font-size:11px;color:var(--muted);line-height:1.6;">
+            Dapatkan API key di <span style="color:var(--sub);">platform.openai.com</span> → API Keys.
+            Digunakan untuk fitur Scan Struk di Beranda dengan model <strong>gpt-4o</strong>.
+          </div>
         </div>
+      </div>
 
         <div class="settings-section">
           <div class="settings-head">Notifikasi</div>
