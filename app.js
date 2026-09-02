@@ -297,7 +297,7 @@ async function bootApp() {
   checkOffline();
   updateSyncUI();
   updateNotifToggleUI();
-  loadGeminiKey();
+  loadOpenAIKey(); // ← GANTI: memakai OpenAI key
 
   // Proses terjadwal — ditunda sampai setelah loadFromSheets selesai
   // supaya tidak dobel dengan data yang sudah ada di Sheets
@@ -2813,8 +2813,31 @@ async function toggleNotifPermission() {
 
 // ══════════════════════════════════════════════════════════════
 // ─── FITUR 3: SCAN STRUK / FOTO NOTA PAKAI AI ────────────────
+// ─── SEKARANG MENGGUNAKAN OPENAI CHATGPT VISION (gpt-4o) ─────
 // ══════════════════════════════════════════════════════════════
 
+// ─── GANTI: simpan OpenAI key ─────────────────────────────────────────────
+function saveOpenAIKey() {
+  const input = document.getElementById('gemini-key-input');
+  if (!input) return;
+  const key = input.value.trim();
+  if (!key) { showToast('Masukkan API key dulu'); return; }
+  localStorage.setItem(userStorageKey('xdape_openai_key'), key);
+  window._openaiKey = key;
+  input.value = '';
+  input.placeholder = '✓ API key tersimpan';
+  showToast('✓ OpenAI API key disimpan');
+}
+
+// ─── GANTI: muat OpenAI key ───────────────────────────────────────────────
+function loadOpenAIKey() {
+  const key = localStorage.getItem(userStorageKey('xdape_openai_key')) || '';
+  window._openaiKey = key;
+  const input = document.getElementById('gemini-key-input');
+  if (input) input.placeholder = key ? '✓ API key sudah diatur' : 'Masukkan OpenAI API key';
+}
+
+// ─── BUKA MODAL SCAN ──────────────────────────────────────────────────────
 function openScanModal() {
   document.getElementById('scan-preview').src = '';
   document.getElementById('scan-preview').style.display = 'none';
@@ -2841,10 +2864,12 @@ function handleScanFile(input) {
   reader.readAsDataURL(file);
 }
 
+// ─── ANALISIS GAMBAR DENGAN OPENAI CHATGPT VISION ────────────────────────
 async function analyzeScanImage() {
   const preview = document.getElementById('scan-preview');
-  if(!preview.src || preview.src === window.location.href) {
-    showToast('Upload foto struk dulu'); return;
+  if (!preview.src || preview.src === window.location.href) {
+    showToast('Upload foto struk dulu');
+    return;
   }
 
   const btn = document.getElementById('scan-analyze-btn');
@@ -2852,14 +2877,16 @@ async function analyzeScanImage() {
   btn.disabled = true;
 
   try {
-    // Ambil base64 dari preview
-    const base64Data = preview.src.split(',')[1];
-    const mimeType   = preview.src.split(';')[0].split(':')[1];
+    const OPENAI_KEY = window._openaiKey || localStorage.getItem(userStorageKey('xdape_openai_key')) || '';
+    if (!OPENAI_KEY) {
+      showToast('Atur OpenAI API key di Pengaturan dulu');
+      btn.textContent = '🔍 Analisis Ulang';
+      btn.disabled = false;
+      return;
+    }
 
-    // Gemini API — ganti YOUR_GEMINI_API_KEY dengan API key kamu
-    const GEMINI_KEY = window._geminiKey || localStorage.getItem(userStorageKey('xdape_gemini_key')) || '';
-    if(!GEMINI_KEY) { showToast('Atur Gemini API key di Pengaturan dulu'); btn.textContent = '🔍 Analisis Ulang'; btn.disabled = false; return; }
-    const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${GEMINI_KEY}`;
+    const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
+    const base64Data = preview.src; // data URL lengkap
 
     const prompt = `Analisa struk/nota belanja ini dan ekstrak informasi transaksi.
 Balas HANYA dengan JSON seperti ini (tanpa penjelasan lain, tanpa markdown):
@@ -2873,54 +2900,68 @@ Balas HANYA dengan JSON seperti ini (tanpa penjelasan lain, tanpa markdown):
 }
 Kalau bukan struk/nota: {"error": "bukan struk"}`;
 
-    const response = await fetch(GEMINI_URL, {
+    const response = await fetch(OPENAI_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_KEY}`
+      },
       body: JSON.stringify({
-        contents: [{
-          parts: [
-            { inline_data: { mime_type: mimeType, data: base64Data } },
-            { text: prompt }
-          ]
-        }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 500 }
+        model: 'gpt-4o',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: base64Data } }
+            ]
+          }
+        ],
+        max_tokens: 500,
+        temperature: 0.1
       })
     });
 
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`OpenAI API error (${response.status}): ${errText}`);
+    }
+
     const data = await response.json();
-    if(data.error) throw new Error(data.error.message || 'Gemini API error');
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const text = data.choices?.[0]?.message?.content || '';
 
     let result;
     try {
       result = JSON.parse(text.replace(/```json|```/g, '').trim());
-    } catch(e) {
-      throw new Error('Format respons tidak valid');
+    } catch (e) {
+      throw new Error('Format respons tidak valid: ' + text);
     }
 
-    if(result.error) {
+    if (result.error) {
       showToast('⚠ Gambar bukan struk/nota yang valid');
       btn.textContent = '🔍 Analisis Ulang';
       btn.disabled = false;
       return;
     }
 
-    // Tampilkan hasil di form
-    document.getElementById('scan-result-desc').value   = result.desc   || '';
+    // Isi form hasil scan
+    document.getElementById('scan-result-desc').value   = result.desc || '';
     document.getElementById('scan-result-amount').value = result.amount ? Number(result.amount).toLocaleString('id-ID') : '';
     document.getElementById('scan-result-amount').dataset.raw = result.amount || 0;
-    document.getElementById('scan-result-date').value   = result.date   || todayStr();
-    document.getElementById('scan-result-notes').value  = result.notes  || '';
+    document.getElementById('scan-result-date').value   = result.date || todayStr();
+    document.getElementById('scan-result-notes').value  = result.notes || '';
 
     // Set kategori
     const catSel = document.getElementById('scan-result-cat');
-    if(catSel) {
-      for(let o of catSel.options) {
-        if(o.value === result.cat || o.value.includes(result.cat?.split(' ').slice(1).join(' '))) {
-          catSel.value = o.value; break;
+    if (catSel) {
+      for (let o of catSel.options) {
+        if (o.value === result.cat || o.value.includes(result.cat?.split(' ').slice(1).join(' '))) {
+          catSel.value = o.value;
+          break;
         }
       }
     }
+
     // Set tipe
     const isInc = result.type === 'income';
     document.getElementById('scan-type-exp').classList.toggle('on', !isInc);
@@ -2930,7 +2971,7 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
     document.getElementById('scan-result-area').style.display = 'block';
     btn.style.display = 'none';
 
-  } catch(e) {
+  } catch (e) {
     showToast('Gagal menganalisis: ' + e.message);
     btn.textContent = '🔍 Analisis Ulang';
     btn.disabled = false;
@@ -2971,27 +3012,6 @@ async function saveScanTx() {
   renderAll();
   showToast('✓ Transaksi dari struk disimpan');
   if(navigator.onLine) await syncSingleTx(tx);
-}
-
-// ─── GEMINI API KEY ─────────────────────────────────────────────────────────
-function saveGeminiKey() {
-  const input = document.getElementById('gemini-key-input');
-  if(!input) return;
-  const key = input.value.trim();
-  if(!key) { showToast('Masukkan API key dulu'); return; }
-  localStorage.setItem(userStorageKey('xdape_gemini_key'), key);
-  window._geminiKey = key;
-  input.value = '';
-  input.placeholder = '✓ API key tersimpan';
-  showToast('✓ Gemini API key disimpan');
-}
-
-function loadGeminiKey() {
-  const GEMINI_DEFAULT = 'AIzaSyCMotTWRf_ITLGrSsZvobSiMfsMiiJih6s';
-  const key = localStorage.getItem(userStorageKey('xdape_gemini_key')) || GEMINI_DEFAULT;
-  window._geminiKey = key;
-  const input = document.getElementById('gemini-key-input');
-  if(input) input.placeholder = '✓ API key sudah diatur';
 }
 
 // ─── SYNC RECURRING TO SHEETS ──────────────────────────────────────────────
