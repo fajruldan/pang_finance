@@ -1,5 +1,5 @@
 // ─── FIRESTORE HELPER ───────────────────────────────────────────────────────
-const FS_GK = 'mm_gs_url'; 
+const FS_GK = 'mm_gs_url';
 
 // Helper: auto-focus hanya di desktop. Di mobile skip biar keyboard gak muncul otomatis
 function autoFocus(el) {
@@ -26,12 +26,12 @@ async function fsSetUserField(field, value) {
 async function getUserGsUrl() {
   const doc = await fsGetUserDoc();
   if (doc && doc.gasUrl) return doc.gasUrl;
-  return localStorage.getItem(FS_GK) || ''; 
+  return localStorage.getItem(FS_GK) || '';
 }
 
 async function saveUserGsUrl(url) {
   await fsSetUserField('gasUrl', url);
-  localStorage.setItem(FS_GK, url); 
+  localStorage.setItem(FS_GK, url);
 }
 
 // ─── DATE HELPERS ──────────────────────────────────────────────────────────
@@ -87,16 +87,15 @@ let state = {
     { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
   ],
   goals: [],
-  recurring: []  // terjadwal otomatis
+  recurring: []
 };
 
 const save = () => localStorage.setItem(userStorageKey(SK), JSON.stringify(state));
 const load = () => {
   let d = localStorage.getItem(userStorageKey(SK));
-  if (!d) d = localStorage.getItem(SK); 
+  if (!d) d = localStorage.getItem(SK);
   if(d) {
     const parsed = JSON.parse(d);
-    // Anti-Undefined Shield
     if(parsed.transactions) {
       const seen = new Set();
       parsed.transactions = parsed.transactions.filter(t => {
@@ -234,10 +233,10 @@ function unlockApp() {
 
 // ─── BALANCE VISIBILITY ────────────────────────────────────────────────────
 let balHidden = true;
-function toggleBalance() { 
-  balHidden = !balHidden; 
+function toggleBalance() {
+  balHidden = !balHidden;
   localStorage.setItem(userStorageKey(HK), balHidden);
-  applyBalVis(); 
+  applyBalVis();
 }
 function toggleHideDefault(el) {
   el.classList.toggle('on');
@@ -264,7 +263,7 @@ let historyDateFrom = '', historyDateTo = '';
 let currentChartPeriod = 'week';
 
 async function bootApp() {
-  load(); 
+  load();
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
 
@@ -274,7 +273,7 @@ async function bootApp() {
   initGsUrlDisplay(gsUrl);
 
   updateUserInfo();
-  initCharts();   
+  initCharts();
   renderAll();
   renderRecurring();
   checkBudgetAlerts();
@@ -313,7 +312,6 @@ function updateUserInfo() {
   const initial = username ? username[0].toUpperCase() : (email ? email[0].toUpperCase() : '?');
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
-
 
 // ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
 function initTopbarScrollBehavior() {
@@ -359,7 +357,6 @@ window.addEventListener('resize', () => {
   }
 });
 
-
 // ─── MOBILE DRAWER ─────────────────────────────────────────────────────────
 function openDrawer() {
   const sidebar  = document.getElementById('app-sidebar');
@@ -379,7 +376,7 @@ function closeDrawer() {
   document.body.style.overflow = '';
 }
 
-// Swipe gesture: swipe kanan dari tepi kiri untuk buka, swipe kiri untuk tutup
+// Swipe gesture
 (function() {
   let sx = 0, dragging = false;
   document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; dragging = false; }, { passive: true });
@@ -418,7 +415,7 @@ function goScreen(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-'+name);
   if(target) target.classList.add('active');
-  
+
   ['home','recap','history','budget','goals','recurring','data','settings'].forEach(n => {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
@@ -474,18 +471,18 @@ function syncPeriodPill() {
 }
 
 // ─── RENDER ────────────────────────────────────────────────────────────────
-function renderAll() { 
-  renderBalance(); 
-  renderHomeTx(); 
-  renderBudgets(); 
-  renderGoals(); 
+function renderAll() {
+  renderBalance();
+  renderHomeTx();
+  renderBudgets();
+  renderGoals();
   if(document.getElementById('screen-history')?.classList.contains('active')) renderHistory();
-  updateSyncUI(); 
-  updateMainChart(); 
+  updateSyncUI();
+  updateMainChart();
 }
 
 function updateMainChart() {
-  if(!mainChart) return; 
+  if(!mainChart) return;
   const d = getChartData(currentChartPeriod);
   mainChart.data.labels = d.labels;
   mainChart.data.datasets[0].data = d.inc.map(v=>v||null);
@@ -571,6 +568,7 @@ function deleteTx(id) {
   document.body.appendChild(div);
 }
 
+// ─── ✅ PERBAIKAN: confirmDeleteTx (CORS + JSON) ──────────────────────────
 async function confirmDeleteTx(id) {
   state.transactions = state.transactions.filter(t => t && String(t.id) !== String(id));
   save();
@@ -582,8 +580,8 @@ async function confirmDeleteTx(id) {
     try {
       await fetch(url, {
         method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain' },
+        mode: 'cors', // ✅ Perbaikan
+        headers: { 'Content-Type': 'application/json' }, // ✅ Perbaikan
         body: JSON.stringify({ action: 'delete_transaction', id: String(id) })
       });
       showToast('Transaksi dihapus & tersinkron ✓');
@@ -611,7 +609,7 @@ function renderHistory() {
   if(historyDateFrom) txs = txs.filter(t => t.date >= historyDateFrom);
   if(historyDateTo)   txs = txs.filter(t => t.date <= historyDateTo);
   if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
-  
+
   const sumEl = document.getElementById('history-summary');
   if(sumEl) {
     const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -620,7 +618,7 @@ function renderHistory() {
       ? `<span style="color:var(--muted);font-size:14px;">${txs.length} transaksi</span> &nbsp; <span style="color:var(--green);font-size:14px;">+${fmt(inc)}</span> &nbsp; <span style="color:var(--red);font-size:14px;">-${fmt(exp)}</span>`
       : '';
   }
-  
+
   const container = document.getElementById('history-tx');
   if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Tidak ada transaksi</div>';
 }
@@ -820,7 +818,7 @@ function renderRecap() {
       <div class="recap-box"><div class="recap-box-label">Transaksi</div><div class="recap-box-val" style="color:var(--sub)">${txs.length}</div></div>
     `;
   }
-  
+
   const catMap={};
   txs.filter(t=>t && t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
@@ -839,7 +837,7 @@ function renderRecap() {
     '💸 Lainnya':               '#e879f9'
   };
   const COLS=['#f87171','#fb923c','#facc15','#a78bfa','#34d399','#f472b6','#38bdf8','#fbbf24','#4ade80','#6366f1','#818cf8','#e879f9'];
-  
+
   if(donutChart) {
     donutChart.data.labels=cats;
     donutChart.data.datasets[0].data=cats.map(c=>catMap[c]);
@@ -1064,7 +1062,7 @@ function confirmGoalMoney(i, isDeposit) {
   const n=getRaw('money-inp'); if(!n||n<=0){showToast('Masukkan jumlah yang valid');return;}
   const g=state.goals[i];
   if(!isDeposit && n>(Number(g.current)||0)){showToast('Dana tidak cukup');return;}
-  if(isDeposit) state.goals[i].current = (Number(state.goals[i].current)||0) + n; 
+  if(isDeposit) state.goals[i].current = (Number(state.goals[i].current)||0) + n;
   else state.goals[i].current = (Number(state.goals[i].current)||0) - n;
   document.getElementById('money-dialog').remove();
   save(); renderGoals(); syncGoalsToSheets();
@@ -1297,7 +1295,7 @@ async function saveTx() {
     if(idx !== -1) {
       const finalType = txType || state.transactions[idx].type || 'expense';
       const rawTime = state.transactions[idx].time || '';
-      const cleanTime = String(rawTime).match(/\d{2}:\d{2}/) 
+      const cleanTime = String(rawTime).match(/\d{2}:\d{2}/)
         ? String(rawTime).match(/\d{2}:\d{2}/)[0]
         : new Date().toTimeString().slice(0,5);
       const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
@@ -1328,93 +1326,113 @@ async function saveTx() {
   if(navigator.onLine) await syncSingleTx(tx);
 }
 
-// ─── SYNC ──────────────────────────────────────────────────────────────────
-function initGsUrlDisplay(url) {
-  const txt=document.getElementById('gs-url-text');
-  if(txt) txt.textContent=url||'Belum diatur';
+// ─── ✅ PERBAIKAN: SYNC FUNCTIONS (CORS + BATCH) ──────────────────────────
+
+// Fungsi baru: Batch Sync ke Sheets (kirim semua pending sekaligus)
+async function batchSyncToSheets(transactions) {
+  const url = await getUserGsUrl();
+  if (!url) throw new Error('URL tidak diatur');
+  if (!transactions.length) return { count: 0 };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    mode: 'cors',          // ✅ Perbaikan
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'batch_sync',
+      transactions: transactions.map(tx => ({
+        id: tx.id,
+        date: tx.date,
+        time: tx.time || '',
+        type: tx.type,
+        desc: tx.desc,
+        cat: tx.cat,
+        icon: tx.icon,
+        amount: tx.amount
+      }))
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`HTTP ${response.status}: ${errText}`);
+  }
+
+  const result = await response.json();
+  if (result.status !== 'ok') {
+    throw new Error(result.message || 'Gagal batch sync');
+  }
+  return result;
 }
 
-function editGsUrl() {
-  document.getElementById('gs-url-display').style.display='none';
-  document.getElementById('gs-url-edit').style.display='block';
-  autoFocus(document.getElementById('gs-url'));
-}
-
-async function confirmGsUrl() {
-  const val=document.getElementById('gs-url').value.trim();
-  if(!val){showToast('URL tidak boleh kosong');return;}
-  if(!val.startsWith('https://')){showToast('URL tidak valid');return;}
-  await saveUserGsUrl(val);
-  const textEl = document.getElementById('gs-url-text');
-  if(textEl) textEl.textContent=val;
-  document.getElementById('gs-url-display').style.display='flex';
-  document.getElementById('gs-url-edit').style.display='none';
-  showToast('✓ URL disimpan');
-}
-
-function cancelGsUrl() {
-  document.getElementById('gs-url-display').style.display='flex';
-  document.getElementById('gs-url-edit').style.display='none';
-}
-
+// ✅ Perbaikan: syncSingleTx (CORS + JSON + error handling jelas)
 async function syncSingleTx(tx, isEdit = false) {
   const url = await getUserGsUrl();
-  if(!url) return;
-  const action = isEdit ? 'update_transaction' : 'add_transaction';
+  if (!url) return;
 
-  markSynced(tx.id);
-  updateSyncUI();
-  showToast(isEdit ? '✓ Tersinkron' : '↑ Tersinkron ke Google Sheet');
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    await fetch(url, {
+    const response = await fetch(url, {
       method: 'POST',
-      mode: 'no-cors',
-      signal: controller.signal,
-      headers: { 'Content-Type': 'text/plain' },
+      mode: 'cors',          // ✅ Perbaikan
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        action, id:tx.id, type:tx.type, desc:tx.desc,
-        cat:tx.cat, icon:tx.icon, amount:tx.amount,
-        date:tx.date, time:tx.time
+        action: isEdit ? 'update_transaction' : 'add_transaction',
+        id: tx.id,
+        type: tx.type,
+        desc: tx.desc,
+        cat: tx.cat,
+        icon: tx.icon,
+        amount: tx.amount,
+        date: tx.date,
+        time: tx.time || ''
       })
     });
-  } catch(e) {
-    if(e.name !== 'AbortError') console.warn('Sync background gagal:', e.message);
-  } finally {
-    clearTimeout(timer);
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`HTTP ${response.status}: ${errText}`);
+    }
+
+    const result = await response.json();
+    if (result.status === 'ok') {
+      markSynced(tx.id);
+      updateSyncUI();
+      showToast(isEdit ? '✓ Tersinkron' : '↑ Tersinkron ke Google Sheet');
+    } else {
+      throw new Error(result.message || 'Gagal sync');
+    }
+  } catch (e) {
+    console.warn('Sync single error:', e.message);
+    showToast('⚠️ Sync gagal: ' + e.message);
+    throw e;
   }
 }
 
+// ✅ Perbaikan: manualSync (pakai BATCH, bukan loop satu-satu)
 async function manualSync() {
   const url = await getUserGsUrl();
-  if(!url) { showToast('Belum ada URL Script di Pengaturan'); return; }
-  if(!navigator.onLine) { showToast('Tidak ada koneksi'); return; }
+  if (!url) { showToast('Belum ada URL Script di Pengaturan'); return; }
+  if (!navigator.onLine) { showToast('Tidak ada koneksi'); return; }
+
   const pending = state.transactions.filter(t => t && !t.synced);
-  if(!pending.length) { showToast('Semua data sudah tersinkron'); return; }
-  showToast('Menyinkronkan ' + pending.length + ' data...');
+  if (!pending.length) { showToast('Semua data sudah tersinkron'); return; }
+
+  showToast(`⏳ Sync ${pending.length} data...`);
   updateSyncUI('syncing');
-  let ok = 0;
-  for(const tx of pending) {
-    try {
-      const action = tx.edited ? 'update_transaction' : 'add_transaction';
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({
-          action, id:tx.id, type:tx.type, desc:tx.desc,
-          cat:tx.cat, icon:tx.icon, amount:tx.amount,
-          date:tx.date, time:tx.time
-        })
-      });
-      markSynced(tx.id);
-      ok++;
-    } catch(e) {}
+
+  try {
+    const result = await batchSyncToSheets(pending);
+
+    // Tandai semua sebagai synced
+    pending.forEach(t => markSynced(t.id));
+    save();
+    renderAll();
+    updateSyncUI('online');
+    showToast(`✓ ${pending.length} data tersinkron`);
+  } catch (e) {
+    showToast('⚠️ Sync gagal: ' + e.message);
+    updateSyncUI('offline');
   }
-  save(); renderAll(); updateSyncUI('online');
-  showToast(ok > 0 ? `${ok} data berhasil disinkron` : 'Tidak ada data yang disinkron');
 }
 
 function markSynced(id){const tx=state.transactions.find(t=>t && t.id===id);if(tx){tx.synced=true;save();}}
@@ -1431,17 +1449,19 @@ function dedupTransaksi(txs) {
   });
 }
 
+// ✅ Perbaikan: loadFromSheets (sudah pakai default CORS, tapi ditambah error handling)
 async function loadFromSheets() {
   const url = await getUserGsUrl();
-  if(!url || !navigator.onLine) return;
+  if (!url || !navigator.onLine) return;
   showToast('☁️ Memuat data dari Sheets...');
   updateSyncUI('syncing');
   try {
-    const res  = await fetch(url + '?action=get_all');
-    const data = await res.json();
+    const response = await fetch(url + '?action=get_all'); // default mode: cors
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
 
-    if(Array.isArray(data.transactions)) {
-      const sheetIds  = new Set(data.transactions.map(t => t.id).filter(Boolean));
+    if (Array.isArray(data.transactions)) {
+      const sheetIds = new Set(data.transactions.map(t => t.id).filter(Boolean));
       const localOnly = state.transactions.filter(t => t && !t.synced && !sheetIds.has(t.id));
 
       const sanitized = data.transactions.map(t => {
@@ -1497,44 +1517,64 @@ function sanitizeDate(raw) {
   return todayStr();
 }
 
+// ✅ Perbaikan: syncGoalsToSheets (CORS + JSON)
 async function syncGoalsToSheets() {
   const url=await getUserGsUrl(); if(!url) return;
   try {
     await fetch(url, {
-      method: 'POST', mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'save_all_goals', goals: state.goals })
     });
-  } catch(e) {}
+  } catch(e) {
+    console.warn('syncGoalsToSheets error:', e.message);
+  }
 }
 
+// ✅ Perbaikan: syncBudgetsToSheets (CORS + JSON)
 async function syncBudgetsToSheets() {
   const url=await getUserGsUrl(); if(!url) return;
   try {
     await fetch(url, {
-      method: 'POST', mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain' },
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'save_all_budgets', budgets: state.budgets })
     });
-  } catch(e) {}
+  } catch(e) {
+    console.warn('syncBudgetsToSheets error:', e.message);
+  }
 }
 
+// ✅ Perbaikan: testConnection (CORS)
 async function testConnection() {
   const url=await getUserGsUrl();
   if(!url){showToast('Belum ada URL');return;}
   showToast('Mengecek koneksi...');
   try {
-    const res=await fetch(url+'?action=get_transactions');
-    if(res.ok) showToast('✓ Koneksi berhasil!'); else showToast('Gagal: status '+res.status);
+    const response=await fetch(url+'?action=get_transactions'); // default cors
+    if(response.ok) {
+      const data = await response.json();
+      showToast('✓ Koneksi berhasil! ' + (data.transactions?.length || 0) + ' transaksi di server');
+    } else {
+      showToast('Gagal: status '+response.status);
+    }
   } catch(e){showToast('Gagal: '+e.message);}
 }
 
+// ✅ Perbaikan: formatSheet (CORS)
 async function formatSheet() {
   const url=await getUserGsUrl();
   if(!url){showToast('URL Sheets belum diatur');return;}
   showToast('Memformat sheet...');
   try {
-    await fetch(url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'format_sheet'})});
+    await fetch(url,{
+      method:'POST',
+      mode:'cors',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'format_sheet'})
+    });
     showToast('✓ Sheet berhasil dirapikan!');
   } catch(e){showToast('Gagal: '+e.message);}
 }
@@ -2680,7 +2720,6 @@ async function toggleNotifPermission() {
 
 // ══════════════════════════════════════════════════════════════
 // ─── SCAN STRUK / NOTA ────────────────────────────────────────
-// ─── DUA OPSI: KAMERA LANGSUNG & GALERI (tanpa video stream) ─
 // ══════════════════════════════════════════════════════════════
 
 function saveOpenAIKey() {
@@ -2707,7 +2746,6 @@ function openScanModal() {
   const overlay = document.getElementById('scan-overlay');
   if (!overlay) return;
 
-  // Reset semua elemen
   document.getElementById('scan-preview').src = '';
   document.getElementById('scan-preview').style.display = 'none';
   document.getElementById('scan-result-area').style.display = 'none';
@@ -2719,7 +2757,6 @@ function openScanModal() {
   overlay.classList.add('open');
 }
 
-// ─── HANDLER UNTUK INPUT FILE (kamera & galeri) ──────────────────────────
 function handleScanFile(input, source) {
   const file = input.files[0];
   if (!file) return;
@@ -2737,14 +2774,12 @@ function handleScanFile(input, source) {
     document.getElementById('scan-upload-area').style.display = 'none';
     document.getElementById('scan-analyze-btn').style.display = 'block';
     document.getElementById('scan-result-area').style.display = 'none';
-    // Reset input supaya bisa pilih ulang
     input.value = '';
     showToast(source === 'camera' ? '📷 Foto berhasil diambil' : '🖼️ Gambar dipilih');
   };
   reader.readAsDataURL(file);
 }
 
-// ─── ANALISIS GAMBAR DENGAN OPENAI ────────────────────────────────────────
 async function analyzeScanImage() {
   const preview = document.getElementById('scan-preview');
   if (!preview.src || preview.src === window.location.href || preview.src === '') {
@@ -2822,7 +2857,6 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
       return;
     }
 
-    // Isi form hasil scan
     document.getElementById('scan-result-desc').value = result.desc || '';
     document.getElementById('scan-result-amount').value = result.amount ? Number(result.amount).toLocaleString('id-ID') : '';
     document.getElementById('scan-result-amount').dataset.raw = result.amount || 0;
@@ -2854,7 +2888,6 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
   }
 }
 
-// ─── SET TIPE TRANSAKSI SCAN ─────────────────────────────────────────────
 let scanTxType = 'expense';
 function setScanTxType(t) {
   scanTxType = t;
@@ -2863,7 +2896,6 @@ function setScanTxType(t) {
   document.getElementById('scan-type-inc')?.classList.toggle('on', t === 'income');
 }
 
-// ─── SIMPAN TRANSAKSI HASIL SCAN ─────────────────────────────────────────
 async function saveScanTx() {
   const desc = document.getElementById('scan-result-desc').value.trim();
   const amount = getRaw('scan-result-amount');
@@ -2892,10 +2924,8 @@ async function saveScanTx() {
   if (navigator.onLine) await syncSingleTx(tx);
 }
 
-// ─── TUTUP MODAL SCAN (bersihkan) ────────────────────────────────────────
 function closeScanModal() {
   document.getElementById('scan-overlay').classList.remove('open');
-  // Reset preview dan form
   document.getElementById('scan-preview').src = '';
   document.getElementById('scan-preview').style.display = 'none';
   document.getElementById('scan-result-area').style.display = 'none';
@@ -2905,7 +2935,7 @@ function closeScanModal() {
   document.getElementById('scan-file-gallery').value = '';
 }
 
-// ─── SYNC RECURRING TO SHEETS ──────────────────────────────────────────────
+// ─── ✅ PERBAIKAN: syncRecurringToSheets (CORS + JSON) ──────────────────
 async function syncRecurringToSheets() {
   if(!navigator.onLine) return;
   const url = await getUserGsUrl();
@@ -2914,6 +2944,8 @@ async function syncRecurringToSheets() {
   try {
     await fetch(url, {
       method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'save_all_recurring',
         recurring: (state.recurring || []).map(r => ({
@@ -2955,14 +2987,14 @@ function syncFabToActiveScreen() {
   } else {
     document.body.classList.remove('app-ready');
   }
-  
+
   const anyOverlayOpen = !!document.querySelector('.overlay.open');
   if(anyOverlayOpen) {
     document.body.classList.add('modal-open');
   } else {
     document.body.classList.remove('modal-open');
   }
-  
+
   const fab = document.querySelector('.fab');
   if(!fab) return;
   const active = document.querySelector('.screen.active');
