@@ -160,7 +160,6 @@ async function doLogin() {
   try {
     const email = usernameToEmail(userInput);
     await window._fbSignIn(email, pass);
-    // Welcome screen + transisi ke app dihandle oleh masukApp() di index.html
   } catch(e) {
     let msg = 'Username atau password salah';
     if(e.code === 'auth/too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
@@ -168,7 +167,6 @@ async function doLogin() {
     errEl.textContent = msg;
     document.getElementById('login-pass').value = '';
     autoFocus(document.getElementById('login-pass'));
-    // Shake form sebagai feedback error
     const form = document.querySelector('.login-form');
     if(form) {
       form.classList.remove('shake');
@@ -182,26 +180,20 @@ async function doLogin() {
 }
 
 function doLogout() {
-  // Tutup drawer/overlay yang mungkin masih kebuka biar logout bersih
   document.querySelectorAll('.overlay.open, .modal.open').forEach(el => el.classList.remove('open'));
   if (typeof closeDrawer === 'function') closeDrawer();
 
   const app = document.getElementById('app');
-
-  // STEP 1: Zoom-out + blur app (Twitter-style)
   app.classList.remove('zooming-in');
   app.classList.add('zooming-out');
 
-  // STEP 2: Setelah app fade out (~400ms), tampilkan logo flash + checkmark kuning
   setTimeout(() => {
     if (window._showAuthTransition) {
       window._showAuthTransition({ text: 'Sampai jumpa kembali', warning: true });
     }
   }, 400);
 
-  // STEP 3: Setelah logo tampil sebentar (~1s total), reset state + signOut
   setTimeout(() => {
-    // Reset state aplikasi
     state = {
       transactions: [],
       budgets: [
@@ -221,20 +213,14 @@ function doLogout() {
     editingTxId = null;
     currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
 
-    // Trigger signOut — onAuthStateChanged akan tampilkan pin-screen
     if(window._fbSignOut) window._fbSignOut();
-
-    // Reset last screen biar login berikutnya selalu ke beranda
     localStorage.removeItem('xdape_last_screen');
-
-    // Reset form login (di belakang overlay)
     document.getElementById('login-user').value = '';
     document.getElementById('login-pass').value = '';
     document.getElementById('login-error').textContent = '';
     window._appBooted = false;
   }, 1100);
 
-  // STEP 4: Hide overlay setelah pin-screen tampil
   setTimeout(() => {
     if (window._hideAuthTransition) window._hideAuthTransition();
   }, 1700);
@@ -275,11 +261,10 @@ let mainChart, donutChart, trendChart;
 let currentPeriod='all', currentFilter='all', currentRecapPeriod='week';
 let txType='expense';
 let historyDateFrom = '', historyDateTo = '';
-let currentChartPeriod = 'week'; // period chart beranda, terpisah dari filter saldo
+let currentChartPeriod = 'week';
 
 async function bootApp() {
   load(); 
-  // Baca state hidden dari localStorage, default false (tampil)
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
 
@@ -297,27 +282,22 @@ async function bootApp() {
   checkOffline();
   updateSyncUI();
   updateNotifToggleUI();
-  loadOpenAIKey(); // ← GANTI: memakai OpenAI key
+  loadOpenAIKey();
 
-  // Proses terjadwal — ditunda sampai setelah loadFromSheets selesai
-  // supaya tidak dobel dengan data yang sudah ada di Sheets
   if(gsUrl) {
     setTimeout(async () => {
       await loadFromSheets();
       await processRecurring();
     }, 500);
   } else {
-    // Tidak ada Sheets — langsung proses
     setTimeout(() => processRecurring(), 500);
   }
 
-  // Sync setelah DOM siap
   applyBalVis();
 
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
   goScreen(lastScreen);
 
-  // checkGoalDeadlineNotif setelah semua data siap
   setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
   initTopbarScrollBehavior();
@@ -330,7 +310,6 @@ function updateUserInfo() {
   const username = email.replace('@track.com', '').replace('@', '');
   const sub = document.getElementById('settings-username');
   if(sub) sub.textContent = username || email;
-  // Update semua avatar (sidebar + mobile topbar)
   const initial = username ? username[0].toUpperCase() : (email ? email[0].toUpperCase() : '?');
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
@@ -340,7 +319,6 @@ function updateUserInfo() {
 function initTopbarScrollBehavior() {
   let lastY = 0;
 
-  // Helper: cek screen aktif termasuk yang FAB-nya HARUS selalu hidden
   function isFabAlwaysHiddenOnActiveScreen() {
     const active = document.querySelector('.screen.active');
     if(!active) return false;
@@ -354,15 +332,12 @@ function initTopbarScrollBehavior() {
     const fab    = document.querySelector('.fab');
 
     if(diff > 8 && y > 80) {
-      // Scroll down — sembunyikan topbar (mobile) & FAB
       if(window.innerWidth < 900 && topbar) topbar.classList.add('topbar-hidden');
       if(fab) {
         fab.classList.add('fab-scroll-hidden');
       }
     } else if(diff < -8) {
-      // Scroll up — tampilkan topbar
       if(topbar) topbar.classList.remove('topbar-hidden');
-      // FAB hanya muncul kalau screen aktif memang seharusnya menampilkan FAB
       if(fab && !isFabAlwaysHiddenOnActiveScreen()) {
         fab.classList.remove('fab-scroll-hidden');
       }
@@ -370,15 +345,12 @@ function initTopbarScrollBehavior() {
     lastY = y;
   }
 
-  // Mobile: scroll di window
   window.addEventListener('scroll', () => onScroll(window.scrollY), { passive: true });
 
-  // Desktop: scroll di main-content
   const mc = document.querySelector('.main-content');
   if(mc) mc.addEventListener('scroll', () => onScroll(mc.scrollTop), { passive: true });
 }
 
-// Guard resize
 window.addEventListener('resize', () => {
   if(window.innerWidth >= 900) {
     document.body.style.overflow = '';
@@ -430,13 +402,11 @@ const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','setting
 
 function goScreen(name) {
   closeDrawer();
-  // Reset topbar
   document.querySelector('.topbar')?.classList.remove('topbar-hidden');
 
-  // FAB: kontrol via class. Reset scroll-hidden tiap pindah screen
   const fab = document.querySelector('.fab');
   if(fab) {
-    fab.style.display = ''; // bersihkan inline style sisa
+    fab.style.display = '';
     fab.classList.remove('fab-scroll-hidden');
     if(FAB_HIDDEN_SCREENS.has(name)) {
       fab.classList.add('fab-hidden');
@@ -462,7 +432,7 @@ function goScreen(name) {
 
 // ─── FORMAT ────────────────────────────────────────────────────────────────
 const fmt = n => {
-  const num = Number(n) || 0; // Fix NaN/Undefined
+  const num = Number(n) || 0;
   const abs = Math.abs(num);
   return 'Rp ' + abs.toLocaleString('id-ID');
 };
@@ -495,10 +465,8 @@ function setPeriod(el, period) {
   renderBalance(); renderHomeTx(); updateMainChart();
 }
 
-// Sinkronkan visual pill dengan currentPeriod (dipanggil setelah load data)
 function syncPeriodPill() {
   document.querySelectorAll('.period-pill').forEach(p => p.classList.remove('active'));
-  // Cari pill yang onclick-nya sesuai currentPeriod
   document.querySelectorAll('.period-pill').forEach(p => {
     const onclick = p.getAttribute('onclick') || '';
     if(onclick.includes(`'${currentPeriod}'`)) p.classList.add('active');
@@ -511,7 +479,6 @@ function renderAll() {
   renderHomeTx(); 
   renderBudgets(); 
   renderGoals(); 
-  // Hanya render history jika screen history sedang aktif
   if(document.getElementById('screen-history')?.classList.contains('active')) renderHistory();
   updateSyncUI(); 
   updateMainChart(); 
@@ -541,7 +508,6 @@ function renderBalance() {
   const totalExp = document.getElementById('total-exp');
   if(totalExp) totalExp.textContent = fmt(exp);
 
-  // Savings rate badge
   const rateEl = document.getElementById('savings-rate');
   if(rateEl) {
     if(inc > 0) {
@@ -646,7 +612,6 @@ function renderHistory() {
   if(historyDateTo)   txs = txs.filter(t => t.date <= historyDateTo);
   if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
   
-  // Update summary label
   const sumEl = document.getElementById('history-summary');
   if(sumEl) {
     const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -668,7 +633,6 @@ function setFilter(el, f) {
 }
 
 // ─── CHARTS ────────────────────────────────────────────────────────────────
-// ─── DONUT CHART LAZY INIT ─────────────────────────────────────────────────
 function initDonutChart() {
   if(donutChart) return;
   const donutEl = document.getElementById('donut-chart');
@@ -707,8 +671,6 @@ function initCharts() {
     }
   });
 
-  // donutChart: lazy init via initDonutChart() saat screen recap dibuka
-
   trendChart = new Chart(document.getElementById('trend-chart').getContext('2d'), {
     type:'line',
     data:{ labels:[], datasets:[
@@ -727,7 +689,6 @@ function getChartData(period) {
   const txs = state.transactions.filter(t => t !== null);
 
   if(period==='week') {
-    // 1 Minggu = 7 hari terakhir, label: nama hari + tanggal
     const labels=[],inc=[],exp=[];
     const HARI = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
     for(let i=6;i>=0;i--) {
@@ -742,7 +703,6 @@ function getChartData(period) {
   }
 
   if(period==='month') {
-    // 1 Bulan = 4 minggu, per minggu dijumlahkan
     const labels=[], inc=[], exp=[];
     for(let w=3;w>=0;w--) {
       const wDates=[];
@@ -761,7 +721,6 @@ function getChartData(period) {
     return {labels,inc,exp};
   }
 
-  // 12 Bulan = per bulan di tahun ini
   const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const inc=new Array(12).fill(0), exp=new Array(12).fill(0);
   const thisYear = now.getFullYear().toString();
@@ -919,7 +878,6 @@ function renderRecap() {
     trendChart.update();
   }
 
-  // Detail tabel: pakai txs yang sudah difilter periode, bukan hardcoded bulan ini
   const tbody = document.getElementById('recap-tbody');
   if(tbody) {
     tbody.innerHTML = txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>
@@ -937,7 +895,6 @@ function renderBudgets() {
   const container = document.getElementById('budget-list');
   if(!container) return;
 
-  // Summary bar
   const sumEl = document.getElementById('budget-summary');
   if(sumEl) {
     const totalLimit = state.budgets.reduce((s,b) => s + (Number(b.limit)||0), 0);
@@ -977,7 +934,6 @@ function renderBudgets() {
     </div>`;
   }).join('');
 
-  // Cek dan tampilkan alert budget
   checkBudgetAlerts();
 }
 
@@ -1260,7 +1216,6 @@ function saveGoal() {
   if(!name){showToast('Masukkan nama tabungan');return;}
   if(!target||target<=0){showToast('Masukkan target yang valid');return;}
   if(!deadlineRaw){showToast('Pilih deadline');return;}
-  // Format deadline untuk display: "Jan 2026"
   const parts = deadlineRaw.split('-');
   const deadlineDisplay = parts.length === 3
     ? (BULAN_PENDEK[parseInt(parts[1])] + ' ' + parts[0])
@@ -1286,11 +1241,8 @@ function openEditTx(id) {
   const catEl = document.getElementById('tx-cat');
   if(catEl) {
     const options = Array.from(catEl.options);
-    // 1. Exact match
     let matched = options.find(o => o.value === tx.cat);
-    // 2. Kategori tersimpan adalah nama saja (tanpa emoji), cari by nama
     if(!matched) matched = options.find(o => o.value.split(' ').slice(1).join(' ') === tx.cat);
-    // 3. Sebaliknya: tx.cat punya emoji, opsi tidak — atau sebaliknya
     if(!matched) matched = options.find(o => o.value.includes(tx.cat) || tx.cat.includes(o.value));
     catEl.value = matched ? matched.value : (options[0]?.value || '');
   }
@@ -1343,7 +1295,6 @@ async function saveTx() {
   if(editingTxId) {
     const idx = state.transactions.findIndex(t => t && String(t.id) === String(editingTxId));
     if(idx !== -1) {
-      // ✅ paksa txType dari data transaksi asli, bukan dari variable global
       const finalType = txType || state.transactions[idx].type || 'expense';
       const rawTime = state.transactions[idx].time || '';
       const cleanTime = String(rawTime).match(/\d{2}:\d{2}/) 
@@ -1356,7 +1307,7 @@ async function saveTx() {
       closeEditMode();
       renderAll();
       showToast('Transaksi diperbarui');
-      if(navigator.onLine) await syncSingleTx(updated, true); // ✅ isEdit = true
+      if(navigator.onLine) await syncSingleTx(updated, true);
     }
     return;
   }
@@ -1411,12 +1362,10 @@ async function syncSingleTx(tx, isEdit = false) {
   if(!url) return;
   const action = isEdit ? 'update_transaction' : 'add_transaction';
 
-  // Langsung mark synced & update UI — tidak perlu tunggu GAS selesai
   markSynced(tx.id);
   updateSyncUI();
   showToast(isEdit ? '✓ Tersinkron' : '↑ Tersinkron ke Google Sheet');
 
-  // Kirim ke GAS di background dengan timeout 10 detik
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
@@ -1432,7 +1381,6 @@ async function syncSingleTx(tx, isEdit = false) {
       })
     });
   } catch(e) {
-    // Timeout atau gagal — data sudah tersimpan lokal, bisa manual sync nanti
     if(e.name !== 'AbortError') console.warn('Sync background gagal:', e.message);
   } finally {
     clearTimeout(timer);
@@ -1450,7 +1398,6 @@ async function manualSync() {
   let ok = 0;
   for(const tx of pending) {
     try {
-      // Kalau tx punya flag 'edited', kirim update; kalau baru, kirim add
       const action = tx.edited ? 'update_transaction' : 'add_transaction';
       await fetch(url, {
         method: 'POST',
@@ -1520,7 +1467,6 @@ async function loadFromSheets() {
     if(Array.isArray(data.recurring) && data.recurring.length > 0) state.recurring = data.recurring;
 
     save(); renderAll(); updateSyncUI('online');
-    // ✅ Sync tampilan pill periode sesuai currentPeriod setelah data masuk
     syncPeriodPill();
     showToast('✓ Data dimuat dari Sheets');
   } catch(e) {
@@ -1529,18 +1475,10 @@ async function loadFromSheets() {
   }
 }
 
-/**
- * Pastikan date string selalu dalam format yyyy-mm-dd.
- * Handle kasus GAS lama yang kirim "13 Maret 26" atau "13 Mar 2026".
- */
 function sanitizeDate(raw) {
   if(!raw) return todayStr();
   const s = String(raw).trim();
-
-  // Sudah ISO
   if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-
-  // Coba parse format Indo lama: "13 Maret 26" / "13 Mar 2026"
   const bulanMap = {
     'januari':1,'februari':2,'maret':3,'april':4,'mei':5,'juni':6,
     'juli':7,'agustus':8,'september':9,'oktober':10,'november':11,'desember':12,
@@ -1554,11 +1492,8 @@ function sanitizeDate(raw) {
     if(year < 100) year += 2000;
     if(month) return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
   }
-
-  // Fallback: coba native parse
   const d = new Date(s);
   if(!isNaN(d.getTime())) return localDateStr(d);
-
   return todayStr();
 }
 
@@ -1659,7 +1594,6 @@ function exportPDF() {
   };
   const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
 
-  // ── SVG Donut Chart ──
   function buildDonut(cats, total) {
     if(!cats.length || total <= 0) return '';
     const R=72, cx=90, cy=90, sw=32, circ=2*Math.PI*R;
@@ -1681,7 +1615,6 @@ function exportPDF() {
     </svg>`;
   }
 
-  // ── SVG Bar Chart ──
   function buildBarChart(txs, period) {
     const W=520, H=160, pL=58, pB=30, pT=16, pR=10;
     const cW=W-pL-pR, cH=H-pB-pT;
@@ -1699,7 +1632,6 @@ function exportPDF() {
       }
     } else if(period==='month'||period==='prev') {
       const r = getDateRange(period);
-      // FIX: guard null/invalid date — fallback ke week kalau range tidak valid
       if(!r || !r.from || !r.to) return buildBarChart(txs, 'week');
       const from=new Date(r.from), to=new Date(r.to);
       if(isNaN(from.getTime()) || isNaN(to.getTime())) return buildBarChart(txs, 'week');
@@ -1735,7 +1667,6 @@ function exportPDF() {
       const eH=Math.max(0,(expD[i]/maxVal)*cH);
       if(iH>0) bars+=`<rect x="${(x-bw-gap/2).toFixed(1)}" y="${(pT+cH-iH).toFixed(1)}" width="${bw}" height="${iH.toFixed(1)}" fill="#4ade80" rx="2"/>`;
       if(eH>0) bars+=`<rect x="${(x+gap/2).toFixed(1)}" y="${(pT+cH-eH).toFixed(1)}" width="${bw}" height="${eH.toFixed(1)}" fill="#f87171" rx="2"/>`;
-      // label hanya tiap beberapa bar kalau banyak
       if(n<=31 || i%Math.ceil(n/20)===0)
         xLbl+=`<text x="${x.toFixed(1)}" y="${H-pB+12}" text-anchor="middle" font-size="7.5" fill="#9ca3af" font-family="Arial">${lbl}</text>`;
     });
@@ -1751,19 +1682,16 @@ function exportPDF() {
     </svg>`;
   }
 
-  // ── Tanggal print ──
   const tglPrint = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const username = (window._fbEmail||'').replace('@track.com','').replace('@','') || 'x-dape';
 
   const sorted = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
 
-  // ═══════ HTML ═══════
   let html = `<!DOCTYPE html>
 <html lang="id"><head>
 <meta charset="UTF-8"/>
 <title>x-dape — Laporan ${periodLabel}</title>
 <style>
-/* ── Reset & Base ── */
 *{margin:0;padding:0;box-sizing:border-box;}
 html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 body{
@@ -1774,8 +1702,6 @@ body{
   max-width:800px;
   margin:0 auto;
 }
-
-/* ── Print Bar (tidak ikut tercetak) ── */
 .print-bar{
   position:fixed;bottom:0;left:0;right:0;
   background:#1a1a2e;color:#fff;
@@ -1801,8 +1727,6 @@ body{
   .print-bar{display:none !important;}
   body{padding:0 !important;max-width:100% !important;}
 }
-
-/* ── Header ── */
 .doc-header{
   display:flex;justify-content:space-between;align-items:flex-start;
   border-bottom:2.5px solid #1a1a2e;
@@ -1818,8 +1742,6 @@ body{
   margin-bottom:4px;
 }
 .doc-meta .print-date{font-size:9px;color:#9ca3af;}
-
-/* ── Section ── */
 .section{margin-bottom:22px;}
 .section-title{
   font-size:10px;font-weight:700;text-transform:uppercase;
@@ -1829,8 +1751,6 @@ body{
   display:flex;align-items:center;gap:6px;
 }
 .section-title span{font-size:13px;}
-
-/* ── Summary Grid ── */
 .summary-grid{
   display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
   margin-bottom:6px;
@@ -1847,15 +1767,11 @@ body{
 .sum-box .val.bal-neg{color:#dc2626;}
 .sum-box .val.neu{color:#374151;}
 .sum-box .sub-note{font-size:8.5px;color:#9ca3af;margin-top:2px;}
-
-/* ── Charts ── */
 .charts-row{display:flex;gap:20px;align-items:flex-start;margin-bottom:4px;}
 .chart-donut-wrap{flex-shrink:0;}
 .chart-bar-wrap{flex:1;min-width:0;}
 .chart-bar-wrap svg{width:100%;height:auto;}
 .chart-label{font-size:9px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
-
-/* ── Kategori ── */
 .cat-table{width:100%;border-collapse:collapse;margin-top:2px;}
 .cat-table th{
   font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
@@ -1870,8 +1786,6 @@ body{
   min-width:60px;overflow:hidden;
 }
 .cat-bar-fill{height:100%;border-radius:3px;}
-
-/* ── Transaksi Table ── */
 .tx-table{width:100%;border-collapse:collapse;}
 .tx-table th{
   font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
@@ -1895,8 +1809,6 @@ body{
 .amount-out{color:#dc2626;font-weight:700;text-align:right;}
 .td-r{text-align:right;}
 .td-c{text-align:center;}
-
-/* ── Footer ── */
 .doc-footer{
   margin-top:20px;padding-top:10px;
   border-top:1px solid #e5e7eb;
@@ -1905,8 +1817,6 @@ body{
   page-break-inside:avoid;
   page-break-before:avoid;
 }
-
-/* ── Print rules ── */
 @page{
   size:A4;
   margin:14mm 16mm;
@@ -1924,7 +1834,6 @@ body{
 </style>
 </head><body>
 
-<!-- PRINT BAR — tidak ikut tercetak -->
 <div class="print-bar">
   <div>
     <strong>x-dape — Laporan ${periodLabel}</strong>
@@ -1936,10 +1845,8 @@ body{
   </div>
 </div>
 
-<!-- Spacer agar konten tidak tertutup print bar -->
 <div style="padding-bottom:68px;">
 
-<!-- HEADER -->
 <div class="doc-header">
   <div>
     <div class="doc-title">x-dape</div>
@@ -1951,9 +1858,7 @@ body{
   </div>
 </div>`;
 
-  // ── REKAP ──
   if(inclRecap) {
-    // Summary cards
     html += `<div class="section">
   <div class="section-title"><span>📊</span> Ringkasan Keuangan</div>
   <div class="summary-grid">
@@ -1980,7 +1885,6 @@ body{
   </div>
 </div>`;
 
-    // Charts + kategori
     if(cats.length) {
       html += `<div class="section">
   <div class="section-title"><span>🍩</span> Pengeluaran per Kategori</div>
@@ -2021,7 +1925,6 @@ body{
     }
   }
 
-  // ── DAFTAR TRANSAKSI ──
   if(inclTx) {
     html+=`<div class="section tx-section">
   <div class="section-title"><span>📋</span> Daftar Transaksi (${sorted.length})</div>
@@ -2044,7 +1947,6 @@ body{
         <td class="${isInc?'amount-in':'amount-out'}">${isInc?'+':'-'} ${fmt(t.amount)}</td>
       </tr>`;
     });
-    // Footer langsung di dalam section terakhir — tidak akan terdorong ke halaman baru
     html+=`</tbody></table>
   <div class="doc-footer">
     <span>x-dape — Aplikasi Keuangan Pribadi</span>
@@ -2052,20 +1954,14 @@ body{
   </div>
 </div>`;
   } else {
-    // Kalau tidak ada transaksi, footer tetap di halaman terakhir rekap
     html+=`<div class="doc-footer">
   <span>x-dape — Aplikasi Keuangan Pribadi</span>
   <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
 </div>`;
   }
 
-  // Tutup div spacer & body
   html+=`\n</div>\n</body></html>`;
 
-  // ══════════════════════════════════════════════════════════════
-  // FIX: Ganti window.open (diblokir Chrome) → Blob URL + <a> click
-  // Tidak butuh popup permission, tidak bisa diblokir browser
-  // ══════════════════════════════════════════════════════════════
   try {
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url  = URL.createObjectURL(blob);
@@ -2076,7 +1972,6 @@ body{
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    // Bebaskan memori setelah tab terbuka
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     showToast('📄 Laporan dibuka — klik Cetak / Simpan PDF');
   } catch(err) {
@@ -2105,7 +2000,6 @@ function exportCSVPlain() {
   showToast('✓ CSV berhasil diunduh');
 }
 
-// ── Helper: render Chart.js ke PNG base64 (offline, pakai canvas tersembunyi) ──
 async function renderChartToPng(type, labels, data, colors, title, w=600, h=400) {
   return new Promise(resolve => {
     const canvas = document.createElement('canvas');
@@ -2129,13 +2023,12 @@ async function renderChartToPng(type, labels, data, colors, title, w=600, h=400)
       }
     };
     const ch = new Chart(canvas, cfg);
-    // Tunggu 1 frame supaya Chart.js selesai render
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         const png = canvas.toDataURL('image/png');
         ch.destroy();
         document.body.removeChild(canvas);
-        resolve(png.split(',')[1]); // kembalikan base64 tanpa prefix
+        resolve(png.split(',')[1]);
       });
     });
   });
@@ -2166,7 +2059,6 @@ async function doExportCSV() {
   showToast('⏳ Membuat grafik...');
   document.getElementById('csv-overlay').classList.remove('open');
 
-  // ══ RENDER CHART KE PNG (pakai Chart.js yang sudah ada) ══
   let donutPng = null, barPng = null;
 
   if(cats.length) {
@@ -2174,13 +2066,11 @@ async function doExportCSV() {
     const catVals   = cats.map(([,v])=>v);
     const catColors = cats.map(([c],i)=>CAT_COLORS_XL[c]||FCOLS_XL[i%FCOLS_XL.length]);
 
-    // Donut chart
     donutPng = await renderChartToPng(
       'doughnut', catLabels, catVals, catColors,
       'Pengeluaran per Kategori', 620, 380
     );
 
-    // Bar chart: Pemasukan vs Pengeluaran
     barPng = await renderChartToPng(
       'bar',
       ['Pemasukan','Pengeluaran'],
@@ -2196,11 +2086,8 @@ async function doExportCSV() {
   wb.creator = 'x-dape';
   wb.created = new Date();
 
-  // ══ SHEET 1: REKAP ══
   const wsRekap = wb.addWorksheet('Rekap');
   wsRekap.views = [{ showGridLines: false }];
-
-  // Kolom widths
   wsRekap.columns = [
     {key:'a',width:3},{key:'b',width:26},{key:'c',width:18},
     {key:'d',width:14},{key:'e',width:3}
@@ -2213,7 +2100,6 @@ async function doExportCSV() {
     cell.alignment = {horizontal:al, vertical:'middle'};
   };
 
-  // ── Judul ──
   wsRekap.mergeCells('B1:D1');
   hdrStyle(wsRekap.getCell('B1'), `x-dape — Laporan Keuangan (${PERIOD_LBL})`, 'FF1A1A2E', 'FFFFFFFF', 13);
   wsRekap.getRow(1).height = 36;
@@ -2224,7 +2110,6 @@ async function doExportCSV() {
   wsRekap.getRow(2).height = 18;
   wsRekap.getRow(3).height = 10;
 
-  // ── Summary Cards ──
   const summaries = [
     ['Pemasukan', inc, 'FF15803D', 'FFD1FAE5'],
     ['Pengeluaran', exp, 'FFDC2626', 'FFFEE2E2'],
@@ -2247,7 +2132,6 @@ async function doExportCSV() {
   });
   wsRekap.getRow(8).height = 12;
 
-  // ── Tabel Kategori ──
   const colHdrs = ['B','C','D'];
   const colTxts = ['Kategori','Jumlah','%'];
   colHdrs.forEach((col,i)=>{
@@ -2275,12 +2159,11 @@ async function doExportCSV() {
     wsRekap.getRow(row).height = 20;
   });
 
-  // ── Sisipkan gambar chart PNG ke sheet Rekap ──
   if(donutPng) {
     const donutId = wb.addImage({ base64: donutPng, extension:'png' });
     wsRekap.addImage(donutId, {
-      tl: { col:5, row:0 },    // kolom F baris 1
-      br: { col:14, row:22 },  // lebar ~620px, tinggi ~380px
+      tl: { col:5, row:0 },
+      br: { col:14, row:22 },
       editAs: 'oneCell'
     });
   }
@@ -2293,7 +2176,6 @@ async function doExportCSV() {
     });
   }
 
-  // ══ SHEET 2: TRANSAKSI ══
   const wsTx = wb.addWorksheet('Transaksi');
   wsTx.views = [{ showGridLines: false }];
   wsTx.columns = [
@@ -2330,7 +2212,6 @@ async function doExportCSV() {
     });
   });
 
-  // ── Download ──
   const buf  = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const url  = URL.createObjectURL(blob);
@@ -2354,7 +2235,7 @@ function setupScriptTemplate(){const el=document.getElementById('script-template
 function copyScript(){navigator.clipboard.writeText(SCRIPT).then(()=>showToast('Script disalin')).catch(()=>showToast('Gagal menyalin'));}
 
 // ══════════════════════════════════════════════════════════════
-// ─── FITUR 1: RECURRING TRANSACTION ──────────────────────────
+// ─── RECURRING TRANSACTION ────────────────────────────────────
 // ══════════════════════════════════════════════════════════════
 
 const FREQ_LABELS = { daily:'Setiap Hari', weekly:'Setiap Minggu', monthly:'Setiap Bulan', yearly:'Setiap Tahun', custom:'Setiap X Bulan' };
@@ -2436,13 +2317,10 @@ function selectRecurEmoji(el, e) {
   if(el) el.classList.add('on');
 }
 
-// Tampilkan/sembunyikan input interval berdasarkan frekuensi
 function toggleRecurInterval(freq) {
   const wrap = document.getElementById('recur-interval-wrap');
   if(!wrap) return;
-  // Tampilkan input interval hanya untuk custom
   wrap.style.display = freq === 'custom' ? 'block' : 'none';
-  // Untuk weekly, label "hari" berbeda
   const dayLabel = document.getElementById('recur-day-label');
   if(dayLabel) {
     if(freq === 'weekly') {
@@ -2477,7 +2355,6 @@ function saveRecurring() {
   if(!state.recurring) state.recurring = [];
 
   if(editingRecurId) {
-    // Mode edit — update item yang ada
     const idx = state.recurring.findIndex(r => r.id === editingRecurId);
     if(idx !== -1) {
       state.recurring[idx] = {
@@ -2497,7 +2374,6 @@ function saveRecurring() {
     return;
   }
 
-  // Mode tambah baru
   const item = {
     id:       crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
     desc, amount, cat,
@@ -2593,7 +2469,6 @@ function renderRecurring() {
   }).join('');
 }
 
-// Jalankan satu terjadwal sekarang (force run + sync)
 async function runRecurringNow(i) {
   const r = state.recurring[i];
   if(!r) return;
@@ -2629,7 +2504,6 @@ async function runRecurringNow(i) {
   }
 }
 
-// Jalankan recurring saat boot — cek mana yang perlu dieksekusi hari ini
 async function processRecurring() {
   if(!state.recurring || !state.recurring.length) return;
   const today    = todayStr();
@@ -2697,7 +2571,6 @@ async function processRecurring() {
     renderAll();
     showToast(`🔁 ${added} terjadwal ditambahkan`);
 
-    // Sync ke Sheets — tunggu online dan GAS URL tersedia
     if(navigator.onLine) {
       const url = await getUserGsUrl();
       if(url) {
@@ -2705,18 +2578,13 @@ async function processRecurring() {
           await syncSingleTx(tx);
         }
       } else {
-        // Tidak ada URL — akan tersync saat manualSync / autoSync
         showToast('🔁 Transaksi rutin disimpan lokal — sync saat online');
       }
     }
-    // Kalau offline, autoSync akan jalan saat koneksi kembali
   }
 }
 
-// ══════════════════════════════════════════════════════════════
-// ─── FITUR 2: NOTIFIKASI REMINDER DEADLINE TABUNGAN ──────────
-// ══════════════════════════════════════════════════════════════
-
+// ─── NOTIFIKASI REMINDER DEADLINE TABUNGAN ──────────────────────────────
 async function requestNotifPermission() {
   if(!('Notification' in window)) {
     showToast('Browser tidak support notifikasi'); return false;
@@ -2743,12 +2611,11 @@ function checkGoalDeadlineNotif() {
     const diffDays  = Math.round((deadline - today) / 86400000);
     const pct       = g.target > 0 ? Math.round((g.current / g.target) * 100) : 0;
 
-    // Kirim notifikasi untuk: 30 hari, 7 hari, 3 hari, 1 hari, hari H, lewat deadline
     const triggers = [30, 7, 3, 1, 0, -1];
     triggers.forEach(d => {
       if(diffDays !== d) return;
       const key = `${g.name}_${d}_${todayStr()}`;
-      if(sent[key]) return; // sudah dikirim hari ini
+      if(sent[key]) return;
 
       let title, body, icon = g.icon || '💰';
       if(d > 0) {
@@ -2812,11 +2679,10 @@ async function toggleNotifPermission() {
 }
 
 // ══════════════════════════════════════════════════════════════
-// ─── FITUR 3: SCAN STRUK / FOTO NOTA PAKAI AI ────────────────
-// ─── SEKARANG MENGGUNAKAN OPENAI CHATGPT VISION (gpt-4o) ─────
+// ─── SCAN STRUK / NOTA ────────────────────────────────────────
+// ─── DUA OPSI: KAMERA LANGSUNG & GALERI (tanpa video stream) ─
 // ══════════════════════════════════════════════════════════════
 
-// ─── GANTI: simpan OpenAI key ─────────────────────────────────────────────
 function saveOpenAIKey() {
   const input = document.getElementById('gemini-key-input');
   if (!input) return;
@@ -2829,7 +2695,6 @@ function saveOpenAIKey() {
   showToast('✓ OpenAI API key disimpan');
 }
 
-// ─── GANTI: muat OpenAI key ───────────────────────────────────────────────
 function loadOpenAIKey() {
   const key = localStorage.getItem(userStorageKey('xdape_openai_key')) || '';
   window._openaiKey = key;
@@ -2839,18 +2704,30 @@ function loadOpenAIKey() {
 
 // ─── BUKA MODAL SCAN ──────────────────────────────────────────────────────
 function openScanModal() {
+  const overlay = document.getElementById('scan-overlay');
+  if (!overlay) return;
+
+  // Reset semua elemen
   document.getElementById('scan-preview').src = '';
   document.getElementById('scan-preview').style.display = 'none';
   document.getElementById('scan-result-area').style.display = 'none';
-  document.getElementById('scan-upload-area').style.display = 'flex';
-  document.getElementById('scan-file').value = '';
-  document.getElementById('scan-overlay').classList.add('open');
+  document.getElementById('scan-analyze-btn').style.display = 'none';
+  document.getElementById('scan-upload-area').style.display = 'block';
+  document.getElementById('scan-file-camera').value = '';
+  document.getElementById('scan-file-gallery').value = '';
+
+  overlay.classList.add('open');
 }
 
-function handleScanFile(input) {
+// ─── HANDLER UNTUK INPUT FILE (kamera & galeri) ──────────────────────────
+function handleScanFile(input, source) {
   const file = input.files[0];
-  if(!file) return;
-  if(!file.type.startsWith('image/')) { showToast('Pilih file gambar'); return; }
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('Pilih file gambar');
+    input.value = '';
+    return;
+  }
 
   const reader = new FileReader();
   reader.onload = e => {
@@ -2860,15 +2737,18 @@ function handleScanFile(input) {
     document.getElementById('scan-upload-area').style.display = 'none';
     document.getElementById('scan-analyze-btn').style.display = 'block';
     document.getElementById('scan-result-area').style.display = 'none';
+    // Reset input supaya bisa pilih ulang
+    input.value = '';
+    showToast(source === 'camera' ? '📷 Foto berhasil diambil' : '🖼️ Gambar dipilih');
   };
   reader.readAsDataURL(file);
 }
 
-// ─── ANALISIS GAMBAR DENGAN OPENAI CHATGPT VISION ────────────────────────
+// ─── ANALISIS GAMBAR DENGAN OPENAI ────────────────────────────────────────
 async function analyzeScanImage() {
   const preview = document.getElementById('scan-preview');
-  if (!preview.src || preview.src === window.location.href) {
-    showToast('Upload foto struk dulu');
+  if (!preview.src || preview.src === window.location.href || preview.src === '') {
+    showToast('Ambil foto atau pilih gambar dulu');
     return;
   }
 
@@ -2886,7 +2766,7 @@ async function analyzeScanImage() {
     }
 
     const OPENAI_URL = 'https://api.openai.com/v1/chat/completions';
-    const base64Data = preview.src; // data URL lengkap
+    const base64Data = preview.src;
 
     const prompt = `Analisa struk/nota belanja ini dan ekstrak informasi transaksi.
 Balas HANYA dengan JSON seperti ini (tanpa penjelasan lain, tanpa markdown):
@@ -2908,15 +2788,13 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
       },
       body: JSON.stringify({
         model: 'gpt-4o',
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              { type: 'image_url', image_url: { url: base64Data } }
-            ]
-          }
-        ],
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: base64Data } }
+          ]
+        }],
         max_tokens: 500,
         temperature: 0.1
       })
@@ -2945,13 +2823,12 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
     }
 
     // Isi form hasil scan
-    document.getElementById('scan-result-desc').value   = result.desc || '';
+    document.getElementById('scan-result-desc').value = result.desc || '';
     document.getElementById('scan-result-amount').value = result.amount ? Number(result.amount).toLocaleString('id-ID') : '';
     document.getElementById('scan-result-amount').dataset.raw = result.amount || 0;
-    document.getElementById('scan-result-date').value   = result.date || todayStr();
-    document.getElementById('scan-result-notes').value  = result.notes || '';
+    document.getElementById('scan-result-date').value = result.date || todayStr();
+    document.getElementById('scan-result-notes').value = result.notes || '';
 
-    // Set kategori
     const catSel = document.getElementById('scan-result-cat');
     if (catSel) {
       for (let o of catSel.options) {
@@ -2962,7 +2839,6 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
       }
     }
 
-    // Set tipe
     const isInc = result.type === 'income';
     document.getElementById('scan-type-exp').classList.toggle('on', !isInc);
     document.getElementById('scan-type-inc').classList.toggle('on', isInc);
@@ -2978,31 +2854,33 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
   }
 }
 
+// ─── SET TIPE TRANSAKSI SCAN ─────────────────────────────────────────────
 let scanTxType = 'expense';
 function setScanTxType(t) {
   scanTxType = t;
   document.getElementById('scan-result-type').value = t;
-  document.getElementById('scan-type-exp')?.classList.toggle('on', t==='expense');
-  document.getElementById('scan-type-inc')?.classList.toggle('on', t==='income');
+  document.getElementById('scan-type-exp')?.classList.toggle('on', t === 'expense');
+  document.getElementById('scan-type-inc')?.classList.toggle('on', t === 'income');
 }
 
+// ─── SIMPAN TRANSAKSI HASIL SCAN ─────────────────────────────────────────
 async function saveScanTx() {
-  const desc   = document.getElementById('scan-result-desc').value.trim();
+  const desc = document.getElementById('scan-result-desc').value.trim();
   const amount = getRaw('scan-result-amount');
-  const cat    = document.getElementById('scan-result-cat').value;
-  const date   = document.getElementById('scan-result-date').value;
-  const type   = document.getElementById('scan-result-type').value || scanTxType;
+  const cat = document.getElementById('scan-result-cat').value;
+  const date = document.getElementById('scan-result-date').value;
+  const type = document.getElementById('scan-result-type').value || scanTxType;
 
-  if(!desc)            { showToast('Isi keterangan transaksi'); return; }
-  if(!amount || amount <= 0) { showToast('Isi jumlah yang valid'); return; }
-  if(!date)            { showToast('Pilih tanggal'); return; }
+  if (!desc) { showToast('Isi keterangan transaksi'); return; }
+  if (!amount || amount <= 0) { showToast('Isi jumlah yang valid'); return; }
+  if (!date) { showToast('Pilih tanggal'); return; }
 
   const tx = {
-    id:     crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
+    id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
     type, desc, cat,
-    icon:   cat.split(' ')[0] || '💸',
+    icon: cat.split(' ')[0] || '💸',
     amount, date,
-    time:   new Date().toTimeString().slice(0,5),
+    time: new Date().toTimeString().slice(0, 5),
     synced: false
   };
 
@@ -3010,8 +2888,21 @@ async function saveScanTx() {
   save();
   document.getElementById('scan-overlay').classList.remove('open');
   renderAll();
-  showToast('✓ Transaksi dari struk disimpan');
-  if(navigator.onLine) await syncSingleTx(tx);
+  showToast('✓ Transaksi dari scan disimpan');
+  if (navigator.onLine) await syncSingleTx(tx);
+}
+
+// ─── TUTUP MODAL SCAN (bersihkan) ────────────────────────────────────────
+function closeScanModal() {
+  document.getElementById('scan-overlay').classList.remove('open');
+  // Reset preview dan form
+  document.getElementById('scan-preview').src = '';
+  document.getElementById('scan-preview').style.display = 'none';
+  document.getElementById('scan-result-area').style.display = 'none';
+  document.getElementById('scan-analyze-btn').style.display = 'none';
+  document.getElementById('scan-upload-area').style.display = 'block';
+  document.getElementById('scan-file-camera').value = '';
+  document.getElementById('scan-file-gallery').value = '';
 }
 
 // ─── SYNC RECURRING TO SHEETS ──────────────────────────────────────────────
@@ -3057,9 +2948,7 @@ function showToast(msg) {
 initPin();
 
 // ─── FAB SAFETY NET ────────────────────────────────────────────────────────
-// Pastikan FAB selalu sesuai state screen aktif, gak peduli error di tempat lain
 function syncFabToActiveScreen() {
-  // 1. Toggle body.app-ready berdasarkan apakah #app sudah visible
   const app = document.getElementById('app');
   if(app && app.classList.contains('visible')) {
     document.body.classList.add('app-ready');
@@ -3067,7 +2956,6 @@ function syncFabToActiveScreen() {
     document.body.classList.remove('app-ready');
   }
   
-  // 2. Toggle body.modal-open kalau ada overlay yang open
   const anyOverlayOpen = !!document.querySelector('.overlay.open');
   if(anyOverlayOpen) {
     document.body.classList.add('modal-open');
@@ -3075,7 +2963,6 @@ function syncFabToActiveScreen() {
     document.body.classList.remove('modal-open');
   }
   
-  // 3. Sync class fab-hidden berdasarkan screen aktif
   const fab = document.querySelector('.fab');
   if(!fab) return;
   const active = document.querySelector('.screen.active');
@@ -3086,16 +2973,12 @@ function syncFabToActiveScreen() {
   } else {
     fab.classList.remove('fab-hidden');
   }
-  // Bersihkan inline style supaya CSS yang ambil alih
   fab.style.display = '';
 }
-// Run setiap 500ms — kalau ada yg ngacauin state FAB, langsung di-correct
 setInterval(syncFabToActiveScreen, 500);
-// Run juga pas page load
 window.addEventListener('load', syncFabToActiveScreen);
 document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
 
-// MutationObserver: respon instan saat overlay buka/tutup atau screen berubah
 (function setupFabObserver() {
   const observer = new MutationObserver(syncFabToActiveScreen);
   function startObserving() {
