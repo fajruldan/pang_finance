@@ -34,7 +34,6 @@
 }
 
 *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-/* Pastikan semua elemen inherit warna teks dari body */
 button, input, select, textarea { color: inherit; }
 html { scroll-behavior:smooth; }
 body {
@@ -47,7 +46,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle grid overlay */
 body::before {
   content: '';
   position: fixed;
@@ -83,7 +81,6 @@ body::before {
   pointer-events: all;
   transform: scale(1);
 }
-/* Staggered entrance untuk konten pin-screen */
 #pin-screen .pin-logo,
 #pin-screen .pin-title,
 #pin-screen .login-form {
@@ -95,7 +92,6 @@ body::before {
 #pin-screen.visible .pin-title   { opacity: 1; transform: translateY(0); transition-delay: .22s; }
 #pin-screen.visible .login-form  { opacity: 1; transform: translateY(0); transition-delay: .32s; }
 
-/* Spinner di tombol login saat loading */
 .login-btn.loading {
   pointer-events: none;
   opacity: .9;
@@ -115,7 +111,7 @@ body::before {
 }
 @keyframes btn-spin { to { transform: rotate(360deg); } }
 
-/* ─── AUTH TRANSITION OVERLAY (logout zoom-out + login welcome) ──── */
+/* ─── AUTH TRANSITION OVERLAY ──── */
 #auth-transition {
   position: fixed; inset: 0;
   background: var(--bg);
@@ -162,7 +158,6 @@ body::before {
   transform: translateY(0);
 }
 
-/* Checkmark untuk login (hijau) / logout (kuning) */
 .auth-trans-check {
   width: 80px; height: 80px;
   border-radius: 50%;
@@ -175,7 +170,6 @@ body::before {
   transform: scale(0);
   transition: opacity .5s cubic-bezier(.34,1.56,.64,1), transform .5s cubic-bezier(.34,1.56,.64,1);
 }
-/* Logout pakai kuning */
 #auth-transition.warning .auth-trans-check {
   background: #facc15;
   box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 0 rgba(250,204,21,.55);
@@ -216,7 +210,6 @@ body::before {
   stroke-dashoffset: 0;
 }
 
-/* App fade dengan zoom (untuk Twitter-style logout) */
 #app.zooming-out {
   animation: app-zoom-out .55s cubic-bezier(.4,0,.2,1) forwards;
 }
@@ -280,7 +273,6 @@ body::before {
 .login-btn:hover { opacity: .88; }
 .login-btn:active { transform: scale(.98); }
 
-/* Shake animation untuk error login */
 .login-form.shake { animation: login-shake .42s cubic-bezier(.36,.07,.19,.97); }
 @keyframes login-shake {
   10%, 90% { transform: translateX(-2px); }
@@ -292,7 +284,6 @@ body::before {
 
 /* ─── LAYOUT ─────────────────────────── */
 
-/* App hidden until JS unlocks it — JS sets display via class, not inline style */
 #app {
   display: none;
   min-height: 100vh;
@@ -303,13 +294,11 @@ body::before {
 }
 #app.visible { display: block; }
 
-/* Mobile defaults */
 .sidebar      { display: none; }
 .main-content { width: 100%; min-height: 100vh; padding-bottom: 0; }
 .page         { padding: 80px 16px 16px; }
 .page-title   { font-family: var(--font); font-size: 28px; font-weight: normal; margin-bottom: 18px; color: var(--text); }
 
-/* Desktop */
 @media(min-width:900px) {
   #app.visible  { display: flex; }
 
@@ -351,7 +340,6 @@ body::before {
   .main-content { flex: 1; overflow-y: auto; padding-bottom: 0; }
   .bottom-nav   { display: none !important; }
   .topbar       { display: none !important; }
-  /* FAB di desktop: dekat ke kanan content area (max 960px), bukan kanan layar */
   .fab          { left: auto !important; right: max(32px, calc((100vw - var(--sidebar) - 960px) / 2 + 32px)) !important; bottom: 32px !important; }
   .page         { padding: 32px 36px; max-width: 960px; }
   .page-title   { font-size: 26px; margin-bottom: 24px; }
@@ -420,21 +408,17 @@ body::before {
   transition: transform .25s ease, opacity .25s ease;
   z-index: 9999;
 }
-/* FAB hanya tampil kalau app sudah ke-unlock (login berhasil) */
 body.app-ready .fab { display: flex; }
 .fab:hover  { transform: scale(1.08); box-shadow: 0 8px 32px rgba(0,0,0,.5); }
 .fab:active { transform: scale(.93); }
-/* Scroll hide — temporary, dengan animasi */
 .fab.fab-scroll-hidden {
   transform: translateY(120px) scale(0.7) !important;
   opacity: 0 !important;
   pointer-events: none !important;
 }
-/* Screen-level hide — permanent di Budget/Goals/dll */
 body.app-ready .fab.fab-hidden {
   display: none !important;
 }
-/* Modal terbuka — FAB hide */
 body.modal-open .fab {
   display: none !important;
 }
@@ -639,7 +623,6 @@ pre.script-block {
 .recap-box-label { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
 .recap-box-val { font-family: var(--font-num); font-size: 18px; font-weight: 500; color: #f0f0f0 !important; }
 
-/* Donut chart container — batasi tinggi supaya tidak melar */
 .donut-wrap { position: relative; }
 .donut-wrap canvas {
   display: block;
@@ -648,14 +631,12 @@ pre.script-block {
   max-height: none !important;
 }
 
-/* 2 kolom di desktop */
 .recap-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 20px; }
 @media(min-width:900px) { .recap-grid { grid-template-columns: 1fr 1fr; gap: 20px; } }
 
 .recap-group-row { background: var(--raised) !important; }
 .recap-group-row td { font-weight:700; color:var(--sub); padding:10px 8px !important; letter-spacing:.3px; }
 
-/* ── Chip Picker ── */
 .rc-picker-wrap   { padding: 4px 0 12px; }
 .rc-picker-label  { font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; margin-bottom: 10px; }
 .rc-chips         { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -813,21 +794,17 @@ select.form-input option { background: var(--raised); }
   background: var(--raised); border: 1px solid var(--border-2);
   padding: 10px 18px; border-radius: var(--r);
   font-size: 15px; z-index: 999;
-  /* Muncul: slide down + fade in. Hilang: slide up + fade out bersamaan */
   transition: transform .3s cubic-bezier(.2,.8,.3,1), opacity .3s ease;
   box-shadow: 0 8px 24px rgba(0,0,0,.5);
   white-space: normal; max-width: calc(100vw - 40px);
   text-align: center; color: var(--text);
   pointer-events: none;
 }
-/* Saat muncul: turun ke posisi + opacity penuh */
 .toast.show {
   transform: translateX(-50%) translateY(0);
   opacity: 1;
   pointer-events: auto;
 }
-/* Saat hilang: naik + fade out — class .show dihapus, langsung balik ke state awal
-   yaitu translateY(-70px) + opacity:0, sehingga saat naik sudah transparan */
 
 @media(min-width:900px) {
   .two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
@@ -1062,7 +1039,7 @@ select.form-input option { background: var(--raised); }
   --s: -1;
   animation-delay: 1s;
 }
-@keyframes l13 {25%,100%{transform: translateX(calc(var(--s,1)*100%));}}
+@keyframes l13 {25%,100%{ transform: translateX(calc(var(--s,1)*100%)); }}
 
 /* ─── DATE INPUT DARK MODE ─── */
 :root {
@@ -1919,75 +1896,84 @@ input[type="date"].form-input:focus {
   </div>
 </div>
 
-<!-- MODAL SCAN STRUK -->
-<div class="overlay" id="scan-overlay" onclick="closeOverlay(event,'scan-overlay')">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <div class="modal-title">📸 Scan Struk / Nota</div>
+<!-- MODAL SCAN STRUK (DIPERBAIKI) -->
+<div class="overlay" id="scan-overlay" onclick="if(event.target===this) closeScanModal()">
+  <div class="modal" style="max-width:480px;padding:20px;border-radius:24px;background:var(--surface);border:1px solid var(--border);position:relative;margin:auto;top:5%;max-height:90vh;overflow-y:auto;">
+    
+    <!-- Header -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 style="font-size:18px;font-weight:700;color:var(--text);margin:0;">📸 Scan Struk / Nota</h3>
+      <button onclick="closeScanModal()" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;">✕</button>
+    </div>
 
-    <!-- Upload area -->
-    <div id="scan-upload-area" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px 0;">
-      <div style="font-size:48px;">🧾</div>
-      <div style="font-size:14px;color:var(--muted);text-align:center;">Foto atau upload gambar struk/nota belanja</div>
-      <label style="display:inline-flex;align-items:center;gap:8px;padding:12px 20px;background:var(--raised);border:1.5px dashed var(--border-2);border-radius:var(--r);cursor:pointer;font-size:14px;color:var(--sub);">
-        📁 Pilih Foto
-        <input type="file" id="scan-file" accept="image/*" capture="environment"
-          style="display:none;" onchange="handleScanFile(this)"/>
+    <!-- Area Upload (dua tombol) -->
+    <div id="scan-upload-area" style="display:flex;flex-direction:column;gap:10px;padding:10px 0;">
+      <label style="display:block;background:var(--raised);border:2px dashed var(--border);border-radius:16px;padding:20px;text-align:center;cursor:pointer;transition:.2s;">
+        <div style="font-size:32px;margin-bottom:6px;">📷</div>
+        <div style="font-weight:600;color:var(--text);">Ambil Foto (Kamera)</div>
+        <div style="font-size:13px;color:var(--muted);">Langsung buka kamera HP</div>
+        <input type="file" id="scan-file-camera" accept="image/*" capture="environment" style="display:none;" onchange="handleScanFile(this, 'camera')">
+      </label>
+
+      <label style="display:block;background:var(--raised);border:2px dashed var(--border);border-radius:16px;padding:20px;text-align:center;cursor:pointer;transition:.2s;">
+        <div style="font-size:32px;margin-bottom:6px;">🖼️</div>
+        <div style="font-weight:600;color:var(--text);">Pilih dari Galeri</div>
+        <div style="font-size:13px;color:var(--muted);">Ambil gambar yang sudah ada</div>
+        <input type="file" id="scan-file-gallery" accept="image/*" style="display:none;" onchange="handleScanFile(this, 'gallery')">
       </label>
     </div>
 
-    <!-- Preview -->
-    <img id="scan-preview" style="display:none;width:100%;border-radius:var(--r);margin-bottom:12px;max-height:200px;object-fit:contain;background:var(--raised);" alt="Preview struk"/>
+    <!-- Preview Gambar -->
+    <img id="scan-preview" style="display:none;width:100%;border-radius:16px;margin:12px 0;border:1px solid var(--border);" alt="Preview">
 
-    <!-- Tombol analisis -->
-    <button id="scan-analyze-btn" onclick="analyzeScanImage()"
-      style="display:none;width:100%;padding:12px;background:var(--sub);color:var(--bg);border:none;border-radius:var(--r);font-family:var(--font);font-size:15px;font-weight:600;cursor:pointer;margin-bottom:14px;">
-      🔍 Analisis dengan AI
+    <!-- Tombol Analisis -->
+    <button id="scan-analyze-btn" onclick="analyzeScanImage()" style="display:none;width:100%;padding:14px;background:var(--text);color:var(--bg);border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:12px;">
+      🔍 Analisis Gambar
     </button>
 
-    <!-- Hasil scan -->
-    <div id="scan-result-area" style="display:none;">
-      <div style="font-size:12px;color:var(--green);margin-bottom:10px;font-weight:600;">✓ Berhasil dianalisis — periksa dan simpan</div>
-      <div class="type-row">
-        <div class="type-btn expense on" id="scan-type-exp" onclick="setScanTxType('expense')">− Pengeluaran</div>
-        <div class="type-btn income"     id="scan-type-inc" onclick="setScanTxType('income')">+ Pemasukan</div>
+    <!-- Hasil Analisis (form) -->
+    <div id="scan-result-area" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:16px;">
+      <div style="margin-bottom:10px;">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Keterangan</label>
+        <input id="scan-result-desc" type="text" placeholder="Nama toko / deskripsi" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);">
       </div>
-      <input type="hidden" id="scan-result-type" value="expense"/>
-      <div class="form-group">
-        <label class="form-label">Keterangan</label>
-        <input class="form-input" id="scan-result-desc" placeholder="Nama transaksi"/>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Jumlah (Rp)</label>
+        <input id="scan-result-amount" type="text" inputmode="numeric" placeholder="0" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:20px;font-weight:700;text-align:right;color:var(--text);" oninput="fmtInput(this)">
       </div>
-      <div class="form-group">
-        <label class="form-label">Jumlah (Rp)</label>
-        <input type="text" class="form-input" id="scan-result-amount" placeholder="0"
-          inputmode="numeric" oninput="fmtInput(this)"
-          style="text-align:right;font-size:18px;font-weight:bold;"/>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Kategori</label>
-        <select class="form-input" id="scan-result-cat">
-          <option>🍔 Makanan</option><option>☕ Minuman</option><option>🛵 Transport</option>
-          <option>🛒 Belanja</option><option>💊 Kesehatan</option><option>🎮 Hiburan</option>
-          <option>📱 Digital & Subscription</option><option>📚 Pendidikan</option>
-          <option>🏠 Rumah</option><option>💰 Keuangan / Finansial</option>
-          <option>💼 Gaji</option><option>💸 Lainnya</option>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Kategori</label>
+        <select id="scan-result-cat" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);">
+          <option value="🍔 Makanan">🍔 Makanan</option>
+          <option value="☕ Minuman">☕ Minuman</option>
+          <option value="🛵 Transport">🛵 Transport</option>
+          <option value="🛒 Belanja">🛒 Belanja</option>
+          <option value="💊 Kesehatan">💊 Kesehatan</option>
+          <option value="🎮 Hiburan">🎮 Hiburan</option>
+          <option value="📱 Digital & Subscription">📱 Digital & Subscription</option>
+          <option value="📚 Pendidikan">📚 Pendidikan</option>
+          <option value="🏠 Rumah">🏠 Rumah</option>
+          <option value="💰 Keuangan / Finansial">💰 Keuangan / Finansial</option>
+          <option value="💼 Gaji">💼 Gaji</option>
+          <option value="💸 Lainnya" selected>💸 Lainnya</option>
         </select>
       </div>
-      <div class="form-group">
-        <label class="form-label">Tanggal</label>
-        <input class="form-input" id="scan-result-date" type="date" onclick="this.showPicker()"/>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Tanggal</label>
+        <input id="scan-result-date" type="date" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);">
       </div>
-      <div class="form-group">
-        <label class="form-label">Catatan AI</label>
-        <input class="form-input" id="scan-result-notes" placeholder="-" readonly
-          style="color:var(--muted);font-size:13px;"/>
+      <div style="margin-bottom:10px;">
+        <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Catatan (opsional)</label>
+        <input id="scan-result-notes" type="text" placeholder="Catatan kecil" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:14px;color:var(--text);">
       </div>
-      <button class="submit-btn" onclick="saveScanTx()">✓ Simpan Transaksi</button>
-      <button onclick="openScanModal()"
-        style="width:100%;padding:10px;margin-top:8px;background:none;border:1px solid var(--border);border-radius:var(--r);color:var(--muted);font-family:var(--font);font-size:14px;cursor:pointer;">
-        📸 Scan Ulang
-      </button>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <button id="scan-type-exp" class="type-btn on" onclick="setScanTxType('expense')" style="flex:1;padding:10px;border-radius:10px;border:2px solid var(--border);background:var(--raised);font-weight:600;cursor:pointer;transition:.2s;">💸 Pengeluaran</button>
+        <button id="scan-type-inc" class="type-btn" onclick="setScanTxType('income')" style="flex:1;padding:10px;border-radius:10px;border:2px solid var(--border);background:var(--raised);font-weight:600;cursor:pointer;transition:.2s;">💰 Pemasukan</button>
+      </div>
+      <input type="hidden" id="scan-result-type" value="expense">
+      <button onclick="saveScanTx()" style="width:100%;padding:14px;background:var(--green);color:#000;border:none;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;">✓ Simpan Transaksi</button>
     </div>
+
   </div>
 </div>
 
