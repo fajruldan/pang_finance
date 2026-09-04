@@ -34,6 +34,52 @@ async function saveUserGsUrl(url) {
   localStorage.setItem(FS_GK, url);
 }
 
+// ─── GS URL DISPLAY / EDIT (✅ PERBAIKAN: fungsi yang sebelumnya hilang) ────
+function initGsUrlDisplay(url) {
+  const textEl = document.getElementById('gs-url-text');
+  if(textEl) {
+    textEl.textContent = url ? url : 'Belum diatur';
+  }
+}
+
+function editGsUrl() {
+  const displayEl = document.getElementById('gs-url-display');
+  const editEl    = document.getElementById('gs-url-edit');
+  const inputEl   = document.getElementById('gs-url');
+  if(!displayEl || !editEl || !inputEl) return;
+
+  displayEl.style.display = 'none';
+  editEl.style.display    = 'block';
+
+  getUserGsUrl().then(url => { inputEl.value = url || ''; });
+
+  setTimeout(() => autoFocus(inputEl), 100);
+}
+
+async function confirmGsUrl() {
+  const inputEl = document.getElementById('gs-url');
+  if(!inputEl) return;
+  const url = inputEl.value.trim();
+
+  if(url && !url.startsWith('https://script.google.com')) {
+    showToast('URL harus dari script.google.com');
+    return;
+  }
+
+  await saveUserGsUrl(url);
+  initGsUrlDisplay(url);
+
+  document.getElementById('gs-url-display').style.display = 'flex';
+  document.getElementById('gs-url-edit').style.display     = 'none';
+
+  showToast(url ? '✓ URL Google Sheets disimpan' : 'URL dikosongkan');
+}
+
+function cancelGsUrl() {
+  document.getElementById('gs-url-display').style.display = 'flex';
+  document.getElementById('gs-url-edit').style.display     = 'none';
+}
+
 // ─── DATE HELPERS ──────────────────────────────────────────────────────────
 function localDateStr(d) {
   try {
