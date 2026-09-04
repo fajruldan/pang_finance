@@ -627,7 +627,7 @@ async function confirmDeleteTx(id) {
       await fetch(url, {
         method: 'POST',
         mode: 'cors', // ✅ Perbaikan
-        headers: { 'Content-Type': 'application/json' }, // ✅ Perbaikan
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // ✅ Perbaikan
         body: JSON.stringify({ action: 'delete_transaction', id: String(id) })
       });
       showToast('Transaksi dihapus & tersinkron ✓');
@@ -1383,7 +1383,7 @@ async function batchSyncToSheets(transactions) {
   const response = await fetch(url, {
     method: 'POST',
     mode: 'cors',          // ✅ Perbaikan
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       action: 'batch_sync',
       transactions: transactions.map(tx => ({
@@ -1420,7 +1420,7 @@ async function syncSingleTx(tx, isEdit = false) {
     const response = await fetch(url, {
       method: 'POST',
       mode: 'cors',          // ✅ Perbaikan
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: isEdit ? 'update_transaction' : 'add_transaction',
         id: tx.id,
@@ -1570,7 +1570,7 @@ async function syncGoalsToSheets() {
     await fetch(url, {
       method: 'POST',
       mode: 'cors',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'save_all_goals', goals: state.goals })
     });
   } catch(e) {
@@ -1585,7 +1585,7 @@ async function syncBudgetsToSheets() {
     await fetch(url, {
       method: 'POST',
       mode: 'cors',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'save_all_budgets', budgets: state.budgets })
     });
   } catch(e) {
@@ -1618,7 +1618,7 @@ async function formatSheet() {
     await fetch(url,{
       method:'POST',
       mode:'cors',
-      headers:{'Content-Type':'application/json'},
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
       body:JSON.stringify({action:'format_sheet'})
     });
     showToast('✓ Sheet berhasil dirapikan!');
@@ -2991,7 +2991,7 @@ async function syncRecurringToSheets() {
     await fetch(url, {
       method: 'POST',
       mode: 'cors',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'save_all_recurring',
         recurring: (state.recurring || []).map(r => ({
