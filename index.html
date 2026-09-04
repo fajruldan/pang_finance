@@ -681,9 +681,24 @@ pre.script-block {
 .filter-pill:hover:not(.active) { border-color: var(--border-2); color: var(--sub); }
 
 /* ─── OFFLINE BAR ────────────────────── */
-.offline-bar { background: rgba(251,191,36,.07); border-bottom: 1px solid rgba(251,191,36,.15); padding: 6px 20px; font-size: 13px; color: var(--amber); text-align: center; display: none; }
-.offline-bar.show { display: block; }
-
+.offline-bar {
+  background: rgba(251,191,36,.08);
+  border: 1px solid rgba(251,191,36,.2);
+  border-radius: var(--r);
+  padding: 12px 16px;
+  margin: 12px 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--amber);
+  display: none;
+}
+.offline-bar.show {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+  
 /* ─── SYNC BADGE ─────────────────────── */
 .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
 .sync-dot.offline { background: var(--amber); }
