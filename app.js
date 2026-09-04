@@ -34,11 +34,12 @@ async function saveUserGsUrl(url) {
   localStorage.setItem(FS_GK, url);
 }
 
-// ─── GS URL DISPLAY / EDIT (✅ PERBAIKAN: fungsi yang sebelumnya hilang) ────
+// ─── GS URL DISPLAY / EDIT (✅ PERBAIKAN) ────────────────────────────────
 function initGsUrlDisplay(url) {
   const textEl = document.getElementById('gs-url-text');
-  if(textEl) {
-    textEl.textContent = url ? url : 'Belum diatur';
+  if (textEl) {
+    // Tampilkan status, bukan URL mentah
+    textEl.textContent = url ? '✓ URL sudah diatur' : 'Belum diatur';
   }
 }
 
@@ -46,33 +47,51 @@ function editGsUrl() {
   const displayEl = document.getElementById('gs-url-display');
   const editEl    = document.getElementById('gs-url-edit');
   const inputEl   = document.getElementById('gs-url');
-  if(!displayEl || !editEl || !inputEl) return;
+  if (!displayEl || !editEl || !inputEl) return;
 
   displayEl.style.display = 'none';
   editEl.style.display    = 'block';
 
-  getUserGsUrl().then(url => { inputEl.value = url || ''; });
+  // Input dikosongkan — tidak menampilkan URL lama
+  inputEl.value = '';
+  inputEl.placeholder = 'Masukkan URL baru (kosongkan jika tidak ingin mengubah)';
 
   setTimeout(() => autoFocus(inputEl), 100);
 }
 
 async function confirmGsUrl() {
   const inputEl = document.getElementById('gs-url');
-  if(!inputEl) return;
+  if (!inputEl) return;
   const url = inputEl.value.trim();
 
-  if(url && !url.startsWith('https://script.google.com')) {
+  // Ambil URL lama untuk referensi
+  const oldUrl = await getUserGsUrl();
+
+  // Jika input kosong → pertahankan URL lama, jangan hapus
+  if (!url) {
+    initGsUrlDisplay(oldUrl);
+
+    document.getElementById('gs-url-display').style.display = 'flex';
+    document.getElementById('gs-url-edit').style.display     = 'none';
+
+    showToast('URL tidak diubah');
+    return;
+  }
+
+  // Validasi URL
+  if (!url.startsWith('https://script.google.com')) {
     showToast('URL harus dari script.google.com');
     return;
   }
 
+  // Simpan URL baru
   await saveUserGsUrl(url);
   initGsUrlDisplay(url);
 
   document.getElementById('gs-url-display').style.display = 'flex';
   document.getElementById('gs-url-edit').style.display     = 'none';
 
-  showToast(url ? '✓ URL Google Sheets disimpan' : 'URL dikosongkan');
+  showToast('✓ URL Google Sheets disimpan');
 }
 
 function cancelGsUrl() {
@@ -626,8 +645,8 @@ async function confirmDeleteTx(id) {
     try {
       await fetch(url, {
         method: 'POST',
-        mode: 'cors', // ✅ Perbaikan
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // ✅ Perbaikan
+        mode: 'cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action: 'delete_transaction', id: String(id) })
       });
       showToast('Transaksi dihapus & tersinkron ✓');
@@ -1382,7 +1401,7 @@ async function batchSyncToSheets(transactions) {
 
   const response = await fetch(url, {
     method: 'POST',
-    mode: 'cors',          // ✅ Perbaikan
+    mode: 'cors',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({
       action: 'batch_sync',
@@ -1411,7 +1430,7 @@ async function batchSyncToSheets(transactions) {
   return result;
 }
 
-// ✅ Perbaikan: syncSingleTx (CORS + JSON + error handling jelas)
+// ✅ syncSingleTx (CORS + JSON)
 async function syncSingleTx(tx, isEdit = false) {
   const url = await getUserGsUrl();
   if (!url) return;
@@ -1419,7 +1438,7 @@ async function syncSingleTx(tx, isEdit = false) {
   try {
     const response = await fetch(url, {
       method: 'POST',
-      mode: 'cors',          // ✅ Perbaikan
+      mode: 'cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: isEdit ? 'update_transaction' : 'add_transaction',
@@ -1454,7 +1473,7 @@ async function syncSingleTx(tx, isEdit = false) {
   }
 }
 
-// ✅ Perbaikan: manualSync (pakai BATCH, bukan loop satu-satu)
+// ✅ manualSync (pakai BATCH)
 async function manualSync() {
   const url = await getUserGsUrl();
   if (!url) { showToast('Belum ada URL Script di Pengaturan'); return; }
@@ -1495,14 +1514,14 @@ function dedupTransaksi(txs) {
   });
 }
 
-// ✅ Perbaikan: loadFromSheets (sudah pakai default CORS, tapi ditambah error handling)
+// ✅ loadFromSheets (sudah pakai default CORS)
 async function loadFromSheets() {
   const url = await getUserGsUrl();
   if (!url || !navigator.onLine) return;
   showToast('☁️ Memuat data dari Sheets...');
   updateSyncUI('syncing');
   try {
-    const response = await fetch(url + '?action=get_all'); // default mode: cors
+    const response = await fetch(url + '?action=get_all');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
 
@@ -1563,7 +1582,7 @@ function sanitizeDate(raw) {
   return todayStr();
 }
 
-// ✅ Perbaikan: syncGoalsToSheets (CORS + JSON)
+// ✅ syncGoalsToSheets (CORS + JSON)
 async function syncGoalsToSheets() {
   const url=await getUserGsUrl(); if(!url) return;
   try {
@@ -1578,7 +1597,7 @@ async function syncGoalsToSheets() {
   }
 }
 
-// ✅ Perbaikan: syncBudgetsToSheets (CORS + JSON)
+// ✅ syncBudgetsToSheets (CORS + JSON)
 async function syncBudgetsToSheets() {
   const url=await getUserGsUrl(); if(!url) return;
   try {
@@ -1593,13 +1612,13 @@ async function syncBudgetsToSheets() {
   }
 }
 
-// ✅ Perbaikan: testConnection (CORS)
+// ✅ testConnection (CORS)
 async function testConnection() {
   const url=await getUserGsUrl();
   if(!url){showToast('Belum ada URL');return;}
   showToast('Mengecek koneksi...');
   try {
-    const response=await fetch(url+'?action=get_transactions'); // default cors
+    const response=await fetch(url+'?action=get_transactions');
     if(response.ok) {
       const data = await response.json();
       showToast('✓ Koneksi berhasil! ' + (data.transactions?.length || 0) + ' transaksi di server');
@@ -1609,7 +1628,7 @@ async function testConnection() {
   } catch(e){showToast('Gagal: '+e.message);}
 }
 
-// ✅ Perbaikan: formatSheet (CORS)
+// ✅ formatSheet (CORS)
 async function formatSheet() {
   const url=await getUserGsUrl();
   if(!url){showToast('URL Sheets belum diatur');return;}
