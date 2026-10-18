@@ -1296,6 +1296,7 @@ function openEditTx(id) {
   const tx = state.transactions.find(t => t && String(t.id) === String(id));
   if(!tx) return;
   editingTxId = id;
+  renderDrafts();
   const inp = document.getElementById('tx-amount-input');
   const num = Number(tx.amount) || 0;
   if(inp) { inp.value = num > 0 ? num.toLocaleString('id-ID') : ''; inp.dataset.raw = num; }
@@ -1326,6 +1327,7 @@ function closeEditMode() {
 function formatAmountInput(el) { fmtInput(el); document.getElementById('tx-amount').value = el.dataset.raw; }
 function openModal() {
   editingTxId = null;
+  renderDrafts();
   const titleEl = document.getElementById('modal-title-tx');
   if(titleEl) titleEl.textContent = 'Transaksi Baru';
   const inp=document.getElementById('tx-amount-input');
@@ -1344,12 +1346,101 @@ function setTxType(t){
   document.getElementById('tb-inc')?.classList.toggle('on',t==='income');
 }
 
+// ─── TAMBAH BERUNTUN (daftar sementara, baru disimpan saat tekan Simpan) ───
+let txDrafts = [];
+
+function addDraftTx() {
+  const amount=getRaw('tx-amount-input');
+  const desc=document.getElementById('tx-desc').value.trim();
+  const cat=document.getElementById('tx-cat').value;
+  const icon=cat.split(' ')[0]||'💸';
+  const date=document.getElementById('tx-date').value;
+  if(!amount||amount<=0){showToast('Masukkan jumlah yang valid');return;}
+  if(!desc){showToast('Masukkan keterangan');return;}
+  if(!date){showToast('Pilih tanggal transaksi');return;}
+  txDrafts.push({type:txType,desc,cat,icon,amount,date});
+  const inp=document.getElementById('tx-amount-input');
+  if(inp){inp.value='';inp.dataset.raw=0;}
+  document.getElementById('tx-amount').value='';
+  document.getElementById('tx-desc').value='';
+  renderDrafts();
+  autoFocus(inp);
+}
+
+function removeDraftTx(i) {
+  txDrafts.splice(i,1);
+  renderDrafts();
+}
+
+function renderDrafts() {
+  const box=document.getElementById('tx-drafts');
+  const addBtn=document.getElementById('tx-add-btn');
+  const saveBtn=document.getElementById('tx-save-btn');
+  const editing=!!editingTxId;
+  if(addBtn) addBtn.style.display = editing ? 'none' : '';
+  if(saveBtn) saveBtn.textContent = (!editing && txDrafts.length) ? 'Simpan Semua' : 'Simpan';
+  if(!box) return;
+  box.textContent='';
+  if(editing || !txDrafts.length){ box.style.display='none'; return; }
+  box.style.display='block';
+  let net=0;
+  txDrafts.forEach((d,i)=>{
+    const sign = d.type==='income' ? 1 : -1;
+    net += sign*d.amount;
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;';
+    const ic=document.createElement('span'); ic.textContent=d.icon;
+    const nm=document.createElement('span'); nm.textContent=d.desc;
+    nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    const am=document.createElement('span'); am.textContent=(sign>0?'+':'−')+fmt(d.amount);
+    am.style.cssText='font-weight:600;color:'+(sign>0?'var(--green)':'var(--red)')+';';
+    const del=document.createElement('button'); del.textContent='✕';
+    del.style.cssText='background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px;';
+    del.onclick=()=>removeDraftTx(i);
+    row.append(ic,nm,am,del);
+    box.appendChild(row);
+  });
+  const tot=document.createElement('div');
+  tot.style.cssText='display:flex;justify-content:space-between;padding:10px 0 2px;font-size:14px;color:var(--sub);';
+  const l=document.createElement('span'); l.textContent=txDrafts.length+' transaksi';
+  const r=document.createElement('b'); r.textContent='Total '+(net<0?'−':'+')+fmt(net);
+  r.style.color = net<0 ? 'var(--red)' : 'var(--green)';
+  tot.append(l,r);
+  box.appendChild(tot);
+}
+
+// Simpan semua isi daftar sekaligus (final)
+async function commitTxDrafts() {
+  const time=new Date().toTimeString().slice(0,5);
+  const created=txDrafts.map((d,i)=>({
+    id: crypto.randomUUID ? crypto.randomUUID() : (Date.now()+'_'+i),
+    type:d.type, desc:d.desc, cat:d.cat, icon:d.icon,
+    amount:d.amount, date:d.date, time, synced:false
+  }));
+  created.forEach(tx=>state.transactions.unshift(tx));
+  save();
+  txDrafts=[];
+  document.getElementById('tx-overlay').classList.remove('open');
+  const amountInp=document.getElementById('tx-amount-input');
+  if(amountInp){amountInp.value='';amountInp.dataset.raw=0;}
+  document.getElementById('tx-amount').value='';
+  document.getElementById('tx-desc').value='';
+  document.getElementById('tx-date').value=todayStr();
+  renderDrafts();
+  renderAll();   // total & saldo dihitung ulang otomatis
+  const n=created.length;
+  showToast((n>1 ? n+' transaksi disimpan' : 'Disimpan')+(navigator.onLine?' — menyinkron...':' — sync saat online'));
+  if(navigator.onLine) { for(const tx of created) await syncSingleTx(tx); }
+}
+
 async function saveTx() {
   const amount=getRaw('tx-amount-input');
   const desc=document.getElementById('tx-desc').value.trim();
   const cat=document.getElementById('tx-cat').value;
   const icon=cat.split(' ')[0]||'💸';
   const txDateVal=document.getElementById('tx-date').value;
+  // Form kosong tapi ada daftar tambahan → simpan daftar saja
+  if(!editingTxId && txDrafts.length && !amount && !desc){ return commitTxDrafts(); }
   if(!amount||amount<=0){showToast('Masukkan jumlah yang valid');return;}
   if(!desc){showToast('Masukkan keterangan');return;}
   if(!txDateVal){showToast('Pilih tanggal transaksi');return;}
@@ -1375,20 +1466,9 @@ async function saveTx() {
     return;
   }
 
-  const tx={id:crypto.randomUUID?crypto.randomUUID():Date.now().toString(),
-    type:txType,desc,cat,icon,amount,date:txDateVal,
-    time:now.toTimeString().slice(0,5),synced:false};
-  state.transactions.unshift(tx);
-  save();
-  document.getElementById('tx-overlay').classList.remove('open');
-  const amountInp = document.getElementById('tx-amount-input');
-  if(amountInp) amountInp.value='';
-  document.getElementById('tx-amount').value='';
-  document.getElementById('tx-desc').value='';
-  document.getElementById('tx-date').value=todayStr();
-  renderAll();
-  showToast('Disimpan'+(navigator.onLine?' — menyinkron...':' — sync saat online'));
-  if(navigator.onLine) await syncSingleTx(tx);
+  // Isi form yang sedang terbuka ikut masuk daftar, lalu semuanya disimpan
+  txDrafts.push({type:txType,desc,cat,icon,amount,date:txDateVal});
+  return commitTxDrafts();
 }
 
 // ─── ✅ PERBAIKAN: SYNC FUNCTIONS (CORS + BATCH) ──────────────────────────
