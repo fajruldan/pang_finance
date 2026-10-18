@@ -1798,7 +1798,11 @@ input[type="date"].form-input:focus {
       <label class="form-label">Tanggal</label>
       <input class="form-input" id="tx-date" type="date" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
     </div>
-    <button class="submit-btn" onclick="saveTx()">Simpan</button>
+    <!-- Daftar transaksi yang sudah ditambahkan tapi belum disimpan -->
+    <div id="tx-drafts" style="display:none;margin-top:6px;"></div>
+    <button class="submit-btn" id="tx-add-btn" onclick="addDraftTx()"
+      style="background:var(--raised);color:var(--text);border:1.5px solid var(--border-2);">+ Tambah</button>
+    <button class="submit-btn" id="tx-save-btn" onclick="saveTx()">Simpan</button>
   </div>
 </div>
 
