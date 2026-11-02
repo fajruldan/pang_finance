@@ -1758,10 +1758,15 @@ input[type="date"].form-input:focus {
 <button class="fab" onclick="openModal()">+</button>
 
 <!-- MODAL TRANSAKSI -->
-<div class="overlay" id="tx-overlay" onclick="if(event.target===this){this.classList.remove('open');closeEditMode();}">
+<!-- Tidak ditutup lewat klik di luar modal: hanya lewat Simpan atau tombol ✕ -->
+<div class="overlay" id="tx-overlay">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title" id="modal-title-tx">Transaksi Baru</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
+      <div class="modal-title" id="modal-title-tx" style="margin-bottom:0;">Transaksi Baru</div>
+      <button type="button" onclick="closeTxModal()" aria-label="Tutup"
+        style="background:none;border:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;padding:4px 8px;">✕</button>
+    </div>
     <div class="type-row">
       <div class="type-btn expense on" id="tb-exp" onclick="setTxType('expense')">− Pengeluaran</div>
       <div class="type-btn income"     id="tb-inc" onclick="setTxType('income')">+ Pemasukan</div>
