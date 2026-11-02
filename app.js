@@ -2417,8 +2417,9 @@ async function doExportCSV() {
   showToast('✓ Excel berhasil diunduh 🔽');
 }
 
-function clearData() {
-  if(!confirm('Hapus semua data? Tidak bisa dikembalikan.')) return;
+async function clearData() {
+  const yes = await askConfirm({ title:'Hapus semua data?', message:'Tidak bisa dikembalikan.', okText:'Hapus', cancelText:'Batal', danger:true });
+  if(!yes) return;
   state.transactions=[]; save(); renderAll(); showToast('Semua data dihapus');
 }
 
@@ -3268,14 +3269,88 @@ function restoreTxModal() {
 })();
 
 
+// Dialog konfirmasi bertema aplikasi (pengganti confirm() bawaan browser)
+function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelText = 'Batal', danger = false } = {}) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.style.zIndex = '2000';
+    ov.setAttribute('role', 'alertdialog');
+    ov.setAttribute('aria-modal', 'true');
+
+    const box = document.createElement('div');
+    box.className = 'modal';
+    box.style.maxWidth = '360px';
+    box.style.paddingBottom = '20px';
+
+    const t = document.createElement('div');
+    t.className = 'modal-title';
+    t.style.marginBottom = '8px';
+    t.textContent = title;
+
+    const m = document.createElement('div');
+    m.style.cssText = 'font-size:16px;color:var(--sub);line-height:1.5;margin-bottom:18px;';
+    m.textContent = message;
+
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:10px;';
+
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'submit-btn';
+    cancel.textContent = cancelText;
+    cancel.style.cssText = 'margin-top:0;background:var(--raised);color:var(--text);border:1.5px solid var(--border-2);';
+
+    const ok = document.createElement('button');
+    ok.type = 'button';
+    ok.className = 'submit-btn';
+    ok.textContent = okText;
+    ok.style.marginTop = '0';
+    if (danger) ok.style.cssText += 'background:var(--red);color:#000;';
+
+    row.append(cancel, ok);
+    box.append(t, m, row);
+    ov.appendChild(box);
+    document.body.appendChild(ov);
+
+    let done = false;
+    const finish = val => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      ov.classList.remove('open');
+      setTimeout(() => ov.remove(), 250);
+      resolve(val);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    cancel.onclick = () => finish(false);
+    ok.onclick     = () => finish(true);
+    ov.addEventListener('click', e => { if (e.target === ov) finish(false); });
+
+    requestAnimationFrame(() => { ov.classList.add('open'); (danger ? cancel : ok).focus(); });
+  });
+}
+
 // Tutup modal transaksi secara sengaja (tombol ✕). Klik di luar modal tidak menutup lagi.
-function closeTxModal() {
+async function closeTxModal() {
   const hasInput = !editingTxId && (
     (document.getElementById('tx-amount-input')?.value || '').trim() ||
     (document.getElementById('tx-desc')?.value || '').trim() ||
     (typeof txDrafts !== 'undefined' && txDrafts.length)
   );
-  if (hasInput && !confirm('Data yang belum disimpan akan hilang. Tutup?')) return;
+  if (hasInput) {
+    const yes = await askConfirm({
+      title: 'Tutup form?',
+      message: 'Data yang belum disimpan akan hilang.',
+      okText: 'Tutup',
+      cancelText: 'Lanjut isi',
+      danger: true
+    });
+    if (!yes) return;
+  }
   document.getElementById('tx-overlay').classList.remove('open');
   if (typeof txDrafts !== 'undefined') { txDrafts = []; renderDrafts(); }
   closeEditMode();
