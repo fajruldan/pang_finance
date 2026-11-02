@@ -3286,6 +3286,7 @@ function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelT
     const t = document.createElement('div');
     t.className = 'modal-title';
     t.style.marginBottom = '8px';
+    t.style.textAlign = 'center';
     t.textContent = title;
 
     const m = document.createElement('div');
