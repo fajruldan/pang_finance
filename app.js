@@ -3343,7 +3343,7 @@ async function closeTxModal() {
   );
   if (hasInput) {
     const yes = await askConfirm({
-      title: 'Tutup form?',
+      title: 'Tutup transaksi?',
       message: 'Data yang belum disimpan akan hilang.',
       okText: 'Tutup',
       cancelText: 'Lanjut isi',
