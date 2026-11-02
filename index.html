@@ -340,8 +340,10 @@ body::before {
   .main-content { flex: 1; overflow-y: auto; padding-bottom: 0; }
   .bottom-nav   { display: none !important; }
   .topbar       { display: none !important; }
-  .fab          { left: auto !important; right: max(32px, calc((100vw - var(--sidebar) - 960px) / 2 + 32px)) !important; bottom: 32px !important; }
-  .page         { padding: 32px 36px; max-width: 960px; }
+  /* Tombol + : nempel di sisi kanan kolom konten (atau tepi layar kalau layar sempit),
+     dan konten diberi ruang kosong di kanan supaya tidak berdempetan dengan tombol */
+  .fab          { left: min(calc(100vw - 80px), calc(var(--sidebar) + 984px)) !important; right: auto !important; bottom: 32px !important; }
+  .page         { padding: 32px clamp(36px, calc(1304px - 100vw), 104px) 32px 36px; max-width: 960px; }
   .page-title   { font-size: 26px; margin-bottom: 24px; }
 
   .two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
