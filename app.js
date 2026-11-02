@@ -279,6 +279,7 @@ function doLogout() {
 
     if(window._fbSignOut) window._fbSignOut();
     localStorage.removeItem('xdape_last_screen');
+    try { sessionStorage.removeItem('xdape_tx_modal_draft'); } catch(e) {}
     document.getElementById('login-user').value = '';
     document.getElementById('login-pass').value = '';
     document.getElementById('login-error').textContent = '';
@@ -329,6 +330,7 @@ let currentChartPeriod = 'week';
 
 async function bootApp() {
   load();
+  applyScreenEarly();   // langsung tampilkan tab terakhir, tanpa kedip ke Beranda
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
 
@@ -361,6 +363,7 @@ async function bootApp() {
 
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
   goScreen(lastScreen);
+  restoreTxModal();     // kalau sebelum refresh sedang input transaksi, buka lagi
 
   setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
@@ -1411,6 +1414,7 @@ function renderDrafts() {
 
 // Simpan semua isi daftar sekaligus (final)
 async function commitTxDrafts() {
+  const keepScreen = getActiveScreenName();
   const time=new Date().toTimeString().slice(0,5);
   const created=txDrafts.map((d,i)=>({
     id: crypto.randomUUID ? crypto.randomUUID() : (Date.now()+'_'+i),
@@ -1428,12 +1432,14 @@ async function commitTxDrafts() {
   document.getElementById('tx-date').value=todayStr();
   renderDrafts();
   renderAll();   // total & saldo dihitung ulang otomatis
+  stayOnScreen(keepScreen);
   const n=created.length;
   showToast((n>1 ? n+' transaksi disimpan' : 'Disimpan')+(navigator.onLine?' — menyinkron...':' — sync saat online'));
   if(navigator.onLine) { for(const tx of created) await syncSingleTx(tx); }
 }
 
 async function saveTx() {
+  const keepScreen = getActiveScreenName();
   const amount=getRaw('tx-amount-input');
   const desc=document.getElementById('tx-desc').value.trim();
   const cat=document.getElementById('tx-cat').value;
@@ -1460,6 +1466,7 @@ async function saveTx() {
       document.getElementById('tx-overlay').classList.remove('open');
       closeEditMode();
       renderAll();
+      stayOnScreen(keepScreen);
       showToast('Transaksi diperbarui');
       if(navigator.onLine) await syncSingleTx(updated, true);
     }
@@ -3173,4 +3180,85 @@ document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
   } else {
     startObserving();
   }
+})();
+
+
+// ─── TAB & MODAL INPUT: TETAP DI TEMPAT (setelah simpan & setelah refresh) ──
+const LAST_SCREEN_KEY = 'xdape_last_screen';
+const TX_DRAFT_KEY    = 'xdape_tx_modal_draft';
+const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','settings'];
+
+function getActiveScreenName() {
+  const a = document.querySelector('.screen.active');
+  return a ? a.id.replace('screen-', '') : (localStorage.getItem(LAST_SCREEN_KEY) || 'home');
+}
+
+// Kalau karena sebab apa pun tab berubah, kembalikan ke tab semula
+function stayOnScreen(name) {
+  if (name && getActiveScreenName() !== name) {
+    const y = window.scrollY;
+    goScreen(name);
+    window.scrollTo(0, y);
+  }
+}
+
+// Hanya ganti class (cepat, sinkron) supaya setelah refresh tidak sempat kedip ke Beranda
+function applyScreenEarly() {
+  let name = localStorage.getItem(LAST_SCREEN_KEY) || 'home';
+  if (!VALID_SCREENS.includes(name)) name = 'home';
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name)?.classList.add('active');
+  VALID_SCREENS.forEach(n => {
+    document.getElementById('snav-' + n)?.classList.toggle('active', n === name);
+    document.getElementById('mnav-' + n)?.classList.toggle('active', n === name);
+  });
+}
+
+// Simpan isi form transaksi baru selagi modal terbuka
+function saveTxModalDraft() {
+  const ov = document.getElementById('tx-overlay');
+  if (!ov || !ov.classList.contains('open') || editingTxId) return;
+  try {
+    sessionStorage.setItem(TX_DRAFT_KEY, JSON.stringify({
+      type:   txType,
+      amount: document.getElementById('tx-amount-input')?.value || '',
+      raw:    document.getElementById('tx-amount')?.value || '',
+      desc:   document.getElementById('tx-desc')?.value || '',
+      cat:    document.getElementById('tx-cat')?.value || '',
+      date:   document.getElementById('tx-date')?.value || ''
+    }));
+  } catch (e) {}
+}
+
+function clearTxModalDraft() {
+  try { sessionStorage.removeItem(TX_DRAFT_KEY); } catch (e) {}
+}
+
+// Dipanggil sekali setelah app siap: buka lagi modal Pengeluaran/Pemasukan kalau tadi sedang terbuka
+function restoreTxModal() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem(TX_DRAFT_KEY) || 'null'); } catch (e) {}
+  if (!d) return;
+  openModal();                                   // reset + buka modal
+  setTxType(d.type === 'income' ? 'income' : 'expense');
+  const amt = document.getElementById('tx-amount-input');
+  if (amt && d.amount) { amt.value = d.amount; if (typeof fmtInput === 'function') fmtInput(amt); }
+  const raw = document.getElementById('tx-amount');
+  if (raw && d.raw) raw.value = d.raw;
+  if (d.desc) document.getElementById('tx-desc').value = d.desc;
+  if (d.cat)  document.getElementById('tx-cat').value  = d.cat;
+  if (d.date) document.getElementById('tx-date').value = d.date;
+}
+
+(function watchTxModal() {
+  const ov = document.getElementById('tx-overlay');
+  if (!ov) return;
+  // Modal dibuka → simpan; modal ditutup (simpan/batal) → hapus draft
+  new MutationObserver(() => {
+    if (ov.classList.contains('open')) saveTxModalDraft();
+    else clearTxModalDraft();
+  }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+  // Setiap ketikan / pilihan ikut tersimpan
+  ['input', 'change'].forEach(ev => ov.addEventListener(ev, saveTxModalDraft));
+  ov.addEventListener('click', e => { if (e.target.closest('.type-btn')) saveTxModalDraft(); });
 })();
