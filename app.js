@@ -3262,3 +3262,17 @@ function restoreTxModal() {
   ['input', 'change'].forEach(ev => ov.addEventListener(ev, saveTxModalDraft));
   ov.addEventListener('click', e => { if (e.target.closest('.type-btn')) saveTxModalDraft(); });
 })();
+
+
+// Tutup modal transaksi secara sengaja (tombol ✕). Klik di luar modal tidak menutup lagi.
+function closeTxModal() {
+  const hasInput = !editingTxId && (
+    (document.getElementById('tx-amount-input')?.value || '').trim() ||
+    (document.getElementById('tx-desc')?.value || '').trim() ||
+    (typeof txDrafts !== 'undefined' && txDrafts.length)
+  );
+  if (hasInput && !confirm('Data yang belum disimpan akan hilang. Tutup?')) return;
+  document.getElementById('tx-overlay').classList.remove('open');
+  if (typeof txDrafts !== 'undefined') { txDrafts = []; renderDrafts(); }
+  closeEditMode();
+}
