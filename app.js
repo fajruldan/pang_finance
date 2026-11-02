@@ -1367,12 +1367,14 @@ function addDraftTx() {
   document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
   renderDrafts();
+  saveTxModalDraft();
   autoFocus(inp);
 }
 
 function removeDraftTx(i) {
   txDrafts.splice(i,1);
   renderDrafts();
+  saveTxModalDraft();
 }
 
 function renderDrafts() {
@@ -3225,7 +3227,8 @@ function saveTxModalDraft() {
       raw:    document.getElementById('tx-amount')?.value || '',
       desc:   document.getElementById('tx-desc')?.value || '',
       cat:    document.getElementById('tx-cat')?.value || '',
-      date:   document.getElementById('tx-date')?.value || ''
+      date:   document.getElementById('tx-date')?.value || '',
+      drafts: txDrafts
     }));
   } catch (e) {}
 }
@@ -3239,6 +3242,7 @@ function restoreTxModal() {
   let d = null;
   try { d = JSON.parse(sessionStorage.getItem(TX_DRAFT_KEY) || 'null'); } catch (e) {}
   if (!d) return;
+  txDrafts = Array.isArray(d.drafts) ? d.drafts : [];
   openModal();                                   // reset + buka modal
   setTxType(d.type === 'income' ? 'income' : 'expense');
   const amt = document.getElementById('tx-amount-input');
