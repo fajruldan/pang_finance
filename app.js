@@ -2265,25 +2265,278 @@ function exportCSVPlain() {
   showToast('✓ CSV berhasil diunduh');
 }
 
+// ─── EXPORT JSON (format backup Ollo v3) ───────────────────────────────────
+// Struktur mengikuti file ollo_backup_v3_*.json. Hash manifest dihitung sama seperti Ollo:
+// sha256 dari JSON kompak, key terurut, array tetap urut, angka desimal (double) ditulis "123.0".
+const OLLO_CATEGORIES = [{"id":1,"externalId":"food","name":"Food & Drink","iconPath":"fastfood","type":"expense","colorValue":-26624,"sortOrder":0,"subCategories":[{"id":"breakfast","name":"Breakfast","iconPath":"bakery_dining"},{"id":"lunch","name":"Lunch","iconPath":"lunch_dining"},{"id":"dinner","name":"Dinner","iconPath":"dinner_dining"},{"id":"eateries","name":"Eateries","iconPath":"restaurant"},{"id":"snacks","name":"Snacks","iconPath":"icecream"},{"id":"drinks","name":"Drinks","iconPath":"coffee"},{"id":"groceries","name":"Groceries","iconPath":"local_grocery_store"},{"id":"delivery","name":"Delivery","iconPath":"delivery_dining"},{"id":"alcohol","name":"Alcohol","iconPath":"liquor"},{"id":"fruits","name":"Fruits","iconPath":"apple"},{"id":"coffee","name":"Coffee","iconPath":"coffee"},{"id":"street_food","name":"Street Food","iconPath":"storefront"}]},{"id":2,"externalId":"transport","name":"Transport","iconPath":"directions_bus","type":"expense","colorValue":-10011977,"sortOrder":1,"subCategories":[{"id":"bus","name":"Bus","iconPath":"directions_bus"},{"id":"train","name":"Train","iconPath":"train"},{"id":"taxi","name":"Taxi","iconPath":"local_taxi"},{"id":"fuel","name":"Fuel","iconPath":"local_gas_station"},{"id":"parking","name":"Parking","iconPath":"local_parking"},{"id":"maintenance","name":"Maintenance","iconPath":"car_repair"},{"id":"insurance","name":"Insurance","iconPath":"security"},{"id":"toll","name":"Toll","iconPath":"toll"},{"id":"online_transport","name":"Online Transport","iconPath":"two_wheeler"},{"id":"flight","name":"Flight","iconPath":"flight_takeoff"}]},{"id":3,"externalId":"shopping","name":"Shopping","iconPath":"shopping_bag","type":"expense","colorValue":-16537100,"sortOrder":2,"subCategories":[{"id":"clothes","name":"Clothes","iconPath":"checkroom"},{"id":"electronics","name":"Electronics","iconPath":"devices"},{"id":"home","name":"Home","iconPath":"home"},{"id":"beauty","name":"Beauty","iconPath":"face"},{"id":"gifts","name":"Gifts","iconPath":"card_giftcard"},{"id":"software","name":"Software","iconPath":"developer_board"},{"id":"tools","name":"Tools","iconPath":"build"},{"id":"shoes","name":"Shoes","iconPath":"snowshoeing"},{"id":"online_shopping","name":"Online Shopping","iconPath":"shopping_cart"},{"id":"skincare","name":"Skincare","iconPath":"face_retouching_natural"}]},{"id":4,"externalId":"housing","name":"Housing","iconPath":"house","type":"expense","colorValue":-12627531,"sortOrder":3,"subCategories":[{"id":"rent","name":"Rent","iconPath":"real_estate_agent"},{"id":"mortgage","name":"Mortgage","iconPath":"account_balance"},{"id":"utilities","name":"Utilities","iconPath":"lightbulb"},{"id":"internet","name":"Internet","iconPath":"wifi"},{"id":"maintenance","name":"Maintenance","iconPath":"plumbing"},{"id":"furniture","name":"Furniture","iconPath":"chair"},{"id":"services","name":"Services","iconPath":"cleaning_services"},{"id":"laundry","name":"Laundry","iconPath":"local_laundry_service"},{"id":"pulsa_and_data","name":"Pulsa & Data","iconPath":"signal_cellular_alt"},{"id":"electricity","name":"Electricity","iconPath":"electric_bolt"},{"id":"cleaning_supplies","name":"Cleaning Supplies","iconPath":"cleaning_services"}]},{"id":5,"externalId":"entertainment","name":"Entertainment","iconPath":"movie","type":"expense","colorValue":-3285959,"sortOrder":4,"subCategories":[{"id":"movies","name":"Movies","iconPath":"movie"},{"id":"games","name":"Games","iconPath":"sports_esports"},{"id":"streaming","name":"Streaming","iconPath":"live_tv"},{"id":"events","name":"Events","iconPath":"event_seat"},{"id":"hobbies","name":"Hobbies","iconPath":"palette"},{"id":"travel","name":"Travel","iconPath":"flight"},{"id":"music","name":"Music","iconPath":"music_note"}]},{"id":6,"externalId":"health","name":"Health","iconPath":"medical_services","type":"expense","colorValue":-11751600,"sortOrder":5,"subCategories":[{"id":"doctor","name":"Doctor","iconPath":"medical_services"},{"id":"pharmacy","name":"Pharmacy","iconPath":"local_pharmacy"},{"id":"gym","name":"Gym","iconPath":"fitness_center"},{"id":"insurance","name":"Insurance","iconPath":"health_and_safety"},{"id":"mental_health","name":"Mental Health","iconPath":"self_improvement"},{"id":"sports","name":"Sports","iconPath":"sports_soccer"}]},{"id":7,"externalId":"education","name":"Education","iconPath":"school","type":"expense","colorValue":-8825528,"sortOrder":6,"subCategories":[{"id":"tuition","name":"Tuition","iconPath":"school"},{"id":"books","name":"Books","iconPath":"menu_book"},{"id":"courses","name":"Courses","iconPath":"cast_for_education"},{"id":"supplies","name":"Supplies","iconPath":"backpack"},{"id":"stationery","name":"Stationery","iconPath":"edit"}]},{"id":8,"externalId":"personal","name":"Personal","iconPath":"person","type":"expense","colorValue":-10011977,"sortOrder":7,"subCategories":[{"id":"haircut","name":"Haircut","iconPath":"content_cut"},{"id":"spa","name":"Spa","iconPath":"spa"},{"id":"cosmetics","name":"Cosmetics","iconPath":"brush"}]},{"id":9,"externalId":"financial","name":"Financial","iconPath":"attach_money","type":"expense","colorValue":-16738680,"sortOrder":8,"subCategories":[{"id":"taxes","name":"Taxes","iconPath":"receipt_long"},{"id":"fees","name":"Fees","iconPath":"payments"},{"id":"fines","name":"Fines","iconPath":"gavel"},{"id":"insurance","name":"Insurance","iconPath":"shield"},{"id":"donation","name":"Donation","iconPath":"volunteer_activism"},{"id":"zakat","name":"Zakat","iconPath":"handshake"}]},{"id":10,"externalId":"family","name":"Family","iconPath":"family_restroom","type":"expense","colorValue":-769226,"sortOrder":9,"subCategories":[{"id":"childcare","name":"Childcare","iconPath":"child_care"},{"id":"toys","name":"Toys","iconPath":"toys"},{"id":"school","name":"School","iconPath":"school"},{"id":"pets","name":"Pets","iconPath":"pets"},{"id":"baby_gear","name":"Baby Gear","iconPath":"child_care"}]},{"id":11,"externalId":"system","name":"System","iconPath":"settings","type":"expense","colorValue":-6381922,"sortOrder":10,"subCategories":[{"id":"adjustment","name":"Adjustment","iconPath":"tune"},{"id":"fees","name":"Fees","iconPath":"payments"}]},{"id":12,"externalId":"friend","name":"Friend","iconPath":"group","type":"expense","colorValue":-5317,"sortOrder":11,"subCategories":[{"id":"transfer","name":"Transfer","iconPath":"send"},{"id":"treat","name":"Treat","iconPath":"restaurant"},{"id":"refund","name":"Refund","iconPath":"undo"},{"id":"loan","name":"Loan","iconPath":"attach_money"},{"id":"gift","name":"Gift","iconPath":"card_giftcard"}]},{"id":13,"externalId":"pets","name":"Pets","iconPath":"pets","type":"expense","colorValue":-21696,"sortOrder":12,"subCategories":[{"id":"pets","name":"Pets","iconPath":"pets"},{"id":"pet_food","name":"Pet Food","iconPath":"restaurant"},{"id":"vet","name":"Vet","iconPath":"medical_services"},{"id":"toys","name":"Toys","iconPath":"toys"},{"id":"accessories","name":"Accessories","iconPath":"checkroom"},{"id":"grooming","name":"Grooming","iconPath":"content_cut"}]},{"id":14,"externalId":"salary","name":"Salary","iconPath":"attach_money","type":"income","colorValue":-11751600,"sortOrder":0,"subCategories":[{"id":"monthly","name":"Monthly","iconPath":"calendar_today"},{"id":"weekly","name":"Weekly","iconPath":"date_range"},{"id":"bonus","name":"Bonus","iconPath":"star"},{"id":"overtime","name":"Overtime","iconPath":"access_time"}]},{"id":15,"externalId":"business","name":"Business","iconPath":"store","type":"income","colorValue":-16738680,"sortOrder":1,"subCategories":[{"id":"sales","name":"Sales","iconPath":"sell"},{"id":"services","name":"Services","iconPath":"design_services"},{"id":"profit","name":"Profit","iconPath":"trending_up"}]},{"id":16,"externalId":"investments","name":"Investments","iconPath":"trending_up","type":"income","colorValue":-7617718,"sortOrder":2,"subCategories":[{"id":"dividends","name":"Dividends","iconPath":"pie_chart"},{"id":"interest","name":"Interest","iconPath":"savings"},{"id":"crypto","name":"Crypto","iconPath":"currency_bitcoin"},{"id":"stocks","name":"Stocks","iconPath":"show_chart"},{"id":"real_estate","name":"Real Estate","iconPath":"domain"}]},{"id":17,"externalId":"gifts_income","name":"Gifts","iconPath":"card_giftcard","type":"income","colorValue":-6543440,"sortOrder":3,"subCategories":[{"id":"birthday","name":"Birthday","iconPath":"cake"},{"id":"holiday","name":"Holiday","iconPath":"celebration"},{"id":"allowance","name":"Allowance","iconPath":"attach_money"}]},{"id":18,"externalId":"other_income","name":"Other","iconPath":"more_horiz","type":"income","colorValue":-6381922,"sortOrder":4,"subCategories":[{"id":"refunds","name":"Refunds","iconPath":"undo"},{"id":"grants","name":"Grants","iconPath":"school"},{"id":"lottery","name":"Lottery","iconPath":"casino"},{"id":"selling","name":"Selling","iconPath":"storefront"}]}];
+const OLLO_SETTING_KEYS = ["transaction_color_theme","main_card_theme","dark_card_theme","ollo_theme_mode","icon_pack","menu_color_theme","language_code","voice_language_code","currency_code","default_input_currency_code","dashboard_menu_order","gamification_settings","gamification_unlocked_badge_ids","gamification_best_streak","gamification_peak_total_xp","gamification_badge_first_unlock_at","gamification_financial_freedom_target","bar_style_pref","default_home_view_pref","adv_mask_char","adv_show_format","adv_number_locale","adv_show_decimals","balance_visibility","show_total_balance","transaction_list_style_pref","wallet_ordering_type","wallet_manual_order","wallet_default_wallet_id","anim_tap_enabled","anim_page_enabled","anim_list_enabled","widget_theme","widget_opacity","widget_use_poppins","widget_font_size","custom_card_background_image","free_voice_uses_remaining","free_scan_uses_remaining","free_chat_uses_remaining","free_export_uses_remaining","notification_daily_enabled","notification_daily_hour","notification_daily_minute","notification_weekly_enabled","notification_monthly_enabled","notification_bill_enabled","notification_debt_enabled","notification_recurring_enabled"];
+const OLLO_SYNC_TABLES = ["wallets","transactions","categories","budgets","sub_budgets","recurring_transactions","saving_goals","saving_logs","bills","wishlists","debts","bank_cards","smart_notes","exchange_rates","user_assets","investment_positions","asset_price_history","transaction_tags","transaction_tag_assignments","installment_plans","metal_lots","metal_prices","household_members","asset_activities","transaction_locations"];
+const OLLO_DOUBLE_KEYS = new Set(['amount','convertedAmount','transferAmount','assetAmount','conversionRateToWallet','rate']);
+const OLLO_INCOME_CATS = new Set(['salary','business','investments','gifts_income','other_income']);
+// kategori x-dape -> [kategori Ollo, sub-kategori Ollo]
+const OLLO_CAT_MAP = {
+  'makanan': ['food', null],
+  'minuman': ['food', 'drinks'],
+  'transport': ['transport', null],
+  'belanja': ['shopping', null],
+  'kesehatan': ['health', null],
+  'hiburan': ['entertainment', null],
+  'digital & subscription': ['shopping', 'software'],
+  'pendidikan': ['education', null],
+  'rumah': ['housing', null],
+  'keuangan / finansial': ['financial', null],
+  'gaji': ['salary', null]
+};
+
+// SHA-256 murni JS (sinkron, tidak butuh HTTPS seperti crypto.subtle)
+const _OLLO_K = new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+]);
+function ollSha256(str) {
+  const msg = new TextEncoder().encode(str);
+  const l = msg.length;
+  const total = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total);
+  buf.set(msg); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(total - 8, Math.floor(l / 0x20000000));
+  dv.setUint32(total - 4, (l << 3) >>> 0);
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const w = new Uint32Array(64);
+  const rr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rr(w[i-15],7) ^ rr(w[i-15],18) ^ (w[i-15] >>> 3);
+      const s1 = rr(w[i-2],17) ^ rr(w[i-2],19)  ^ (w[i-2]  >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rr(e,6) ^ rr(e,11) ^ rr(e,25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + _OLLO_K[i] + w[i]) >>> 0;
+      const S0 = rr(a,2) ^ rr(a,13) ^ rr(a,22);
+      const mj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + mj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
+  }
+  const out = new Uint8Array(32);
+  const odv = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i]);
+  return out;
+}
+const ollHex = bytes => Array.from(bytes, x => x.toString(16).padStart(2, '0')).join('');
+
+// UUID tetap (deterministik) dari id transaksi x-dape -> export ulang tidak bikin duplikat
+function ollUuidFrom(seed) {
+  const b = ollSha256(seed).slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x50; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = ollHex(b);
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+const ollUuid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ollUuidFrom('r' + Math.random() + Date.now());
+
+// JSON kompak. sorted=true -> key terurut (untuk hash). Key di OLLO_DOUBLE_KEYS ditulis "123.0".
+function ollSerialize(v, key, sorted) {
+  if (v === null || v === undefined) return 'null';
+  if (Array.isArray(v)) return '[' + v.map(x => ollSerialize(x, key, sorted)).join(',') + ']';
+  if (typeof v === 'number') {
+    if (!isFinite(v)) return 'null';
+    return (OLLO_DOUBLE_KEYS.has(key) && Number.isInteger(v)) ? v.toFixed(1) : String(v);
+  }
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'string') return JSON.stringify(v);
+  const ks = sorted ? Object.keys(v).sort() : Object.keys(v);
+  return '{' + ks.map(k => JSON.stringify(k) + ':' + ollSerialize(v[k], k, sorted)).join(',') + '}';
+}
+
+function ollMapCategory(cat, type) {
+  const key = String(cat || '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+  const isInc = type === 'income';
+  let [cid, sid] = OLLO_CAT_MAP[key] || [null, null];
+  if (!cid)                                          { cid = isInc ? 'other_income' : 'personal'; sid = null; } // "Lainnya" / tak dikenal
+  else if (isInc && !OLLO_INCOME_CATS.has(cid))      { cid = 'other_income'; sid = null; }
+  else if (!isInc && OLLO_INCOME_CATS.has(cid))      { cid = 'personal'; sid = null; }
+  const c = OLLO_CATEGORIES.find(x => x.externalId === cid);
+  const s = (sid && c) ? c.subCategories.find(x => x.id === sid) : null;
+  return {
+    categoryId: cid,
+    subCategoryId: s ? s.id : null,
+    subCategoryName: s ? s.name : null,
+    subCategoryIcon: s ? s.iconPath : null
+  };
+}
+
+// tanggal+jam lokal x-dape -> ISO UTC (Ollo menyimpan UTC)
+function ollToUtcIso(date, time) {
+  const dm = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(date || ''));
+  if (!dm) return null;
+  const tm = /(\d{1,2}):(\d{2})/.exec(String(time || ''));
+  const d = new Date(+dm[1], +dm[2] - 1, +dm[3], tm ? +tm[1] : 12, tm ? +tm[2] : 0, 0, 0);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function ollBuildBackup(txs) {
+  const now = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  const iso6 = dt => dt.toISOString().replace('Z', '000Z');
+
+  let skipped = 0;
+  const items = [];
+  txs.forEach((t, idx) => {
+    const iso = ollToUtcIso(t.date, t.time);
+    if (!iso) { skipped++; return; }
+    items.push({ t, iso, idx });
+  });
+  // id naik dari yang paling lama; daftar akhir terbaru di atas (seperti file Ollo)
+  items.sort((a, b) => a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : b.idx - a.idx);
+
+  const transactions = items.map((it, i) => {
+    const t = it.t;
+    const type = t.type === 'income' ? 'income' : 'expense';
+    const cat = ollMapCategory(t.cat, type);
+    return {
+      id: i + 1,
+      title: String(t.desc || '') || String(t.cat || '').replace(/^[^\p{L}\p{N}]+/u, '').trim(),
+      amount: Math.abs(Number(t.amount)) || 0,
+      date: it.iso,
+      type,
+      status: 'completed',
+      note: t.note ? String(t.note) : '',
+      walletId: 'cash_default',
+      destinationWalletId: null,
+      categoryId: cat.categoryId,
+      categoryName: null,
+      currencyCode: 'IDR',
+      convertedAmount: null,
+      walletCurrencyCode: 'IDR',
+      conversionRateToWallet: null,
+      conversionSource: null,
+      conversionObservedAt: null,
+      subCategoryId: cat.subCategoryId,
+      subCategoryName: cat.subCategoryName,
+      subCategoryIcon: cat.subCategoryIcon,
+      imagePaths: [],
+      transferAmount: null,
+      isExcluded: false,
+      isBalanceExcluded: false,
+      assetCode: null,
+      assetAmount: null,
+      externalId: ollUuidFrom('xdape-tx:' + t.id),
+      savingsGoalExternalId: null,
+      recordedBy: null
+    };
+  }).reverse();
+
+  const settings = {};
+  OLLO_SETTING_KEYS.forEach(k => { settings[k] = null; });
+
+  const data = {
+    wallets: [],
+    categories: OLLO_CATEGORIES,
+    transactions,
+    debts: [], budgets: [], subBudgets: [], bills: [], recurring: [], wishlists: [],
+    smartNotes: [], savingGoals: [], savingLogs: [], cards: [],
+    profile: { name: 'User', profileImagePath: null, email: null, budgetCycleStartDay: 1, firstDayOfWeek: 1, currencyCode: 'IDR' },
+    assets: [], userAssets: [], investmentPositions: [], transactionTags: [], transactionTagAssignments: [],
+    installmentPlans: [], metalLots: [], metalPrices: [], assetActivities: [], transactionLocations: [],
+    householdMembers: [],
+    settings
+  };
+
+  const sections = {};
+  Object.keys(data).forEach(k => {
+    const v = data[k];
+    sections[k] = {
+      kind: k === 'profile' ? 'singleton' : (k === 'settings' ? 'preferences' : 'records'),
+      count: Array.isArray(v) ? v.length : (k === 'profile' ? 1 : Object.keys(v).length),
+      sha256: ollHex(ollSha256(ollSerialize(v, k, true)))
+    };
+  });
+
+  const tables = {};
+  OLLO_SYNC_TABLES.forEach(n => { tables[n] = { total: 0, dirty: 0, without_server_id: 0 }; });
+  tables.transactions.total = transactions.length;
+  tables.categories.total = OLLO_CATEGORIES.length;
+
+  const off = -now.getTimezoneOffset();
+  const tzName = ({ 480: 'WITA', 420: 'WIB', 540: 'WIT' })[off] ||
+    ((new Intl.DateTimeFormat('en', { timeZoneName: 'short' }).formatToParts(now).find(p => p.type === 'timeZoneName') || {}).value) || 'UTC';
+  const exportId = ollUuid();
+
+  const backup = {
+    version: 3,
+    sync_instance_id: ollUuid(),
+    timestamp: iso6(now),
+    data,
+    metadata: {
+      metadata_version: 1,
+      export_id: exportId,
+      // identitas app disamakan dengan file backup Ollo contoh supaya lolos pengecekan saat import
+      app: { platform: 'android', build_mode: 'release', version: '2.0.0', build_number: '325', package_name: 'com.ollo.ollo', status: 'available' },
+      database: { schema_version: 65 },
+      snapshot: {
+        started_at_utc: iso6(now),
+        captured_at_utc: iso6(now),
+        local_utc_offset_minutes: off,
+        local_timezone_name: tzName,
+        database_consistency: 'coordinated_database_transaction',
+        settings_consistency: 'best_effort_preferences'
+      },
+      manifest: {
+        algorithm: 'sha256',
+        encoding: 'utf8_json_sorted_object_keys_v1_array_order_preserved',
+        data_sha256: ollHex(ollSha256(ollSerialize(data, 'data', true))),
+        sections
+      },
+      sync_diagnostics: {
+        scope: 'local_only_not_server_verified',
+        preferences_consistency: 'best_effort_not_database_transaction',
+        has_bound_owner: false,
+        restore_review_required: false,
+        initialization_pending: false,
+        last_completed_pull_utc: null,
+        legacy_full_recovery_required: false,
+        pending_delete_count: 0,
+        tables
+      }
+    }
+  };
+
+  const stamp = now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate()) + '_' +
+                p2(now.getHours()) + p2(now.getMinutes()) + p2(now.getSeconds());
+  return {
+    backup, skipped,
+    count: transactions.length,
+    fileName: 'ollo_backup_v3_' + stamp + '_' + exportId.replace(/-/g, '_') + '.json'
+  };
+}
+
 function exportJSON() {
   const txs = state.transactions.filter(t => t);
   if (!txs.length) { showToast('Belum ada transaksi untuk diexport'); return; }
-  const payload = {
-    app: 'x-dape',
-    exportedAt: new Date().toISOString(),
-    total: txs.length,
-    transactions: txs
-  };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url  = URL.createObjectURL(blob);
+  const r = ollBuildBackup(txs);
+  const blob = new Blob([ollSerialize(r.backup, '', false)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'xdape-transaksi-' + todayStr() + '.json';
+  a.download = r.fileName;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  showToast('✓ JSON berhasil diunduh (' + txs.length + ' transaksi)');
+  showToast('✓ ' + r.count + ' transaksi diexport (format Ollo)' + (r.skipped ? ' · ' + r.skipped + ' dilewati (tanggal tidak valid)' : ''));
 }
 
 async function renderChartToPng(type, labels, data, colors, title, w=600, h=400) {
