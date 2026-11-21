@@ -2564,23 +2564,32 @@ function ollBuildBackup(txs) {
   };
 }
 
-function openExportJSON() {
-  const o = document.getElementById('json-overlay');
-  if (o) o.classList.add('open');
+let jsonPeriod = '1month';   // pilihan terakhir diingat selama app terbuka
+
+function setJsonPeriod(p) {
+  jsonPeriod = p;
+  document.querySelectorAll('#json-period-seg .period-opt').forEach(btn =>
+    btn.classList.toggle('on', btn.dataset.p === p));
   updateJsonExportInfo();
 }
 
+function openExportJSON() {
+  const o = document.getElementById('json-overlay');
+  if (o) o.classList.add('open');
+  setJsonPeriod(jsonPeriod);
+}
+
 function updateJsonExportInfo() {
-  const sel = document.getElementById('json-period');
   const info = document.getElementById('json-export-info');
-  if (!sel || !info) return;
-  const n = filterByPeriod(state.transactions, sel.value).filter(t => t).length;
-  info.textContent = n + ' transaksi akan diexport';
+  if (!info) return;
+  const n = filterByPeriod(state.transactions, jsonPeriod).filter(t => t).length;
+  const r = getDateRange(jsonPeriod);
+  const d = (s, yr) => new Date(s + 'T00:00:00').toLocaleDateString('id-ID', yr ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  info.textContent = n + ' transaksi' + (r ? ' · ' + d(r.from, r.from.slice(0,4) !== r.to.slice(0,4)) + ' – ' + d(r.to, true) : '');
 }
 
 function doExportJSON() {
-  const period = (document.getElementById('json-period') || {}).value || 'all';
-  const txs = filterByPeriod(state.transactions, period).filter(t => t);
+  const txs = filterByPeriod(state.transactions, jsonPeriod).filter(t => t);
   if (!txs.length) { showToast('Tidak ada transaksi pada periode ini'); return; }
   const r = ollBuildBackup(txs);
   const blob = new Blob([ollSerialize(r.backup, '', false)], { type: 'application/json' });
