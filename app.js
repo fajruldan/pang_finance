@@ -323,6 +323,77 @@ function applyBalVis() {
 
 // ─── BOOT ──────────────────────────────────────────────────────────────────
 let mainChart, donutChart, trendChart;
+
+// ─── TEMA (TERANG / GELAP / OTOMATIS) ──────────────────────────────────────
+const THEME_KEY = 'xdape_theme';
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const getThemePref = () => { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch(e) { return 'auto'; } };
+const resolveTheme = pref => {
+  if (pref === 'light' || pref === 'dark') return pref;
+  return (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+};
+
+function applyChartTheme() {
+  const txt = cssVar('--chart-text'), grid = cssVar('--chart-grid');
+  try {
+    if (donutChart) {
+      donutChart.options.plugins.legend.labels.color = txt;
+      donutChart.update('none');
+    }
+    if (mainChart) {
+      mainChart.options.plugins.legend.labels.color = txt;
+      mainChart.options.scales.x.ticks.color = txt;
+      mainChart.update('none');
+    }
+    if (trendChart) {
+      trendChart.options.plugins.legend.labels.color = txt;
+      trendChart.options.scales.y.grid.color = grid;
+      trendChart.options.scales.y.ticks.color = txt;
+      trendChart.options.scales.x.ticks.color = txt;
+      trendChart.update('none');
+    }
+  } catch (e) { console.warn('applyChartTheme:', e); }
+}
+
+function syncThemeUI(theme) {
+  const pref = getThemePref();
+  document.querySelectorAll('[data-theme-opt]').forEach(b =>
+    b.classList.toggle('on', b.dataset.themeOpt === pref));
+  // ikon/label menunjukkan mode TUJUAN saat ditekan
+  const next = theme === 'dark' ? 'light' : 'dark';
+  document.querySelectorAll('.theme-ico').forEach(el => el.textContent = next === 'light' ? '☀️' : '🌙');
+  document.querySelectorAll('.theme-label').forEach(el => el.textContent = next === 'light' ? 'Mode Terang' : 'Mode Gelap');
+  const mb = document.getElementById('mob-theme-btn');
+  if (mb) { mb.textContent = next === 'light' ? '☀️' : '🌙'; const lbl = next === 'light' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
+}
+
+function applyTheme() {
+  const theme = resolveTheme(getThemePref());
+  document.documentElement.setAttribute('data-theme', theme);
+  const m = document.getElementById('meta-theme-color');
+  if (m) m.setAttribute('content', theme === 'light' ? '#f5f5f4' : '#0a0a0a');
+  syncThemeUI(theme);
+  applyChartTheme();
+}
+
+function setThemePref(pref) {
+  try { localStorage.setItem(THEME_KEY, pref); } catch(e) {}
+  applyTheme();
+}
+
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  setThemePref(cur === 'light' ? 'dark' : 'light');
+}
+
+// mode Otomatis: ikuti perubahan tema sistem secara langsung
+if (window.matchMedia) {
+  const mq = matchMedia('(prefers-color-scheme: light)');
+  const onSys = () => { if (getThemePref() === 'auto') applyTheme(); };
+  mq.addEventListener ? mq.addEventListener('change', onSys) : mq.addListener && mq.addListener(onSys);
+}
+syncThemeUI(resolveTheme(getThemePref())); // script ada di akhir <body>, elemen sudah tersedia
+
 let currentPeriod='all', currentFilter='all', currentRecapPeriod='week';
 let txType='expense';
 let historyDateFrom = '', historyDateTo = '';
@@ -621,7 +692,7 @@ function deleteTx(id) {
   if(old) old.remove();
   const div = document.createElement('div');
   div.id = 'del-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `
     <div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);">
       <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">Hapus Transaksi?</div>
@@ -710,12 +781,12 @@ function initDonutChart() {
       responsive: true,
       maintainAspectRatio: false,
       cutout:'68%',
-      plugins:{ legend:{ position:'bottom', labels:{color:'#cccccc',font:{size:12},padding:14,boxWidth:10} } }
+      plugins:{ legend:{ position:'bottom', labels:{color:cssVar('--chart-text'),font:{size:12},padding:14,boxWidth:10} } }
     }
   });
 }
 
-const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:'#cccccc', font:{size:12} } } } });
+const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:cssVar('--chart-text'), font:{size:12} } } } });
 
 function initCharts() {
   const chartEl = document.getElementById('main-chart');
@@ -732,7 +803,7 @@ function initCharts() {
       skipNull: true,
       scales:{
         y:{ display:false },
-        x:{ grid:{display:false}, ticks:{ color:'#cccccc', font:{size:12} } }
+        x:{ grid:{display:false}, ticks:{ color:cssVar('--chart-text'), font:{size:12} } }
       }
     }
   });
@@ -744,8 +815,8 @@ function initCharts() {
       { label:'Pemasukan',  data:[], borderColor:'#4ade80', tension:.4, fill:true, backgroundColor:'rgba(74,222,128,.04)',  pointRadius:2, pointBackgroundColor:'#4ade80' }
     ]},
     options:{ ...chartBase(), scales:{
-      y:{ grid:{color:'rgba(255,255,255,.05)'}, ticks:{color:'#cccccc',font:{size:11},callback:v=>fmtShort(v)} },
-      x:{ grid:{display:false}, ticks:{color:'#cccccc',font:{size:11}} }
+      y:{ grid:{color:cssVar('--chart-grid')}, ticks:{color:cssVar('--chart-text'),font:{size:11},callback:v=>fmtShort(v)} },
+      x:{ grid:{display:false}, ticks:{color:cssVar('--chart-text'),font:{size:11}} }
     }}
   });
 }
@@ -1007,7 +1078,7 @@ function editBudgetLimit(i) {
   const b = state.budgets[i];
   const old = document.getElementById('budget-dialog'); if(old) old.remove();
   const div = document.createElement('div'); div.id = 'budget-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:4px;">${b.icon} ${b.name}</div>
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:16px;">Ubah batas budget bulanan</div>
@@ -1091,7 +1162,7 @@ function deleteGoal(i) {
   const old = document.getElementById('del-dialog'); if(old) old.remove();
   const div = document.createElement('div');
   div.id = 'del-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Tabungan?</div>
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${g.icon || ''} ${g.name || ''}</div>
@@ -1112,7 +1183,7 @@ function openGoalMoneyDialog(i, isDeposit) {
   const label=isDeposit?'Setor Dana ke':'Tarik Dana dari', color=isDeposit?'var(--green)':'var(--red)';
   const old=document.getElementById('money-dialog'); if(old) old.remove();
   const div=document.createElement('div'); div.id='money-dialog';
-  div.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.style.cssText='position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML=`<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${label}</div>
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:16px;">${g.name || ''}</div>
@@ -1213,7 +1284,7 @@ function deleteBudget(i) {
   if(!b) return;
   const old = document.getElementById('del-dialog'); if(old) old.remove();
   const div = document.createElement('div'); div.id = 'del-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Kategori Budget?</div>
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${b.icon} ${b.name}</div>
@@ -2596,7 +2667,7 @@ function deleteRecurring(i) {
   if(!item) return;
   const old = document.getElementById('del-dialog'); if(old) old.remove();
   const div = document.createElement('div'); div.id = 'del-dialog';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Terjadwal?</div>
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${item.icon} ${item.desc}</div>
