@@ -2265,6 +2265,27 @@ function exportCSVPlain() {
   showToast('✓ CSV berhasil diunduh');
 }
 
+function exportJSON() {
+  const txs = state.transactions.filter(t => t);
+  if (!txs.length) { showToast('Belum ada transaksi untuk diexport'); return; }
+  const payload = {
+    app: 'x-dape',
+    exportedAt: new Date().toISOString(),
+    total: txs.length,
+    transactions: txs
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'xdape-transaksi-' + todayStr() + '.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('✓ JSON berhasil diunduh (' + txs.length + ' transaksi)');
+}
+
 async function renderChartToPng(type, labels, data, colors, title, w=600, h=400) {
   return new Promise(resolve => {
     const canvas = document.createElement('canvas');
