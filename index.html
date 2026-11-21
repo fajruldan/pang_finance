@@ -47,7 +47,7 @@
 
   /* variabel yang berbeda antar tema */
   color-scheme: inherit;
-  --grid:        rgba(255,255,255,.06);
+  --grid:        rgba(255,255,255,.04);
   --nav-bg:      rgba(8,8,8,.97);
   --overlay:     rgba(0,0,0,.75);
   --focus-ring:  rgba(255,255,255,.04);
@@ -74,7 +74,7 @@
   --amber:    #b45309;
   --accent:   #222222;
 
-  --grid:        rgba(0,0,0,.075);
+  --grid:        rgba(0,0,0,.055);
   --nav-bg:      rgba(255,255,255,.95);
   --overlay:     rgba(0,0,0,.45);
   --focus-ring:  rgba(0,0,0,.06);
@@ -110,6 +110,7 @@ body::before {
     linear-gradient(var(--grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 48px 48px;
+  filter: blur(.8px);
   pointer-events: none;
   z-index: 0;
 }
@@ -1714,7 +1715,7 @@ input[type="date"].form-input:focus {
             <div class="settings-left"><span class="s-item-ico">📄</span><div><div class="s-item-text">Export PDF</div><div class="s-item-sub">Unduh laporan transaksi & rekap</div></div></div>
             <span class="s-arrow">→</span>
           </div>
-          <div class="settings-item" onclick="exportJSON()">
+          <div class="settings-item" onclick="openExportJSON()">
             <div class="settings-left"><span class="s-item-ico">🧾</span><div><div class="s-item-text">Export JSON</div><div class="s-item-sub">Unduh semua transaksi, format backup Ollo</div></div></div>
             <span class="s-arrow">→</span>
           </div>
@@ -1969,13 +1970,7 @@ input[type="date"].form-input:focus {
     <div class="modal-title">Export XLSX</div>
     <div class="form-group">
       <label class="form-label">Periode</label>
-      <select class="form-input" id="csv-period">
-        <option value="all">Semua Data</option>
-        <option value="month">Bulan Ini</option>
-        <option value="prev">Bulan Lalu</option>
-        <option value="week">7 Hari Terakhir</option>
-        <option value="2week">2 Minggu Terakhir</option>
-      </select>
+      <select class="form-input" id="csv-period" data-export-period></select>
     </div>
     <button class="submit-btn" onclick="doExportCSV()">📊 Download XLSX</button>
   </div>
@@ -2004,15 +1999,23 @@ input[type="date"].form-input:focus {
     </div>
     <div class="form-group">
       <label class="form-label">Periode</label>
-      <select class="form-input" id="pdf-period">
-        <option value="all">Semua Data</option>
-        <option value="month">Bulan Ini</option>
-        <option value="prev">Bulan Lalu</option>
-        <option value="week">7 Hari Terakhir</option>
-        <option value="2week">2 Minggu Terakhir</option>
-      </select>
+      <select class="form-input" id="pdf-period" data-export-period></select>
     </div>
     <button class="submit-btn" onclick="exportPDF()">📄 Download PDF</button>
+  </div>
+</div>
+
+<!-- MODAL EXPORT JSON -->
+<div class="overlay" id="json-overlay" onclick="closeOverlay(event,'json-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Export JSON</div>
+    <div class="form-group">
+      <label class="form-label">Periode</label>
+      <select class="form-input" id="json-period" data-export-period onchange="updateJsonExportInfo()"></select>
+      <div class="s-item-sub" id="json-export-info" style="margin-top:8px;"></div>
+    </div>
+    <button class="submit-btn" onclick="doExportJSON()">🧾 Download JSON</button>
   </div>
 </div>
 
