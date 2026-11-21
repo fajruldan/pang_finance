@@ -584,10 +584,36 @@ function getDateRange(period) {
   if(period==='2week') { const d=new Date(now); d.setDate(d.getDate()-13); return {from:localDateStr(d), to:localDateStr(now)}; }
   if(period==='month') { return {from:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01', to:localDateStr(now)}; }
   if(period==='prev')  { const y=now.getMonth()===0?now.getFullYear()-1:now.getFullYear(), m=now.getMonth()===0?12:now.getMonth(); return {from:y+'-'+String(m).padStart(2,'0')+'-01', to:y+'-'+String(m).padStart(2,'0')+'-'+new Date(y,m,0).getDate()}; }
+  const nm = {'1month':1,'3month':3,'1year':12}[period];   // N bulan terakhir (panjang rentang tepat N bulan)
+  if(nm) {
+    const d = new Date(now.getFullYear(), now.getMonth()-nm, 1);
+    const last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+    d.setDate(Math.min(now.getDate(), last) + 1);
+    return {from:localDateStr(d), to:localDateStr(now)};
+  }
   if(period.startsWith('ym:')) { const [y,m]=period.slice(3).split('-'); return {from:y+'-'+m+'-01', to:y+'-'+m+'-'+new Date(parseInt(y),parseInt(m),0).getDate()}; }
   if(period.startsWith('yr:')) { const y=period.slice(3); return {from:y+'-01-01', to:y+'-12-31'}; }
   return null;
 }
+// Pilihan periode untuk semua export (PDF, XLSX, JSON): [nilai, label, label untuk nama file]
+const EXPORT_PERIODS = [
+  ['all',    'Semua Data',        'Semua'],
+  ['month',  'Bulan Ini',         'Bulan-Ini'],
+  ['prev',   'Bulan Lalu',        'Bulan-Lalu'],
+  ['week',   '7 Hari Terakhir',   '7-Hari'],
+  ['2week',  '2 Minggu Terakhir', '2-Minggu'],
+  ['1month', '1 Bulan Terakhir',  '1-Bulan'],
+  ['3month', '3 Bulan Terakhir',  '3-Bulan'],
+  ['1year',  '1 Tahun Terakhir',  '1-Tahun']
+];
+const exportPeriodLabel = (p, kind) => {
+  const e = EXPORT_PERIODS.find(x => x[0] === p) || EXPORT_PERIODS[0];
+  return kind === 'file' ? e[2] : e[1];
+};
+document.querySelectorAll('select[data-export-period]').forEach(sel => {
+  sel.innerHTML = EXPORT_PERIODS.map(e => '<option value="' + e[0] + '">' + e[1] + '</option>').join('');
+});
+
 function filterByPeriod(txs, period) {
   if(!txs) return [];
   if(period==='all') return txs;
@@ -1839,7 +1865,7 @@ function exportPDF() {
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
   const txs = filterByPeriod(state.transactions, period).filter(t => t);
-  const periodLabel = { all:'Semua Data', month:'Bulan Ini', prev:'Bulan Lalu', week:'7 Hari Terakhir', '2week':'2 Minggu Terakhir' }[period] || 'Semua Data';
+  const periodLabel = exportPeriodLabel(period);
 
   const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -1895,10 +1921,25 @@ function exportPDF() {
         incD.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
         expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
       }
-    } else if(period==='month'||period==='prev') {
+    } else if(period==='3month'||period==='1year') {
+      // per bulan, berurutan sesuai kalender (bukan Jan–Des)
+      const r = getDateRange(period);
+      const from=new Date(r.from+'T00:00:00'), to=new Date(r.to+'T00:00:00');
+      const mn=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+      const idx={};
+      for(let d=new Date(from.getFullYear(),from.getMonth(),1); d<=to; d.setMonth(d.getMonth()+1)) {
+        idx[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')] = labels.length;
+        labels.push(mn[d.getMonth()] + ((d.getMonth()===0 || !labels.length) ? ' '+String(d.getFullYear()).slice(2) : ''));
+        incD.push(0); expD.push(0);
+      }
+      txs.forEach(t=>{
+        const i=idx[String(t.date).slice(0,7)]; if(i===undefined) return;
+        if(t.type==='income') incD[i]+=(Number(t.amount)||0); else expD[i]+=(Number(t.amount)||0);
+      });
+    } else if(period==='month'||period==='prev'||period==='1month'||period==='2week') {
       const r = getDateRange(period);
       if(!r || !r.from || !r.to) return buildBarChart(txs, 'week');
-      const from=new Date(r.from), to=new Date(r.to);
+      const from=new Date(r.from+'T00:00:00'), to=new Date(r.to+'T00:00:00');
       if(isNaN(from.getTime()) || isNaN(to.getTime())) return buildBarChart(txs, 'week');
       for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
         const ds=localDateStr(d);
@@ -2523,9 +2564,24 @@ function ollBuildBackup(txs) {
   };
 }
 
-function exportJSON() {
-  const txs = state.transactions.filter(t => t);
-  if (!txs.length) { showToast('Belum ada transaksi untuk diexport'); return; }
+function openExportJSON() {
+  const o = document.getElementById('json-overlay');
+  if (o) o.classList.add('open');
+  updateJsonExportInfo();
+}
+
+function updateJsonExportInfo() {
+  const sel = document.getElementById('json-period');
+  const info = document.getElementById('json-export-info');
+  if (!sel || !info) return;
+  const n = filterByPeriod(state.transactions, sel.value).filter(t => t).length;
+  info.textContent = n + ' transaksi akan diexport';
+}
+
+function doExportJSON() {
+  const period = (document.getElementById('json-period') || {}).value || 'all';
+  const txs = filterByPeriod(state.transactions, period).filter(t => t);
+  if (!txs.length) { showToast('Tidak ada transaksi pada periode ini'); return; }
   const r = ollBuildBackup(txs);
   const blob = new Blob([ollSerialize(r.backup, '', false)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -2536,6 +2592,8 @@ function exportJSON() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const ov = document.getElementById('json-overlay');
+  if (ov) ov.classList.remove('open');
   showToast('✓ ' + r.count + ' transaksi diexport (format Ollo)' + (r.skipped ? ' · ' + r.skipped + ' dilewati (tanggal tidak valid)' : ''));
 }
 
@@ -2576,8 +2634,8 @@ async function renderChartToPng(type, labels, data, colors, title, w=600, h=400)
 async function doExportCSV() {
   const period      = document.getElementById('csv-period').value;
   const txs         = filterByPeriod(state.transactions, period).filter(t=>t);
-  const periodLabel = {all:'Semua',month:'Bulan-Ini',prev:'Bulan-Lalu',week:'7-Hari','2week':'2-Minggu'}[period]||'Semua';
-  const PERIOD_LBL  = {all:'Semua Data',month:'Bulan Ini',prev:'Bulan Lalu',week:'7 Hari Terakhir','2week':'2 Minggu Terakhir'}[period]||'Semua';
+  const periodLabel = exportPeriodLabel(period, 'file');
+  const PERIOD_LBL  = exportPeriodLabel(period);
   const sorted      = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
 
   const inc  = sorted.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
