@@ -1225,14 +1225,14 @@ input[type="date"].form-input:focus {
 }
 
 /* ─── TOMBOL TEMA ───────────────────── */
-.theme-seg { display: flex; gap: 8px; }
-.theme-opt {
+.theme-seg, .period-seg { display: flex; gap: 8px; }
+.theme-opt, .period-opt {
   flex: 1; padding: 10px; border-radius: var(--r);
   font-size: 15px; font-weight: 500; cursor: pointer;
   border: 1px solid var(--border); background: var(--raised);
   color: var(--muted); transition: all .15s; font-family: var(--font);
 }
-.theme-opt.on { border-color: var(--text); color: var(--text); background: var(--surface); }
+.theme-opt.on, .period-opt.on { border-color: var(--text); color: var(--text); background: var(--surface); }
 .theme-quick {
   background: none; border: none; color: var(--text);
   font-size: 18px; line-height: 1; cursor: pointer;
@@ -2012,7 +2012,11 @@ input[type="date"].form-input:focus {
     <div class="modal-title">Export JSON</div>
     <div class="form-group">
       <label class="form-label">Periode</label>
-      <select class="form-input" id="json-period" data-export-period onchange="updateJsonExportInfo()"></select>
+      <div class="period-seg" id="json-period-seg">
+        <button type="button" class="period-opt" data-p="2week"  onclick="setJsonPeriod('2week')">2 Minggu</button>
+        <button type="button" class="period-opt" data-p="1month" onclick="setJsonPeriod('1month')">1 Bulan</button>
+        <button type="button" class="period-opt" data-p="1year"  onclick="setJsonPeriod('1year')">1 Tahun</button>
+      </div>
       <div class="s-item-sub" id="json-export-info" style="margin-top:8px;"></div>
     </div>
     <button class="submit-btn" onclick="doExportJSON()">🧾 Download JSON</button>
