@@ -599,10 +599,7 @@ function getDateRange(period) {
 const EXPORT_PERIODS = [
   ['all',    'Semua Data',        'Semua'],
   ['month',  'Bulan Ini',         'Bulan-Ini'],
-  ['prev',   'Bulan Lalu',        'Bulan-Lalu'],
-  ['week',   '7 Hari Terakhir',   '7-Hari'],
   ['2week',  '2 Minggu Terakhir', '2-Minggu'],
-  ['1month', '1 Bulan Terakhir',  '1-Bulan'],
   ['3month', '3 Bulan Terakhir',  '3-Bulan'],
   ['1year',  '1 Tahun Terakhir',  '1-Tahun']
 ];
@@ -2568,8 +2565,8 @@ let jsonPeriod = '1month';   // pilihan terakhir diingat selama app terbuka
 
 function setJsonPeriod(p) {
   jsonPeriod = p;
-  document.querySelectorAll('#json-period-seg .period-opt').forEach(btn =>
-    btn.classList.toggle('on', btn.dataset.p === p));
+  const sel = document.getElementById('json-period');
+  if (sel && sel.value !== p) sel.value = p;
   updateJsonExportInfo();
 }
 
