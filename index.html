@@ -1317,7 +1317,12 @@ input[type="date"].form-input:focus {
       cacheUser(null);
       handleAuthChange(null);
     };
-    window._authChangePass = (oldPassword, newPassword) => api('change-password', 'POST', { oldPassword, newPassword });
+    // ganti username dan/atau password dalam satu permintaan
+    window._authChangeAccount = async ({ username, oldPassword, newPassword }) => {
+      const d = await api('change-password', 'POST', { username, oldPassword, newPassword });
+      if (d && d.user) { window._userName = d.user.username; cacheUser(d.user); }
+      return d;
+    };
 
     // data per-user di database (pengganti Firestore)
     window._userGetDoc = async () => (await api('user-doc')).doc;
@@ -1881,8 +1886,8 @@ input[type="date"].form-input:focus {
           <div class="settings-item">
             <div class="settings-left"><span class="s-item-ico">👤</span><div><div class="s-item-text">Akun</div><div class="s-item-sub" id="settings-username">-</div></div></div>
           </div>
-          <div class="settings-item" onclick="openChangePass()">
-            <div class="settings-left"><span class="s-item-ico">🔑</span><div><div class="s-item-text">Ganti Password</div><div class="s-item-sub">Ubah password login</div></div></div>
+          <div class="settings-item" onclick="openChangeAccount()">
+            <div class="settings-left"><span class="s-item-ico">🪪</span><div><div class="s-item-text">Ganti Akun</div><div class="s-item-sub">Ubah username dan password</div></div></div>
             <span class="s-arrow">→</span>
           </div>
           <div class="settings-item" onclick="doLogout()">
@@ -1973,25 +1978,30 @@ input[type="date"].form-input:focus {
 
 <div class="toast" id="toast-el"></div>
 
-<!-- MODAL GANTI PASSWORD -->
-<div class="overlay" id="pass-overlay" onclick="closeOverlay(event,'pass-overlay')">
+<!-- MODAL GANTI AKUN (username dan/atau password) -->
+<div class="overlay" id="acc-overlay" onclick="closeOverlay(event,'acc-overlay')">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title">Ganti Password</div>
+    <div class="modal-title">Ganti Akun</div>
     <div class="form-group">
-      <label class="form-label">Password Lama</label>
-      <input class="form-input" id="pass-old" type="password" placeholder="Password saat ini"/>
+      <label class="form-label">Username</label>
+      <input class="form-input" id="acc-user" type="text" placeholder="Username" maxlength="32" autocapitalize="none" autocomplete="off" spellcheck="false"/>
+      <div class="s-item-sub" style="margin-top:8px;">3–32 karakter: huruf kecil, angka, titik, strip, atau garis bawah.</div>
     </div>
     <div class="form-group">
       <label class="form-label">Password Baru</label>
-      <input class="form-input" id="pass-new" type="password" placeholder="Password baru"/>
+      <input class="form-input" id="acc-new" type="password" placeholder="Kosongkan jika tidak diganti" autocomplete="new-password"/>
     </div>
     <div class="form-group">
       <label class="form-label">Konfirmasi Password Baru</label>
-      <input class="form-input" id="pass-confirm" type="password" placeholder="Ulangi password baru" onkeydown="if(event.key==='Enter') saveChangePass()"/>
+      <input class="form-input" id="acc-confirm" type="password" placeholder="Ulangi password baru" autocomplete="new-password"/>
     </div>
-    <div id="pass-error" style="font-size:16px;color:var(--red);text-align:center;min-height:16px;"></div>
-    <button class="submit-btn" onclick="saveChangePass()">Simpan Password</button>
+    <div class="form-group">
+      <label class="form-label">Password Saat Ini</label>
+      <input class="form-input" id="acc-old" type="password" placeholder="Wajib diisi untuk menyimpan" autocomplete="current-password" onkeydown="if(event.key==='Enter') saveChangeAccount()"/>
+    </div>
+    <div id="acc-error" style="font-size:16px;color:var(--red);text-align:center;min-height:16px;"></div>
+    <button class="submit-btn" onclick="saveChangeAccount()">Simpan Perubahan</button>
   </div>
 </div>
 
