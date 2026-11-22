@@ -12,21 +12,22 @@ function autoFocus(el) {
 }
 
 async function fsGetUserDoc() {
-  const uid = window._fbUid;
-  if (!uid || !window._fsGetDoc) return null;
-  try { return await window._fsGetDoc(uid); } catch(e) { return null; }
+  if (!window._userId || !window._userGetDoc) return null;
+  try { return await window._userGetDoc(); } catch(e) { return null; }
 }
 
 async function fsSetUserField(field, value) {
-  const uid = window._fbUid;
-  if (!uid || !window._fsSetDoc) return;
-  try { await window._fsSetDoc(uid, { [field]: value }); } catch(e) {}
+  if (!window._userId || !window._userSetDoc) return;
+  try { await window._userSetDoc({ [field]: value }); } catch(e) {}
 }
 
 async function getUserGsUrl() {
   const doc = await fsGetUserDoc();
   if (doc && doc.gasUrl) return doc.gasUrl;
-  return localStorage.getItem(FS_GK) || '';
+  const local = localStorage.getItem(FS_GK) || '';
+  // database belum punya URL tapi perangkat ini punya -> simpan ke database (sekali, otomatis)
+  if (local && doc) fsSetUserField('gasUrl', local);
+  return local;
 }
 
 async function saveUserGsUrl(url) {
@@ -133,7 +134,7 @@ function getRaw(id) {
 
 // ─── STORAGE (per user) ────────────────────────────────────────────────────
 function userStorageKey(key) {
-  const uid = window._fbUid || 'default';
+  const uid = window._userId || 'default';
   return key + '_' + uid;
 }
 
@@ -175,11 +176,6 @@ const load = () => {
 };
 
 // ─── AUTH ──────────────────────────────────────────────────────────────────
-function usernameToEmail(user) {
-  if(user.includes('@')) return user;
-  return user + '@track.com';
-}
-
 function openChangePass() {
   document.getElementById('pass-old').value = '';
   document.getElementById('pass-new').value = '';
@@ -197,7 +193,7 @@ async function saveChangePass() {
   if(newPass.length < 6) { errEl.textContent = 'Password baru minimal 6 karakter'; return; }
   if(newPass !== confirm) { errEl.textContent = 'Konfirmasi password tidak cocok'; return; }
   try {
-    if(window._fbChangePass) await window._fbChangePass(oldPass, newPass);
+    if(window._authChangePass) await window._authChangePass(oldPass, newPass);
     document.getElementById('pass-overlay').classList.remove('open');
     showToast('✓ Password berhasil diubah');
   } catch(e) {
@@ -222,12 +218,12 @@ async function doLogin() {
   btn.classList.add('loading');
   btn.disabled      = true;
   try {
-    const email = usernameToEmail(userInput);
-    await window._fbSignIn(email, pass);
+    await window._authLogin(userInput, pass);
   } catch(e) {
     let msg = 'Username atau password salah';
-    if(e.code === 'auth/too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
-    if(e.code === 'auth/network-request-failed') msg = 'Tidak ada koneksi internet';
+    if(e.code === 'too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
+    else if(e.code === 'network-error')     msg = 'Tidak ada koneksi internet';
+    else if(e.code !== 'invalid-credentials' && e.code !== 'bad-request') msg = 'Server bermasalah, coba lagi';
     errEl.textContent = msg;
     document.getElementById('login-pass').value = '';
     autoFocus(document.getElementById('login-pass'));
@@ -277,7 +273,7 @@ function doLogout() {
     editingTxId = null;
     currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
 
-    if(window._fbSignOut) window._fbSignOut();
+    if(window._authLogout) window._authLogout();
     localStorage.removeItem('xdape_last_screen');
     try { sessionStorage.removeItem('xdape_tx_modal_draft'); } catch(e) {}
     document.getElementById('login-user').value = '';
@@ -444,11 +440,10 @@ async function bootApp() {
 }
 
 function updateUserInfo() {
-  const email = window._fbEmail || '';
-  const username = email.replace('@track.com', '').replace('@', '');
+  const username = window._userName || '';
   const sub = document.getElementById('settings-username');
-  if(sub) sub.textContent = username || email;
-  const initial = username ? username[0].toUpperCase() : (email ? email[0].toUpperCase() : '?');
+  if(sub) sub.textContent = username;
+  const initial = username ? username[0].toUpperCase() : '?';
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
 
@@ -1986,7 +1981,7 @@ function exportPDF() {
   }
 
   const tglPrint = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  const username = (window._fbEmail||'').replace('@track.com','').replace('@','') || 'x-dape';
+  const username = window._userName || 'x-dape';
 
   const sorted = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
 
