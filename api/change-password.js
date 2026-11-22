@@ -3,29 +3,63 @@ const { hashPassword, verifyPassword } = require('./lib/password');
 const { requireUser, startSession } = require('./lib/session');
 const { send, fail, readJson, guard } = require('./lib/http');
 
+// 3-32 karakter: huruf kecil, angka, titik, strip, garis bawah. Tidak boleh '@' (login memotong bagian setelah '@').
+const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+
+// Ganti akun: username, password, atau keduanya sekaligus.
+// Body: { oldPassword (wajib), newPassword (opsional), username (opsional) }
+// Atomik: semua dicek dulu, lalu disimpan dalam satu perintah. Kalau ada yang gagal, tidak ada yang berubah.
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    const body = await readJson(req);
-    const oldPassword = String((body && body.oldPassword) || '');
-    const newPassword = String((body && body.newPassword) || '');
-    if (newPassword.length < 6) return fail(res, 400, 'weak-password', 'Password baru minimal 6 karakter');
-    if (newPassword.length > 200) return fail(res, 400, 'bad-request', 'Password terlalu panjang');
 
+    const body = (await readJson(req)) || {};
+    const oldPassword = String(body.oldPassword || '');
+    const newPassword = body.newPassword == null ? '' : String(body.newPassword);
+    const wantName = body.username == null ? '' : String(body.username).trim().toLowerCase();
+
+    const changeName = wantName !== '' && wantName !== user.username;
+    const changePass = newPassword !== '';
+
+    if (changeName && !USERNAME_RULE.test(wantName)) {
+      return fail(res, 400, 'invalid-username', 'Username 3–32 karakter: huruf kecil, angka, titik, strip, atau garis bawah');
+    }
+    if (changePass && newPassword.length < 6) return fail(res, 400, 'weak-password', 'Password baru minimal 6 karakter');
+    if (changePass && newPassword.length > 200) return fail(res, 400, 'bad-request', 'Password terlalu panjang');
+    if (!changeName && !changePass) return fail(res, 400, 'nothing-to-change', 'Tidak ada yang diubah');
+
+    // password saat ini wajib, supaya akun tidak bisa diubah orang yang cuma memegang perangkat yang sedang login
     if (!(await verifyPassword(oldPassword, user.password_hash))) {
-      return fail(res, 400, 'wrong-password', 'Password lama salah');
+      return fail(res, 400, 'wrong-password', 'Password saat ini salah');
     }
 
+    const newHash = changePass ? await hashPassword(newPassword) : null;
     const sql = getSql();
-    const hash = await hashPassword(newPassword);
-    // token_version naik -> sesi di perangkat lain otomatis keluar; sesi ini diperbarui di bawah
-    const rows = await sql`
-      UPDATE app_users SET password_hash = ${hash}, token_version = token_version + 1, updated_at = now()
-      WHERE id = ${user.id} RETURNING id, token_version`;
+    let rows;
+    try {
+      // token_version naik hanya kalau password diganti -> sesi di perangkat lain keluar; sesi ini diperbarui di bawah
+      rows = await sql`
+        UPDATE app_users SET
+          username      = COALESCE(${changeName ? wantName : null}, username),
+          password_hash = COALESCE(${newHash}, password_hash),
+          token_version = token_version + ${changePass ? 1 : 0},
+          updated_at    = now()
+        WHERE id = ${user.id}
+        RETURNING id, username, token_version`;
+    } catch (e) {
+      if (e && (e.code === '23505' || /duplicate key|unique/i.test(String(e.message)))) {
+        return fail(res, 409, 'username-taken', 'Username sudah dipakai');
+      }
+      throw e;
+    }
     startSession(req, res, rows[0]);
-    return send(res, 200, { ok: true });
+    return send(res, 200, {
+      user: { id: rows[0].id, username: rows[0].username },
+      usernameChanged: changeName,
+      passwordChanged: changePass
+    });
   } catch (e) {
     console.error('change-password error:', e);
     return fail(res, 500, 'server-error', 'Server bermasalah, coba lagi');
