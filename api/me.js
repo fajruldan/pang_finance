@@ -1,5 +1,5 @@
-const { requireUser, startSession } = require('./_lib/session');
-const { send, fail, guard } = require('./_lib/http');
+const { requireUser, startSession } = require('./lib/session');
+const { send, fail, guard } = require('./lib/http');
 
 module.exports = async (req, res) => {
   if (!guard(req, res, ['GET'])) return;

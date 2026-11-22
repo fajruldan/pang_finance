@@ -1,7 +1,7 @@
-const { getSql } = require('./_lib/db');
-const { verifyPassword, verifyDummy } = require('./_lib/password');
-const { startSession } = require('./_lib/session');
-const { send, fail, readJson, guard } = require('./_lib/http');
+const { getSql } = require('./lib/db');
+const { verifyPassword, verifyDummy } = require('./lib/password');
+const { startSession } = require('./lib/session');
+const { send, fail, readJson, guard } = require('./lib/http');
 
 const MAX_ATTEMPTS = 5;          // salah password berturut-turut
 const LOCK_MINUTES = 15;         // lama dikunci

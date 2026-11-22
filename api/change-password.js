@@ -1,7 +1,7 @@
-const { getSql } = require('./_lib/db');
-const { hashPassword, verifyPassword } = require('./_lib/password');
-const { requireUser, startSession } = require('./_lib/session');
-const { send, fail, readJson, guard } = require('./_lib/http');
+const { getSql } = require('./lib/db');
+const { hashPassword, verifyPassword } = require('./lib/password');
+const { requireUser, startSession } = require('./lib/session');
+const { send, fail, readJson, guard } = require('./lib/http');
 
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;

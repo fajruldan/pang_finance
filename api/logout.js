@@ -1,5 +1,5 @@
-const { endSession } = require('./_lib/session');
-const { send, guard } = require('./_lib/http');
+const { endSession } = require('./lib/session');
+const { send, guard } = require('./lib/http');
 
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;
