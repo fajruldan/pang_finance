@@ -1242,49 +1242,86 @@ input[type="date"].form-input:focus {
 .theme-pill { margin-bottom: 8px; }
 </style>
 
-  <!-- Firebase -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, EmailAuthProvider, reauthenticateWithCredential, updatePassword }
-      from "https://www.gstatic.com/firebasejs/12.10.0/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc }
-      from "https://www.gstatic.com/firebasejs/12.10.0/firebase-firestore.js";
+  <!-- Auth: login lewat server kecil (/api) yang tersambung ke Neon. Tidak ada kunci database di sini. -->
+  <script>
+  (() => {
+    const USER_CACHE = 'xdape_user';
+    // data lokal per-user yang ikut dipindahkan dari akun lama (Firebase)
+    const LOCAL_BASES = ['mm_pro_v2', 'mm_hide_bal', 'xdape_notif_sent', 'xdape_openai_key'];
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDjWdcxbVXw1YMCFYYdFyxSR0k_ioTZ4oM",
-      authDomain: "x-dape.firebaseapp.com",
-      projectId: "x-dape",
-      storageBucket: "x-dape.firebasestorage.app",
-      messagingSenderId: "549046151109",
-      appId: "1:549046151109:web:8b826f5a706f163b8ccdac",
-      measurementId: "G-3JTPSLHZ3G"
+    async function api(path, method, body) {
+      let res;
+      try {
+        res = await fetch('/api/' + path, {
+          method: method || 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: body ? { 'Content-Type': 'application/json' } : undefined,
+          body: body ? JSON.stringify(body) : undefined
+        });
+      } catch (e) {
+        const err = new Error('Tidak ada koneksi internet');
+        err.code = 'network-error';
+        throw err;
+      }
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        const err = new Error((data && data.message) || 'Terjadi kesalahan');
+        err.code = (data && data.code) || 'server-error';
+        err.status = res.status;
+        // sesi berakhir (mis. password diganti di perangkat lain) -> kembali ke halaman login
+        if (res.status === 401 && window._userId && path !== 'login') { cacheUser(null); handleAuthChange(null); }
+        throw err;
+      }
+      return data;
+    }
+
+    function cacheUser(u) {
+      try { u ? localStorage.setItem(USER_CACHE, JSON.stringify(u)) : localStorage.removeItem(USER_CACHE); } catch (e) {}
+    }
+    function cachedUser() {
+      try { return JSON.parse(localStorage.getItem(USER_CACHE) || 'null'); } catch (e) { return null; }
+    }
+
+    // Data lokal lama tersimpan dengan key <nama>_<UID Firebase>. Kalau akun baru belum punya data
+    // dan hanya ada SATU akun lama di perangkat ini, salin datanya (yang lama tidak dihapus).
+    function migrateLegacyLocal(uid) {
+      try {
+        const main = 'mm_pro_v2_';
+        if (localStorage.getItem(main + uid) !== null) return;
+        const legacy = new Set();
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(main)) continue;
+          const suffix = k.slice(main.length);
+          if (suffix && suffix !== uid && suffix !== 'default') legacy.add(suffix);
+        }
+        if (legacy.size !== 1) return;
+        const old = Array.from(legacy)[0];
+        LOCAL_BASES.forEach(base => {
+          const v = localStorage.getItem(base + '_' + old);
+          if (v !== null && localStorage.getItem(base + '_' + uid) === null) localStorage.setItem(base + '_' + uid, v);
+        });
+      } catch (e) {}
+    }
+
+    window._authLogin = async (username, password) => {
+      const d = await api('login', 'POST', { username, password });
+      cacheUser(d.user);
+      handleAuthChange(d.user);
+      return d.user;
     };
-
-    const app  = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db   = getFirestore(app);
-
-    window._fbAuth    = auth;
-    window._fbSignIn  = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
-    window._fbSignOut = () => signOut(auth);
-
-    // Firestore helpers
-    window._fsGetDoc = async (uid) => {
-      const snap = await getDoc(doc(db, 'users', uid));
-      return snap.exists() ? snap.data() : null;
+    window._authLogout = async () => {
+      try { await api('logout', 'POST', {}); } catch (e) {}
+      cacheUser(null);
+      handleAuthChange(null);
     };
-    window._fsSetDoc = async (uid, data) => {
-      await setDoc(doc(db, 'users', uid), data, { merge: true });
-    };
+    window._authChangePass = (oldPassword, newPassword) => api('change-password', 'POST', { oldPassword, newPassword });
 
-    // Change password (re-auth required)
-    window._fbChangePass = async (oldPass, newPass) => {
-      const user = auth.currentUser;
-      if (!user) throw new Error('Tidak ada sesi login');
-      const cred = EmailAuthProvider.credential(user.email, oldPass);
-      await reauthenticateWithCredential(user, cred);
-      await updatePassword(user, newPass);
-    };
+    // data per-user di database (pengganti Firestore)
+    window._userGetDoc = async () => (await api('user-doc')).doc;
+    window._userSetDoc = async (data) => (await api('user-doc', 'PUT', { data })).doc;
 
     // ── Helper: tampilkan auth transition overlay ──
     function showAuthTransition({ text = '', success = false, warning = false } = {}) {
@@ -1313,9 +1350,9 @@ input[type="date"].form-input:focus {
     window._hideAuthTransition = hideAuthTransition;
 
     function masukApp(user, opts = {}) {
-      // WAJIB set _fbUid dulu sebelum bootApp
-      window._fbUid   = user.uid;
-      window._fbEmail = user.email;
+      // WAJIB set _userId dulu sebelum bootApp
+      window._userId   = user.id;
+      window._userName = user.username;
       const pin = document.getElementById('pin-screen');
       const app = document.getElementById('app');
       const isFirstLoad = opts.firstLoad === true;
@@ -1355,7 +1392,7 @@ input[type="date"].form-input:focus {
         showAppNow();
       } else {
         // Login manual — tampilkan welcome + checkmark, baru fade ke app
-        const username = (user.email || '').split('@')[0];
+        const username = user.username || '';
         showAuthTransition({ text: `Selamat datang, ${username}`, success: true });
 
         // Setelah ~1.4s, fade out transition + reveal app
@@ -1367,7 +1404,7 @@ input[type="date"].form-input:focus {
       }
     }
 
-    onAuthStateChanged(auth, user => {
+    function handleAuthChange(user) {
       const loading = document.getElementById('loading-screen');
       const isInitial = !window._authInitialized;
       window._authInitialized = true;
@@ -1379,12 +1416,13 @@ input[type="date"].form-input:focus {
         if (user) {
           localStorage.setItem('xdape_session', '1');
           // initial load = auto-login (tanpa welcome screen yg mengganggu refresh)
+          migrateLegacyLocal(user.id);
           masukApp(user, { firstLoad: isInitial });
         } else {
           localStorage.removeItem('xdape_session');
           window._appBooted = false;
-          window._fbUid     = null;
-          window._fbEmail   = null;
+          window._userId    = null;
+          window._userName  = null;
           const pin = document.getElementById('pin-screen');
           const app = document.getElementById('app');
 
@@ -1407,7 +1445,23 @@ input[type="date"].form-input:focus {
           }, 800);
         }
       }, 2000);
-    });
+    }
+
+    // Saat halaman dibuka: cek sesi di server. Kalau server/jaringan bermasalah, pakai sesi terakhir
+    // supaya app tetap bisa dipakai (data tersimpan di perangkat); kalau sesi ditolak (401) -> halaman login.
+    async function start() {
+      let user = null;
+      try {
+        const d = await api('me');
+        user = d.user;
+        cacheUser(user);
+      } catch (e) {
+        if (e.status === 401) cacheUser(null); else user = cachedUser();
+      }
+      handleAuthChange(user);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
   </script>
 </head>
 <body>
