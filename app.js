@@ -176,28 +176,46 @@ const load = () => {
 };
 
 // ─── AUTH ──────────────────────────────────────────────────────────────────
-function openChangePass() {
-  document.getElementById('pass-old').value = '';
-  document.getElementById('pass-new').value = '';
-  document.getElementById('pass-confirm').value = '';
-  document.getElementById('pass-error').textContent = '';
-  document.getElementById('pass-overlay').classList.add('open');
-  setTimeout(() => autoFocus(document.getElementById('pass-old')), 300);
+function openChangeAccount() {
+  document.getElementById('acc-user').value    = window._userName || '';
+  document.getElementById('acc-new').value     = '';
+  document.getElementById('acc-confirm').value = '';
+  document.getElementById('acc-old').value     = '';
+  document.getElementById('acc-error').textContent = '';
+  document.getElementById('acc-overlay').classList.add('open');
+  setTimeout(() => autoFocus(document.getElementById('acc-user')), 300);
 }
 
-async function saveChangePass() {
-  const oldPass = document.getElementById('pass-old').value;
-  const newPass = document.getElementById('pass-new').value;
-  const confirm = document.getElementById('pass-confirm').value;
-  const errEl   = document.getElementById('pass-error');
-  if(newPass.length < 6) { errEl.textContent = 'Password baru minimal 6 karakter'; return; }
-  if(newPass !== confirm) { errEl.textContent = 'Konfirmasi password tidak cocok'; return; }
+async function saveChangeAccount() {
+  const current  = window._userName || '';
+  const username = (document.getElementById('acc-user').value || '').trim().toLowerCase();
+  const newPass  = document.getElementById('acc-new').value;
+  const confirm  = document.getElementById('acc-confirm').value;
+  const oldPass  = document.getElementById('acc-old').value;
+  const errEl    = document.getElementById('acc-error');
+  errEl.textContent = '';
+
+  const nameChanged = username !== current;
+  const passChanged = newPass !== '';
+  if(nameChanged && !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) { errEl.textContent = 'Username 3–32 karakter: huruf kecil, angka, titik, strip, atau garis bawah'; return; }
+  if(passChanged && newPass.length < 6)  { errEl.textContent = 'Password baru minimal 6 karakter'; return; }
+  if(passChanged && newPass !== confirm) { errEl.textContent = 'Konfirmasi password tidak cocok'; return; }
+  if(!nameChanged && !passChanged)       { errEl.textContent = 'Tidak ada yang diubah'; return; }
+  if(!oldPass)                           { errEl.textContent = 'Isi password saat ini untuk konfirmasi'; return; }
+
   try {
-    if(window._authChangePass) await window._authChangePass(oldPass, newPass);
-    document.getElementById('pass-overlay').classList.remove('open');
-    showToast('✓ Password berhasil diubah');
+    const d = await window._authChangeAccount({
+      username: nameChanged ? username : undefined,
+      oldPassword: oldPass,
+      newPassword: passChanged ? newPass : undefined
+    });
+    document.getElementById('acc-overlay').classList.remove('open');
+    updateUserInfo();
+    showToast(nameChanged && passChanged ? '✓ Username dan password diubah'
+            : nameChanged ? '✓ Username diubah menjadi ' + d.user.username
+            : '✓ Password berhasil diubah');
   } catch(e) {
-    errEl.textContent = e.message || 'Gagal mengubah password';
+    errEl.textContent = e.code === 'network-error' ? 'Tidak ada koneksi internet' : (e.message || 'Gagal menyimpan perubahan');
   }
 }
 
