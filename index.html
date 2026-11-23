@@ -1225,14 +1225,6 @@ input[type="date"].form-input:focus {
 }
 
 /* ─── TOMBOL TEMA ───────────────────── */
-.theme-seg { display: flex; gap: 8px; }
-.theme-opt {
-  flex: 1; padding: 10px; border-radius: var(--r);
-  font-size: 15px; font-weight: 500; cursor: pointer;
-  border: 1px solid var(--border); background: var(--raised);
-  color: var(--muted); transition: all .15s; font-family: var(--font);
-}
-.theme-opt.on { border-color: var(--text); color: var(--text); background: var(--surface); }
 .theme-quick {
   background: none; border: none; color: var(--text);
   font-size: 18px; line-height: 1; cursor: pointer;
@@ -1246,16 +1238,19 @@ input[type="date"].form-input:focus {
   <script>
   (() => {
     const USER_CACHE = 'xdape_user';
-    // data lokal per-user yang ikut dipindahkan dari akun lama (Firebase)
+    // data lokal per-user yang ikut dipindahkan dari akun lama
     const LOCAL_BASES = ['mm_pro_v2', 'mm_hide_bal', 'xdape_notif_sent', 'xdape_openai_key'];
 
     async function api(path, method, body) {
       let res;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
       try {
         res = await fetch('/api/' + path, {
           method: method || 'GET',
           credentials: 'same-origin',
           cache: 'no-store',
+          signal: ctl.signal,
           headers: body ? { 'Content-Type': 'application/json' } : undefined,
           body: body ? JSON.stringify(body) : undefined
         });
@@ -1263,6 +1258,8 @@ input[type="date"].form-input:focus {
         const err = new Error('Tidak ada koneksi internet');
         err.code = 'network-error';
         throw err;
+      } finally {
+        clearTimeout(timer);
       }
       let data = null;
       try { data = await res.json(); } catch (e) {}
@@ -1284,7 +1281,7 @@ input[type="date"].form-input:focus {
       try { return JSON.parse(localStorage.getItem(USER_CACHE) || 'null'); } catch (e) { return null; }
     }
 
-    // Data lokal lama tersimpan dengan key <nama>_<UID Firebase>. Kalau akun baru belum punya data
+    // Data lokal lama tersimpan dengan key <nama>_<id akun lama>. Kalau akun baru belum punya data
     // dan hanya ada SATU akun lama di perangkat ini, salin datanya (yang lama tidak dihapus).
     function migrateLegacyLocal(uid) {
       try {
@@ -1324,7 +1321,7 @@ input[type="date"].form-input:focus {
       return d;
     };
 
-    // data per-user di database (pengganti Firestore)
+    // data per-user di database (URL Google Sheets dan OpenAI API key)
     window._userGetDoc = async () => (await api('user-doc')).doc;
     window._userSetDoc = async (data) => (await api('user-doc', 'PUT', { data })).doc;
 
@@ -1523,7 +1520,7 @@ input[type="date"].form-input:focus {
     <div class="sidebar-foot">
       <div class="sync-pill theme-pill" onclick="toggleTheme()">
         <span class="theme-ico">🌙</span>
-        <span class="theme-label" style="font-size:17px;color:var(--sub);">Mode Gelap</span>
+        <span class="theme-label" style="font-size:17px;color:var(--sub);">Dark</span>
       </div>
       <div class="sync-pill" onclick="manualSync()">
         <div class="sync-dot" id="sidebar-sync-dot"></div>
@@ -1794,16 +1791,6 @@ input[type="date"].form-input:focus {
     <div class="screen" id="screen-settings">
       <div class="page">
         <div class="page-title">Pengaturan</div>
-
-        <div class="settings-section">
-          <div class="settings-head">Tampilan</div>
-          <div class="theme-seg" role="radiogroup" aria-label="Tema aplikasi">
-            <button type="button" class="theme-opt" data-theme-opt="auto"  onclick="setThemePref('auto')">🌓 Otomatis</button>
-            <button type="button" class="theme-opt" data-theme-opt="light" onclick="setThemePref('light')">☀️ Terang</button>
-            <button type="button" class="theme-opt" data-theme-opt="dark"  onclick="setThemePref('dark')">🌙 Gelap</button>
-          </div>
-          <div class="s-item-sub" style="margin-top:8px;">Otomatis mengikuti pengaturan tampilan HP / laptop.</div>
-        </div>
 
         <div class="settings-section">
           <div class="settings-head">Google Sheets</div>
