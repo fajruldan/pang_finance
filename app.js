@@ -1,5 +1,4 @@
-// ─── FIRESTORE HELPER ───────────────────────────────────────────────────────
-const FS_GK = 'mm_gs_url';
+// ─── DATA AKUN DI NEON: URL GOOGLE APPS SCRIPT + OPENAI API KEY ─────────────
 
 // Helper: auto-focus hanya di desktop. Di mobile skip biar keyboard gak muncul otomatis
 function autoFocus(el) {
@@ -11,28 +10,81 @@ function autoFocus(el) {
   try { el.focus(); } catch(e) {}
 }
 
-async function fsGetUserDoc() {
-  if (!window._userId || !window._userGetDoc) return null;
-  try { return await window._userGetDoc(); } catch(e) { return null; }
+// Sumber utama = database (lewat /api/user-doc). Salinan di perangkat dipakai kalau sedang offline.
+// Login di perangkat baru -> otomatis terisi dari database. Diinput ulang hanya kalau URL/key memang diganti.
+const GS_URL_KEY = 'mm_gs_url';
+const SYNC_FIELDS = ['gasUrl', 'openaiKey'];
+
+const localField = {
+  get(f) {
+    return localStorage.getItem(f === 'gasUrl' ? GS_URL_KEY : userStorageKey('xdape_openai_key')) || '';
+  },
+  set(f, v) {
+    const k = f === 'gasUrl' ? GS_URL_KEY : userStorageKey('xdape_openai_key');
+    if (v) localStorage.setItem(k, v); else localStorage.removeItem(k);
+    if (f === 'openaiKey') window._openaiKey = v || '';
+  }
+};
+
+// perubahan di perangkat ini yang belum sempat terkirim ke database (mis. saat offline)
+function getPending() {
+  try { return JSON.parse(localStorage.getItem(userStorageKey('xdape_pending_doc')) || '[]'); } catch(e) { return []; }
+}
+function setPending(field, on) {
+  const list = getPending().filter(x => x !== field);
+  if (on) list.push(field);
+  const k = userStorageKey('xdape_pending_doc');
+  try { if (list.length) localStorage.setItem(k, JSON.stringify(list)); else localStorage.removeItem(k); } catch(e) {}
 }
 
-async function fsSetUserField(field, value) {
-  if (!window._userId || !window._userSetDoc) return;
-  try { await window._userSetDoc({ [field]: value }); } catch(e) {}
+let _userDoc = null, _userDocFor = null;   // salinan data akun dari server (cache di memori)
+
+async function getUserDoc(force) {
+  if (!window._userId || !window._userGetDoc) return null;
+  if (_userDocFor !== window._userId) { _userDoc = null; _userDocFor = window._userId; }
+  if (_userDoc && !force) return _userDoc;
+  try { _userDoc = await window._userGetDoc(); return _userDoc; }
+  catch(e) { return force ? null : _userDoc; }
+}
+
+async function setUserField(field, value) {
+  if (!window._userId || !window._userSetDoc) return false;
+  try { _userDoc = await window._userSetDoc({ [field]: value }); _userDocFor = window._userId; return true; }
+  catch(e) { return false; }
+}
+
+// Dipanggil sekali setiap app dibuka (setelah login):
+//  - ada perubahan lokal yang belum terkirim  -> kirim ke database
+//  - database sudah punya nilainya            -> ambil ke perangkat ini (perangkat baru langsung terisi)
+//  - database kosong tapi perangkat punya     -> simpan ke database
+async function syncUserSecrets() {
+  const doc = await getUserDoc(true);
+  if (!doc) return;                       // offline / server bermasalah: pakai data di perangkat
+  const pending = getPending();
+  for (const f of SYNC_FIELDS) {
+    const local = localField.get(f), server = doc[f] || '';
+    if (pending.includes(f) && local !== server) {
+      if (await setUserField(f, local || null)) setPending(f, false);
+    } else if (server) {
+      if (local !== server) localField.set(f, server);
+      setPending(f, false);
+    } else if (local) {
+      await setUserField(f, local);
+    }
+  }
 }
 
 async function getUserGsUrl() {
-  const doc = await fsGetUserDoc();
+  const doc = await getUserDoc();
   if (doc && doc.gasUrl) return doc.gasUrl;
-  const local = localStorage.getItem(FS_GK) || '';
-  // database belum punya URL tapi perangkat ini punya -> simpan ke database (sekali, otomatis)
-  if (local && doc) fsSetUserField('gasUrl', local);
-  return local;
+  return localField.get('gasUrl');
 }
 
 async function saveUserGsUrl(url) {
-  await fsSetUserField('gasUrl', url);
-  localStorage.setItem(FS_GK, url);
+  localField.set('gasUrl', url);
+  const ok = await setUserField('gasUrl', url);
+  setPending('gasUrl', !ok);
+  return ok;
 }
 
 // ─── GS URL DISPLAY / EDIT (✅ PERBAIKAN) ────────────────────────────────
@@ -370,15 +422,12 @@ function applyChartTheme() {
 }
 
 function syncThemeUI(theme) {
-  const pref = getThemePref();
-  document.querySelectorAll('[data-theme-opt]').forEach(b =>
-    b.classList.toggle('on', b.dataset.themeOpt === pref));
   // ikon/label menunjukkan mode TUJUAN saat ditekan
   const next = theme === 'dark' ? 'light' : 'dark';
   document.querySelectorAll('.theme-ico').forEach(el => el.textContent = next === 'light' ? '☀️' : '🌙');
-  document.querySelectorAll('.theme-label').forEach(el => el.textContent = next === 'light' ? 'Mode Terang' : 'Mode Gelap');
+  document.querySelectorAll('.theme-label').forEach(el => el.textContent = next === 'light' ? 'Light' : 'Dark');
   const mb = document.getElementById('mob-theme-btn');
-  if (mb) { mb.textContent = next === 'light' ? '☀️' : '🌙'; const lbl = next === 'light' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
+  if (mb) { mb.textContent = next === 'light' ? '☀️' : '🌙'; const lbl = next === 'light' ? 'Ganti ke Light' : 'Ganti ke Dark'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
 }
 
 function applyTheme() {
@@ -419,6 +468,7 @@ async function bootApp() {
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
 
+  await syncUserSecrets();
   const gsUrl = await getUserGsUrl();
   const el = document.getElementById('gs-url');
   if(el) el.value = gsUrl;
@@ -3299,16 +3349,17 @@ async function toggleNotifPermission() {
 // ─── SCAN STRUK / NOTA ────────────────────────────────────────
 // ══════════════════════════════════════════════════════════════
 
-function saveOpenAIKey() {
+async function saveOpenAIKey() {
   const input = document.getElementById('gemini-key-input');
   if (!input) return;
   const key = input.value.trim();
   if (!key) { showToast('Masukkan API key dulu'); return; }
-  localStorage.setItem(userStorageKey('xdape_openai_key'), key);
-  window._openaiKey = key;
+  localField.set('openaiKey', key);
   input.value = '';
   input.placeholder = '✓ API key tersimpan';
-  showToast('✓ OpenAI API key disimpan');
+  const ok = await setUserField('openaiKey', key);
+  setPending('openaiKey', !ok);
+  showToast(ok ? '✓ OpenAI API key disimpan' : '✓ Tersimpan di perangkat ini (belum terkirim ke server)');
 }
 
 function loadOpenAIKey() {
