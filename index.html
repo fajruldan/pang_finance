@@ -692,6 +692,12 @@ pre.script-block {
 
 .recap-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 20px; }
 @media(min-width:900px) { .recap-grid { grid-template-columns: 1fr 1fr; gap: 20px; } }
+/* Rekap: kartu "Tren Harian" selalu setinggi kartu "Per Kategori" (di layar lebar), grafiknya mengisi penuh */
+.recap-grid > .sec { display: flex; flex-direction: column; }
+.recap-grid > .sec > .chart-wrap { flex: 1 1 auto; }
+.recap-grid > .sec > .chart-wrap:not(.donut-wrap) { position: relative; min-height: 226px; }
+.recap-grid > .sec > .chart-wrap:not(.donut-wrap) canvas { position: absolute; top: 18px; left: 18px; max-height: none; }
+
 
 .recap-group-row { background: var(--raised) !important; }
 .recap-group-row td { font-weight:700; color:var(--sub); padding:10px 8px !important; letter-spacing:.3px; }
@@ -1315,8 +1321,8 @@ input[type="date"].form-input:focus {
       handleAuthChange(null);
     };
     // ganti username dan/atau password dalam satu permintaan
-    window._authChangeAccount = async ({ username, oldPassword, newPassword }) => {
-      const d = await api('change-password', 'POST', { username, oldPassword, newPassword });
+    window._authChangeAccount = async ({ username, newPassword }) => {
+      const d = await api('change-password', 'POST', { username, newPassword });
       if (d && d.user) { window._userName = d.user.username; cacheUser(d.user); }
       return d;
     };
@@ -1981,11 +1987,7 @@ input[type="date"].form-input:focus {
     </div>
     <div class="form-group">
       <label class="form-label">Konfirmasi Password Baru</label>
-      <input class="form-input" id="acc-confirm" type="password" placeholder="Ulangi password baru" autocomplete="new-password"/>
-    </div>
-    <div class="form-group">
-      <label class="form-label">Password Saat Ini</label>
-      <input class="form-input" id="acc-old" type="password" placeholder="Wajib diisi untuk menyimpan" autocomplete="current-password" onkeydown="if(event.key==='Enter') saveChangeAccount()"/>
+      <input class="form-input" id="acc-confirm" type="password" placeholder="Ulangi password baru" autocomplete="new-password" onkeydown="if(event.key==='Enter') saveChangeAccount()"/>
     </div>
     <div id="acc-error" style="font-size:16px;color:var(--red);text-align:center;min-height:16px;"></div>
     <button class="submit-btn" onclick="saveChangeAccount()">Simpan Perubahan</button>
