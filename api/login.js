@@ -10,8 +10,7 @@ module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;
   try {
     const body = await readJson(req);
-    // "dape" dan "dape@track.com" dianggap sama (kompatibel dengan cara login lama)
-    const username = String((body && body.username) || '').trim().toLowerCase().split('@')[0];
+    const username = String((body && body.username) || '').trim().toLowerCase();
     const password = String((body && body.password) || '');
     if (!username || !password || username.length > 64 || password.length > 200) {
       return fail(res, 400, 'bad-request', 'Isi username dan password');
