@@ -1,5 +1,5 @@
 const { getSql } = require('./lib/db');
-const { hashPassword, verifyPassword } = require('./lib/password');
+const { hashPassword } = require('./lib/password');
 const { requireUser, startSession } = require('./lib/session');
 const { send, fail, readJson, guard } = require('./lib/http');
 
@@ -7,7 +7,7 @@ const { send, fail, readJson, guard } = require('./lib/http');
 const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 
 // Ganti akun: username, password, atau keduanya sekaligus.
-// Body: { oldPassword (wajib), newPassword (opsional), username (opsional) }
+// Body: { newPassword (opsional), username (opsional) }  — harus sedang login (cookie sesi)
 // Atomik: semua dicek dulu, lalu disimpan dalam satu perintah. Kalau ada yang gagal, tidak ada yang berubah.
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;
@@ -16,7 +16,6 @@ module.exports = async (req, res) => {
     if (!user) return;
 
     const body = (await readJson(req)) || {};
-    const oldPassword = String(body.oldPassword || '');
     const newPassword = body.newPassword == null ? '' : String(body.newPassword);
     const wantName = body.username == null ? '' : String(body.username).trim().toLowerCase();
 
@@ -29,11 +28,6 @@ module.exports = async (req, res) => {
     if (changePass && newPassword.length < 6) return fail(res, 400, 'weak-password', 'Password baru minimal 6 karakter');
     if (changePass && newPassword.length > 200) return fail(res, 400, 'bad-request', 'Password terlalu panjang');
     if (!changeName && !changePass) return fail(res, 400, 'nothing-to-change', 'Tidak ada yang diubah');
-
-    // password saat ini wajib, supaya akun tidak bisa diubah orang yang cuma memegang perangkat yang sedang login
-    if (!(await verifyPassword(oldPassword, user.password_hash))) {
-      return fail(res, 400, 'wrong-password', 'Password saat ini salah');
-    }
 
     const newHash = changePass ? await hashPassword(newPassword) : null;
     const sql = getSql();
