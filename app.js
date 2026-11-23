@@ -2889,10 +2889,44 @@ async function doExportCSV() {
   showToast('✓ Excel berhasil diunduh 🔽');
 }
 
+// Hapus semua transaksi di perangkat ini. Tiga kali konfirmasi supaya tidak terhapus karena salah klik.
 async function clearData() {
-  const yes = await askConfirm({ title:'Hapus semua data?', message:'Tidak bisa dikembalikan.', okText:'Hapus', cancelText:'Batal', danger:true });
-  if(!yes) return;
-  state.transactions=[]; save(); renderAll(); showToast('Semua data dihapus');
+  const total   = state.transactions.filter(t => t).length;
+  const pending = state.transactions.filter(t => t && !t.synced).length;
+  if(!total) { showToast('Tidak ada transaksi untuk dihapus'); return; }
+  const hasSheets = !!(await getUserGsUrl());
+  const pause = () => new Promise(r => setTimeout(r, 350));   // jeda singkat antar langkah
+
+  // Langkah 1: apa yang akan dihapus
+  if(!await askConfirm({
+    title: 'Hapus semua transaksi?',
+    message: total + ' transaksi di perangkat ini akan dihapus.\nBudget, tabungan, dan transaksi rutin tidak ikut terhapus.',
+    okText: 'Lanjutkan', cancelText: 'Batal', danger: true
+  })) return;
+  await pause();
+
+  // Langkah 2: akibatnya (tombol dipindah posisinya)
+  const risk = pending
+    ? '⚠️ ' + pending + ' transaksi BELUM tersinkron ke Google Sheets dan akan hilang selamanya.'
+    : hasSheets
+      ? 'Data di Google Sheets tidak ikut dihapus, dan bisa muncul lagi saat dimuat dari Sheets.'
+      : '⚠️ Google Sheets belum diatur, jadi tidak ada cadangan. Data ini tidak bisa dikembalikan.';
+  if(!await askConfirm({
+    title: 'Yakin?',
+    message: risk,
+    okText: 'Ya, lanjut', cancelText: 'Batal', danger: true, swap: true
+  })) return;
+  await pause();
+
+  // Langkah 3: konfirmasi terakhir, tombol hapus terkunci 3 detik
+  if(!await askConfirm({
+    title: 'Terakhir: hapus sekarang?',
+    message: 'Tindakan ini tidak bisa dibatalkan.',
+    okText: 'Hapus', cancelText: 'Batal', danger: true, countdown: 3
+  })) return;
+
+  state.transactions = []; save(); renderAll();
+  showToast('✓ ' + total + ' transaksi dihapus');
 }
 
 // ─── SCRIPT TEMPLATE ───────────────────────────────────────────────────────
@@ -3743,7 +3777,7 @@ function restoreTxModal() {
 
 
 // Dialog konfirmasi bertema aplikasi (pengganti confirm() bawaan browser)
-function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelText = 'Batal', danger = false } = {}) {
+function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelText = 'Batal', danger = false, countdown = 0, swap = false } = {}) {
   return new Promise(resolve => {
     const ov = document.createElement('div');
     ov.className = 'overlay';
@@ -3763,7 +3797,7 @@ function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelT
     t.textContent = title;
 
     const m = document.createElement('div');
-    m.style.cssText = 'font-size:16px;color:var(--sub);line-height:1.5;margin-bottom:18px;';
+    m.style.cssText = 'font-size:16px;color:var(--sub);line-height:1.5;margin-bottom:18px;white-space:pre-line;';
     m.textContent = message;
 
     const row = document.createElement('div');
@@ -3782,15 +3816,16 @@ function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelT
     ok.style.marginTop = '0';
     if (danger) ok.style.cssText += 'background:var(--red);color:#000;';
 
-    row.append(cancel, ok);
+    if (swap) row.append(ok, cancel); else row.append(cancel, ok);   // swap: posisi tombol ditukar supaya klik berulang di tempat yang sama tidak lolos
     box.append(t, m, row);
     ov.appendChild(box);
     document.body.appendChild(ov);
 
-    let done = false;
+    let done = false, timer = null;
     const finish = val => {
       if (done) return;
       done = true;
+      clearInterval(timer);
       document.removeEventListener('keydown', onKey, true);
       ov.classList.remove('open');
       setTimeout(() => ov.remove(), 250);
@@ -3801,7 +3836,21 @@ function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelT
     };
     document.addEventListener('keydown', onKey, true);
     cancel.onclick = () => finish(false);
-    ok.onclick     = () => finish(true);
+    ok.onclick     = () => { if (!ok.disabled) finish(true); };
+    if (countdown > 0) {                 // tombol OK terkunci beberapa detik
+      let left = countdown;
+      ok.disabled = true;
+      ok.style.opacity = '.5';
+      ok.textContent = okText + ' (' + left + ')';
+      timer = setInterval(() => {
+        left--;
+        if (left > 0) { ok.textContent = okText + ' (' + left + ')'; return; }
+        clearInterval(timer);
+        ok.disabled = false;
+        ok.style.opacity = '';
+        ok.textContent = okText;
+      }, 1000);
+    }
     ov.addEventListener('click', e => { if (e.target === ov) finish(false); });
 
     requestAnimationFrame(() => { ov.classList.add('open'); (danger ? cancel : ok).focus(); });
