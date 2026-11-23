@@ -232,7 +232,6 @@ function openChangeAccount() {
   document.getElementById('acc-user').value    = window._userName || '';
   document.getElementById('acc-new').value     = '';
   document.getElementById('acc-confirm').value = '';
-  document.getElementById('acc-old').value     = '';
   document.getElementById('acc-error').textContent = '';
   document.getElementById('acc-overlay').classList.add('open');
   setTimeout(() => autoFocus(document.getElementById('acc-user')), 300);
@@ -243,7 +242,6 @@ async function saveChangeAccount() {
   const username = (document.getElementById('acc-user').value || '').trim().toLowerCase();
   const newPass  = document.getElementById('acc-new').value;
   const confirm  = document.getElementById('acc-confirm').value;
-  const oldPass  = document.getElementById('acc-old').value;
   const errEl    = document.getElementById('acc-error');
   errEl.textContent = '';
 
@@ -253,12 +251,10 @@ async function saveChangeAccount() {
   if(passChanged && newPass.length < 6)  { errEl.textContent = 'Password baru minimal 6 karakter'; return; }
   if(passChanged && newPass !== confirm) { errEl.textContent = 'Konfirmasi password tidak cocok'; return; }
   if(!nameChanged && !passChanged)       { errEl.textContent = 'Tidak ada yang diubah'; return; }
-  if(!oldPass)                           { errEl.textContent = 'Isi password saat ini untuk konfirmasi'; return; }
 
   try {
     const d = await window._authChangeAccount({
       username: nameChanged ? username : undefined,
-      oldPassword: oldPass,
       newPassword: passChanged ? newPass : undefined
     });
     document.getElementById('acc-overlay').classList.remove('open');
@@ -900,7 +896,7 @@ function initCharts() {
       { label:'Pengeluaran', data:[], borderColor:'#f87171', tension:.4, fill:true, backgroundColor:'rgba(248,113,113,.06)', pointRadius:2, pointBackgroundColor:'#f87171' },
       { label:'Pemasukan',  data:[], borderColor:'#4ade80', tension:.4, fill:true, backgroundColor:'rgba(74,222,128,.04)',  pointRadius:2, pointBackgroundColor:'#4ade80' }
     ]},
-    options:{ ...chartBase(), scales:{
+    options:{ ...chartBase(), maintainAspectRatio:false, scales:{
       y:{ grid:{color:cssVar('--chart-grid')}, ticks:{color:cssVar('--chart-text'),font:{size:11},callback:v=>fmtShort(v)} },
       x:{ grid:{display:false}, ticks:{color:cssVar('--chart-text'),font:{size:11}} }
     }}
