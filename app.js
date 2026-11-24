@@ -440,9 +440,53 @@ function setThemePref(pref) {
   applyTheme();
 }
 
-function toggleTheme() {
-  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
-  setThemePref(cur === 'light' ? 'dark' : 'light');
+// Ikon matahari/bulan "memantul" sekali (dipakai kalau browser tidak mendukung View Transitions)
+function popThemeIcon(el) {
+  if (!el) return;
+  el.classList.remove('theme-pop');
+  void el.offsetWidth;
+  el.classList.add('theme-pop');
+  setTimeout(() => el.classList.remove('theme-pop'), 700);
+}
+
+// Ganti tema dengan animasi:
+//  - browser modern: lingkaran tema baru melebar dari tombol yang ditekan, ikon berputar
+//  - browser lama  : warna memudar halus + ikon memantul
+//  - pengguna yang mematikan animasi di sistemnya: berganti langsung tanpa animasi
+function toggleTheme(ev) {
+  const root = document.documentElement;
+  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  const btn  = ev && (ev.currentTarget || ev.target);
+  const icon = btn && btn.classList ? (btn.classList.contains('theme-quick') ? btn : btn.querySelector('.theme-ico')) : null;
+  const apply = () => setThemePref(next);
+
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { apply(); return; }
+
+  if (document.startViewTransition) {
+    const r = btn && btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+    const x = r ? r.left + r.width / 2 : innerWidth / 2;
+    const y = r ? r.top + r.height / 2 : innerHeight / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.classList.add('theme-switching');                 // matikan transisi CSS agar gambar "sesudah" langsung final
+    if (icon) icon.classList.add('theme-vt');              // ikon dianimasikan terpisah dari lingkaran
+    const t = document.startViewTransition(apply);
+    t.ready.then(() => {
+      root.animate(
+        { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
+        { duration: 600, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' }
+      );
+    }).catch(() => {});
+    t.finished.finally(() => {
+      root.classList.remove('theme-switching');
+      document.querySelectorAll('.theme-vt').forEach(el => el.classList.remove('theme-vt'));
+    });
+    return;
+  }
+
+  root.classList.add('theme-fade');
+  apply();
+  popThemeIcon(icon);
+  setTimeout(() => root.classList.remove('theme-fade'), 500);
 }
 
 // mode Otomatis: ikuti perubahan tema sistem secara langsung
