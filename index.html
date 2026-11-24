@@ -1238,6 +1238,35 @@ input[type="date"].form-input:focus {
 }
 .theme-quick:active { transform: scale(.92); }
 .theme-pill { margin-bottom: 8px; }
+.theme-pill:active { transform: scale(.97); }
+/* ─── ANIMASI GANTI TEMA ─────────────────────────────────────────────────────
+   Browser modern: lingkaran tema baru melebar dari tombol yang ditekan (View Transitions).
+   Browser lama : warna memudar halus. Ikon matahari/bulan ikut berputar. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+.theme-ico { display: inline-block; }
+.theme-vt { view-transition-name: theme-toggle; }
+::view-transition-group(theme-toggle) { animation-duration: .6s; }
+::view-transition-old(theme-toggle) { animation: theme-ico-out .6s cubic-bezier(.4,0,.2,1) both; }
+::view-transition-new(theme-toggle) { animation: theme-ico-in  .6s cubic-bezier(.4,0,.2,1) both; }
+@keyframes theme-ico-out { to   { transform: rotate(140deg) scale(.15); opacity: 0; } }
+@keyframes theme-ico-in  { from { transform: rotate(-140deg) scale(.15); opacity: 0; } }
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after { transition: none !important; }
+html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
+  transition: background-color .4s ease, color .4s ease, border-color .4s ease, box-shadow .4s ease, fill .4s ease, stroke .4s ease !important;
+}
+.theme-pop { animation: theme-pop .55s cubic-bezier(.34,1.56,.64,1); }
+@keyframes theme-pop {
+  0%   { transform: rotate(-150deg) scale(.2); opacity: 0; }
+  60%  { transform: rotate(12deg) scale(1.2); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  .theme-pop { animation: none; }
+}
+
 </style>
 
   <!-- Auth: login lewat server kecil (/api) yang tersambung ke Neon. Tidak ada kunci database di sini. -->
@@ -1524,7 +1553,7 @@ input[type="date"].form-input:focus {
       <div class="sidebar-item"        id="snav-settings"  onclick="goScreen('settings')">  <span class="s-icon">⚙️</span> Pengaturan</div>
     </div>
     <div class="sidebar-foot">
-      <div class="sync-pill theme-pill" onclick="toggleTheme()">
+      <div class="sync-pill theme-pill" onclick="toggleTheme(event)">
         <span class="theme-ico">🌙</span>
         <span class="theme-label" style="font-size:17px;color:var(--sub);">Dark</span>
       </div>
@@ -1542,7 +1571,7 @@ input[type="date"].form-input:focus {
     <div class="topbar">
       <button onclick="openDrawer()" style="background:none;border:none;color:var(--text);font-size:22px;cursor:pointer;padding:4px 8px;border-radius:8px;line-height:1;flex-shrink:0;">☰</button>
       <div class="tlogo" style="flex:1;text-align:center;">x-<em>dape</em></div>
-      <button class="theme-quick" id="mob-theme-btn" onclick="toggleTheme()" aria-label="Ganti tema" title="Ganti tema">🌙</button>
+      <button class="theme-quick" id="mob-theme-btn" onclick="toggleTheme(event)" aria-label="Ganti tema" title="Ganti tema">🌙</button>
       <span style="font-size:16px;cursor:pointer;color:var(--muted);flex-shrink:0;" id="mob-sync-icon" onclick="manualSync()">🔄</span>
     </div>
 
