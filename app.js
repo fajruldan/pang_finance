@@ -1,3 +1,6 @@
+// ─── IKON (sprite SVG di index.html) ──────────────────────────────────────────
+const ico = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+
 // ─── DATA AKUN DI NEON: URL GOOGLE APPS SCRIPT + OPENAI API KEY ─────────────
 
 // Helper: auto-focus hanya di desktop. Di mobile skip biar keyboard gak muncul otomatis
@@ -376,7 +379,7 @@ function applyBalVis() {
   const balDisplay = document.getElementById('bal-display');
   if(balDisplay) balDisplay.classList.toggle('hidden-val', balHidden);
   const eyeBtn = document.getElementById('eye-btn');
-  if(eyeBtn) eyeBtn.textContent = balHidden ? '🙈' : '🐵';
+  if(eyeBtn) eyeBtn.querySelector('use')?.setAttribute('href', balHidden ? '#i-eye-off' : '#i-eye');
   document.querySelectorAll('.bs-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
   document.querySelectorAll('.tx-amt').forEach(el => el.classList.toggle('hidden-val', balHidden));
   const t = document.getElementById('toggle-hide');
@@ -420,10 +423,10 @@ function applyChartTheme() {
 function syncThemeUI(theme) {
   // ikon/label menunjukkan mode TUJUAN saat ditekan
   const next = theme === 'dark' ? 'light' : 'dark';
-  document.querySelectorAll('.theme-ico').forEach(el => el.textContent = next === 'light' ? '☀️' : '🌙');
+  document.querySelectorAll('.theme-ico use, #mob-theme-btn use').forEach(u => u.setAttribute('href', next === 'light' ? '#i-sun' : '#i-moon'));
   document.querySelectorAll('.theme-label').forEach(el => el.textContent = next === 'light' ? 'Light' : 'Dark');
   const mb = document.getElementById('mob-theme-btn');
-  if (mb) { mb.textContent = next === 'light' ? '☀️' : '🌙'; const lbl = next === 'light' ? 'Ganti ke Light' : 'Ganti ke Dark'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
+  if (mb) { const lbl = next === 'light' ? 'Ganti ke Light' : 'Ganti ke Dark'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
 }
 
 function applyTheme() {
@@ -552,6 +555,8 @@ function updateUserInfo() {
   const sub = document.getElementById('settings-username');
   if(sub) sub.textContent = username;
   const initial = username ? username[0].toUpperCase() : '?';
+  document.querySelectorAll('.sidebar-user-name').forEach(el => { el.textContent = username || 'x-dape'; });
+  document.querySelectorAll('.sidebar-avatar').forEach(el => { el.textContent = initial; });
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
 
@@ -600,12 +605,20 @@ window.addEventListener('resize', () => {
 });
 
 // ─── MOBILE DRAWER ─────────────────────────────────────────────────────────
+function clearDrawerDrag() {
+  const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
+  if(sb) { sb.style.transform = ''; sb.style.transition = ''; sb.style.visibility = ''; }
+  if(bd) { bd.style.opacity = ''; bd.style.transition = ''; bd.style.visibility = ''; bd.style.pointerEvents = ''; }
+}
+
 function openDrawer() {
   const sidebar  = document.getElementById('app-sidebar');
   const backdrop = document.getElementById('drawer-backdrop');
   if(!sidebar || !backdrop) return;
+  clearDrawerDrag();
   sidebar.classList.add('open');
   backdrop.classList.add('open');
+  document.body.classList.add('drawer-open');
   document.body.style.overflow = 'hidden';
 }
 
@@ -613,27 +626,66 @@ function closeDrawer() {
   const sidebar  = document.getElementById('app-sidebar');
   const backdrop = document.getElementById('drawer-backdrop');
   if(!sidebar || !backdrop) return;
+  clearDrawerDrag();
   sidebar.classList.remove('open');
   backdrop.classList.remove('open');
+  document.body.classList.remove('drawer-open');
   document.body.style.overflow = '';
 }
 
-// Swipe gesture
+// Geser: drawer mengikuti jari saat dibuka (dari tepi kiri) atau ditutup (geser ke kiri); lepas = lanjut/kembali sesuai posisi & kecepatan
 (function() {
-  let sx = 0, dragging = false;
-  document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; dragging = false; }, { passive: true });
+  const mq = window.matchMedia('(max-width: 899.98px)');
+  let mode = null, locked = false, sx = 0, sy = 0, st = 0, W = 300, progress = 0;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+  function setProgress(p) {
+    const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
+    if(!sb || !bd) return;
+    progress = p;
+    document.body.classList.toggle('drawer-open', p > 0.02);
+    sb.style.visibility = 'visible';
+    sb.style.transform = 'translate3d(' + ((p - 1) * 100) + '%,0,0)';
+    bd.style.visibility = 'visible';
+    bd.style.pointerEvents = 'auto';
+    bd.style.opacity = String(p);
+  }
+
+  document.addEventListener('touchstart', e => {
+    mode = null; locked = false;
+    if(!mq.matches || e.touches.length !== 1 || document.body.classList.contains('modal-open')) return;
+    const sb = document.getElementById('app-sidebar'); if(!sb) return;
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); W = sb.offsetWidth || 300;
+    if(sb.classList.contains('open')) mode = 'close';
+    else if(sx <= 24) mode = 'open';
+  }, { passive: true });
+
   document.addEventListener('touchmove', e => {
-    if(!dragging && Math.abs(e.touches[0].clientX - sx) > 8) dragging = true;
+    if(!mode) return;
+    const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if(!locked) {
+      if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if(Math.abs(dy) > Math.abs(dx)) { mode = null; return; }      // gulir vertikal: abaikan
+      locked = true;
+      const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
+      sb.style.transition = 'none'; bd.style.transition = 'none';
+    }
+    setProgress(clamp(mode === 'open' ? dx / W : 1 + dx / W, 0, 1));
   }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if(!dragging) return;
-    const dx = e.changedTouches[0].clientX - sx;
-    const sidebar = document.getElementById('app-sidebar');
-    const isOpen = sidebar?.classList.contains('open');
-    if(!isOpen && sx < 36 && dx > 60) openDrawer();
-    if(isOpen && dx < -60) closeDrawer();
-    dragging = false;
-  }, { passive: true });
+
+  function finish(e) {
+    if(!mode || !locked) { mode = null; return; }
+    const x = e.changedTouches ? e.changedTouches[0].clientX : sx;
+    const v = (x - sx) / Math.max(1, performance.now() - st);          // px/ms
+    let open = progress > 0.5;
+    if(Math.abs(v) > 0.45) open = v > 0;                               // lemparan cepat menentukan arah
+    mode = null; locked = false;
+    clearDrawerDrag();
+    if(open) openDrawer(); else closeDrawer();
+  }
+  document.addEventListener('touchend', finish, { passive: true });
+  document.addEventListener('touchcancel', finish, { passive: true });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
 })();
 
 // ─── NAV ───────────────────────────────────────────────────────────────────
@@ -807,7 +859,7 @@ function txCard(t) {
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
       <div class="tx-sync${t.synced?' ok':''}"></div>
     </div>
-    <button class="tx-del-btn" onclick="event.stopPropagation();deleteTx('${t.id}')" title="Hapus">⋯</button>
+    <button class="icon-btn sm danger tx-del" onclick="event.stopPropagation();deleteTx('${t.id}')" title="Hapus" aria-label="Hapus transaksi">${ico('trash-2')}</button>
   </div>`;
 }
 
@@ -1183,15 +1235,15 @@ function renderBudgets() {
     const warn = pct >= 80;
     return `<div class="budget-item">
       <div class="budget-row">
-        <div class="budget-name">${b.icon} ${b.name}</div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div>
-            <div class="budget-pct" style="color:${warn?'var(--red)':'var(--sub)'}">${pct}%</div>
-            <div class="budget-nums">${fmt(spent)} / ${fmt(b.limit)}</div>
-          </div>
-          <button onclick="editBudgetLimit(${i})" style="background:none;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:13px;padding:4px 8px;cursor:pointer;" title="Edit limit">✏️</button>
-          <button onclick="deleteBudget(${i})" style="background:none;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:13px;padding:4px 8px;cursor:pointer;" title="Hapus">🗑️</button>
+        <div class="budget-name"><span class="budget-ico">${b.icon}</span><span>${b.name}</span></div>
+        <div class="budget-actions">
+          <button class="icon-btn sm" onclick="editBudgetLimit(${i})" title="Edit limit" aria-label="Edit limit">${ico('pencil')}</button>
+          <button class="icon-btn sm danger" onclick="deleteBudget(${i})" title="Hapus" aria-label="Hapus budget">${ico('trash-2')}</button>
         </div>
+      </div>
+      <div class="budget-meta">
+        <div class="budget-pct" style="color:${warn?'var(--red)':'var(--text)'}">${pct}%</div>
+        <div class="budget-nums">${fmt(spent)} dari ${fmt(b.limit)}</div>
       </div>
       <div class="budget-track"><div class="budget-fill" style="width:${pct}%;background:${warn?'var(--red)':b.color}"></div></div>
     </div>`;
@@ -1240,10 +1292,7 @@ function renderGoals() {
   const el = document.getElementById('goals-list');
   if(!el) return;
   if(!state.goals.length) {
-    el.innerHTML = `<div style="text-align:center;color:var(--muted);padding:48px 0 32px;font-size:15px;">
-      <div style="font-size:36px;margin-bottom:12px;">🎯</div>
-      Belum ada tabungan.<br>Mulai tambah goal pertamamu!
-    </div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-ico">${ico('piggy-bank')}</div>Belum ada tabungan.<br>Mulai tambah goal pertamamu!</div>`;
     return;
   }
   el.innerHTML = state.goals.map((g, i) => {
@@ -1252,31 +1301,30 @@ function renderGoals() {
     const pct     = Math.min(100, Math.round(current / target * 100));
     const fillClass = pct >= 100 ? 'goal-fill-done' : pct >= 60 ? 'goal-fill-high' : pct >= 30 ? 'goal-fill-mid' : 'goal-fill-low';
     const remaining = Math.max(0, target - current);
-    return `<div class="card" style="margin-bottom:12px;">
+    return `<div class="card goal-card">
       <div class="goal-row">
         <div class="goal-info">
-          <span style="font-size:26px;line-height:1;">${g.icon || '💰'}</span>
-          <div>
+          <span class="goal-emoji">${g.icon || '💰'}</span>
+          <div style="min-width:0;">
             <div class="goal-name">${g.name || 'Goal'}</div>
-            <div class="goal-dead">${pct < 100 ? '📅 ' + (g.deadline || '-') : '🎉 Tercapai!'}</div>
+            <div class="goal-dead">${pct < 100 ? ico('calendar') + (g.deadline || '-') : ico('trophy') + 'Tercapai!'}</div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div class="goal-pct" style="color:${pct>=100?'var(--green)':pct>=80?'var(--amber)':'var(--sub)'}">${pct}%</div>
-          <button class="goal-del-btn" onclick="event.stopPropagation();deleteGoal(${i})" title="Hapus">⋯</button>
+        <div class="goal-side">
+          <div class="goal-pct" style="color:${pct>=100?'var(--green)':pct>=80?'var(--amber)':'var(--text)'}">${pct}%</div>
+          <button class="icon-btn sm danger" onclick="event.stopPropagation();deleteGoal(${i})" title="Hapus" aria-label="Hapus tabungan">${ico('trash-2')}</button>
         </div>
       </div>
-      <div class="goal-track" style="margin:8px 0 6px;height:4px;">
-        <div class="goal-fill ${fillClass}" style="width:${pct}%;transition:width 1s ease;"></div>
+      <div class="goal-track">
+        <div class="goal-fill ${fillClass}" style="width:${pct}%;transition:width 1s var(--ease-out);"></div>
       </div>
-      <div class="goal-vals" style="margin-bottom:14px;">
-        <span style="color:var(--text)">${fmt(current)}</span>
-        <span style="color:var(--muted);font-size:14px;">${pct<100?'sisa '+fmt(remaining):'dari '+fmt(target)}</span>
-        <span style="color:var(--muted)">${fmt(target)}</span>
+      <div class="goal-vals">
+        <div class="goal-amount"><b>${fmt(current)}</b><small>dari ${fmt(target)}</small></div>
+        <div class="goal-left">${pct<100 ? 'Sisa<br>'+fmt(remaining) : 'Target<br>tercapai'}</div>
       </div>
-      <div style="display:flex;gap:8px;">
-        <button class="goal-deposit" onclick="depositGoal(${i})">+ Setor</button>
-        <button class="goal-deposit" onclick="withdrawGoal(${i})" style="color:var(--red);border-color:rgba(248,113,113,.3);">− Tarik</button>
+      <div class="goal-actions">
+        <button class="goal-deposit" onclick="depositGoal(${i})">${ico('plus')}Setor</button>
+        <button class="goal-deposit" onclick="withdrawGoal(${i})" style="color:var(--red);border-color:rgba(248,113,113,.3);">${ico('minus')}Tarik</button>
       </div>
     </div>`;
   }).join('');
@@ -1931,6 +1979,7 @@ async function formatSheet() {
 }
 
 function updateSyncUI(status) {
+  document.getElementById('mob-sync-icon')?.classList.toggle('spinning', status === 'syncing');
   const pending=state.transactions.filter(t=>t && !t.synced).length;
   const dot=document.getElementById('sidebar-sync-dot');
   const label=document.getElementById('sidebar-sync-label');
@@ -3175,10 +3224,7 @@ function renderRecurring() {
   const el = document.getElementById('recurring-list');
   if(!el) return;
   if(!state.recurring || !state.recurring.length) {
-    el.innerHTML = `<div style="text-align:center;color:var(--muted);padding:40px 0;font-size:14px;">
-      <div style="font-size:32px;margin-bottom:10px;">🔁</div>
-      Belum ada terjadwal.<br>Tambah untuk otomatisasi pencatatan!
-    </div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-ico">${ico('repeat')}</div>Belum ada terjadwal.<br>Tambah untuk otomatisasi pencatatan!</div>`;
     return;
   }
   el.innerHTML = state.recurring.map((r, i) => {
@@ -3189,22 +3235,20 @@ function renderRecurring() {
                       r.freq === 'custom'  ? `Tgl ${r.day}` :
                       r.freq === 'weekly'  ? `Hari ke-${r.day+1}` : '';
     const isInc = r.type === 'income';
-    return `<div class="recur-card" style="margin-bottom:10px;opacity:${r.active?1:0.5};" onclick="openEditRecur(${i})">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <div style="width:42px;height:42px;border-radius:12px;background:var(--raised);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;">${r.icon}</div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.desc}</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:2px;">${freqLabel}${dayLabel?' · '+dayLabel:''} · ${r.cat||'-'}</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${r.lastRun ? '✓ Terakhir: '+fmtTanggal(r.lastRun) : '⏳ Belum berjalan'}</div>
+    return `<div class="recur-card" style="opacity:${r.active?1:0.55};" onclick="openEditRecur(${i})">
+      <div class="recur-top">
+        <div class="recur-ico">${r.icon}</div>
+        <div class="recur-main">
+          <div class="recur-name">${r.desc}</div>
+          <div class="recur-meta">${freqLabel}${dayLabel?' · '+dayLabel:''} · ${r.cat||'-'}</div>
         </div>
-        <div style="text-align:right;flex-shrink:0;">
-          <div style="font-size:15px;font-weight:700;color:${isInc?'var(--green)':'var(--red)'};">${isInc?'+':'-'} ${fmt(r.amount)}</div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-left:8px;" onclick="event.stopPropagation()">
-          <button onclick="toggleRecurring(${i})" style="background:${r.active?'var(--green)':'var(--raised)'};border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:${r.active?'#000':'var(--muted)'};cursor:pointer;white-space:nowrap;">${r.active?'ON':'OFF'}</button>
-          <button onclick="runRecurringNow(${i})" title="Jalankan & sync ke Sheets sekarang" style="background:none;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:var(--muted);cursor:pointer;">▶</button>
-          <button onclick="deleteRecurring(${i})" style="background:none;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:11px;color:var(--muted);cursor:pointer;">🗑️</button>
-        </div>
+        <div class="recur-amt" style="color:${isInc?'var(--green)':'var(--red)'};">${isInc?'+':'-'} ${fmt(r.amount)}</div>
+      </div>
+      <div class="recur-bar" onclick="event.stopPropagation()">
+        <span class="recur-last">${r.lastRun ? ico('check') + 'Terakhir: ' + fmtTanggal(r.lastRun) : ico('hourglass') + 'Belum berjalan'}</span>
+        <button class="icon-btn sm" onclick="runRecurringNow(${i})" title="Jalankan & sync ke Sheets sekarang" aria-label="Jalankan sekarang">${ico('play')}</button>
+        <button class="icon-btn sm danger" onclick="deleteRecurring(${i})" title="Hapus" aria-label="Hapus">${ico('trash-2')}</button>
+        <button class="switch" role="switch" aria-checked="${r.active?'true':'false'}" aria-label="Aktif" onclick="toggleRecurring(${i})"></button>
       </div>
     </div>`;
   }).join('');
@@ -3395,17 +3439,17 @@ function updateNotifToggleUI() {
     btn.disabled = true;
     status.textContent = 'Browser tidak mendukung notifikasi';
   } else if(perm === 'granted') {
-    btn.textContent = '🔔 Aktif';
+    btn.innerHTML = ico('bell') + ' Aktif';
     btn.style.background = 'var(--green)';
     btn.style.color = '#000';
     status.textContent = 'Notifikasi reminder aktif';
     status.style.color = 'var(--green)';
   } else if(perm === 'denied') {
-    btn.textContent = '🔕 Diblokir';
+    btn.innerHTML = ico('bell-off') + ' Diblokir';
     status.textContent = 'Aktifkan di pengaturan browser';
     status.style.color = 'var(--red)';
   } else {
-    btn.textContent = '🔔 Aktifkan';
+    btn.innerHTML = ico('bell') + ' Aktifkan';
     status.textContent = 'Belum diaktifkan';
   }
 }
