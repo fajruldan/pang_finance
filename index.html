@@ -1698,6 +1698,15 @@ div[data-more] { border-top: 1px solid var(--border); }
 .search-input::placeholder { color: var(--sub); opacity: 1; }
 .history-summary-bar { color: var(--sub); }
 #history-tx .tx-sub { color: var(--sub); }
+
+/* ─── 13. PERF layar sentuh ────────────────────────────────────────────────
+   :hover "menempel" setelah jari menyentuh baris transaksi, lalu padding/margin baris berubah
+   (layout ulang + baris melebar). Di layar sentuh efek hover itu dimatikan. */
+@media (hover: none) {
+  .tx-item:hover { background: transparent; border-radius: 0; padding: 12px 8px 12px 14px; margin: 0; }
+  .tx-item:hover .tx-right { margin-right: 0; }
+  .tx-item:active { background: var(--raised); }
+}
 </style>
 
   <!-- Auth: login lewat server kecil (/api) yang tersambung ke Neon. Tidak ada kunci database di sini. -->
