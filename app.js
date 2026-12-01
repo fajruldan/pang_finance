@@ -399,7 +399,7 @@ function doLogout() {
       goals: [],
       recurring: []
     };
-    historyDateFrom = ''; historyDateTo = '';
+    historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
     editingTxId = null;
     currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
 
@@ -564,10 +564,12 @@ syncThemeUI(resolveTheme(getThemePref())); // script ada di akhir <body>, elemen
 let currentPeriod='all', currentFilter='all', currentRecapPeriod='week';
 let txType='expense';
 let historyDateFrom = '', historyDateTo = '';
+let historyDateAuto = true;   // true = filter tanggal Riwayat otomatis mengikuti bulan berjalan (belum diubah manual)
 let currentChartPeriod = 'week';
 
 async function bootApp() {
   load();
+  applyHistoryMonthDefault();   // Riwayat langsung menampilkan bulan ini (tgl 1 s/d akhir bulan)
   applyScreenEarly();   // langsung tampilkan tab terakhir, tanpa kedip ke Beranda
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
@@ -677,8 +679,7 @@ function openDrawer() {
   clearDrawerDrag();
   sidebar.classList.add('open');
   backdrop.classList.add('open');
-  document.body.classList.add('drawer-open');
-  document.body.style.overflow = 'hidden';
+  document.body.classList.add('drawer-open');   // latar tidak ikut tergulir: backdrop memakai touch-action:none
 }
 
 function closeDrawer() {
@@ -689,7 +690,6 @@ function closeDrawer() {
   sidebar.classList.remove('open');
   backdrop.classList.remove('open');
   document.body.classList.remove('drawer-open');
-  document.body.style.overflow = '';
 }
 
 // Geser: drawer mengikuti jari saat dibuka (dari tepi kiri) atau ditutup (geser ke kiri); lepas = lanjut/kembali sesuai posisi & kecepatan
@@ -752,6 +752,7 @@ function closeDrawer() {
 // ─── NAV ───────────────────────────────────────────────────────────────────
 const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','settings']);
 
+let _navToken = 0;
 function goScreen(name) {
   closeDrawer();
   document.querySelector('.topbar')?.classList.remove('topbar-hidden');
@@ -775,11 +776,18 @@ function goScreen(name) {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
   });
-  if(name==='recap')      { initDonutChart(); buildRecapSelectors(); renderRecap(); }
-  if(name==='history')    renderHistory();
-  if(name==='recurring')  renderRecurring();
-  localStorage.setItem('xdape_last_screen', name);
-  window.scrollTo(0,0);
+  // 'instant' menimpa scroll-behavior:smooth, kalau tidak, pindah menu jadi animasi gulir yang berat
+  try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch(e) { window.scrollTo(0, 0); }
+
+  // Render berat (grafik, ratusan baris) ditunda sampai frame berikutnya: animasi drawer tidak tersendat
+  const token = ++_navToken;
+  requestAnimationFrame(() => setTimeout(() => {
+    if(token !== _navToken) return;                       // pengguna sudah pindah lagi
+    if(name==='recap')     { initDonutChart(); renderRecap(); }   // renderRecap sudah memanggil buildRecapSelectors
+    if(name==='history')   { if(historyDateAuto) applyHistoryMonthDefault(); renderHistory(); }
+    if(name==='recurring') renderRecurring();
+    try { localStorage.setItem('xdape_last_screen', name); } catch(e) {}
+  }, 0));
 }
 
 // ─── FORMAT ────────────────────────────────────────────────────────────────
@@ -984,8 +992,10 @@ function renderHistory() {
   if(currentFilter==='income')  txs = txs.filter(t=>t.type==='income');
   if(currentFilter==='expense') txs = txs.filter(t=>t.type==='expense');
   if(currentFilter==='pending') txs = txs.filter(t=>!t.synced);
-  if(historyDateFrom) txs = txs.filter(t => t.date >= historyDateFrom);
-  if(historyDateTo)   txs = txs.filter(t => t.date <= historyDateTo);
+  // Default "bulan ini" tidak boleh menyembunyikan transaksi pending dari bulan lain
+  const skipAutoRange = historyDateAuto && currentFilter === 'pending';
+  if(historyDateFrom && !skipAutoRange) txs = txs.filter(t => t.date >= historyDateFrom);
+  if(historyDateTo   && !skipAutoRange) txs = txs.filter(t => t.date <= historyDateTo);
   if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
 
   const sumEl = document.getElementById('history-summary');
@@ -993,7 +1003,7 @@ function renderHistory() {
     const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
     const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
     sumEl.innerHTML = txs.length
-      ? `<span style="color:var(--muted);font-size:14px;">${txs.length} transaksi</span> &nbsp; <span style="color:var(--green);font-size:14px;">+${fmt(inc)}</span> &nbsp; <span style="color:var(--red);font-size:14px;">-${fmt(exp)}</span>`
+      ? `<span style="color:var(--sub);font-size:14px;">${txs.length} transaksi</span> &nbsp; <span style="color:var(--green);font-size:14px;">+${fmt(inc)}</span> &nbsp; <span style="color:var(--red);font-size:14px;">-${fmt(exp)}</span>`
       : '';
   }
 
@@ -1544,14 +1554,35 @@ async function confirmDeleteBudget(i) {
 
 // ─── HISTORY DATE FILTER ───────────────────────────────────────────────────
 
+// Rentang bulan berjalan: tanggal 1 sampai tanggal terakhir bulan itu (28/29/30/31 dihitung otomatis)
+function monthRangeOf(ymd) {
+  const [y, m] = String(ymd).slice(0, 7).split('-').map(Number);
+  const last = new Date(y, m, 0).getDate();            // hari ke-0 bulan berikutnya = hari terakhir bulan ini
+  const ym = y + '-' + String(m).padStart(2, '0');
+  return { from: ym + '-01', to: ym + '-' + String(last).padStart(2, '0') };
+}
+
+function applyHistoryMonthDefault() {
+  const r = monthRangeOf(todayStr());
+  historyDateFrom = r.from;
+  historyDateTo   = r.to;
+  historyDateAuto = true;
+  const f = document.getElementById('hist-date-from');
+  const t = document.getElementById('hist-date-to');
+  if(f) f.value = r.from;
+  if(t) t.value = r.to;
+}
+
 function applyHistoryDateFilter() {
   historyDateFrom = document.getElementById('hist-date-from')?.value || '';
   historyDateTo   = document.getElementById('hist-date-to')?.value   || '';
+  historyDateAuto = false;                              // sudah diatur manual: jangan ditimpa lagi
   renderHistory();
 }
 
+// Tombol ✕: hapus batas tanggal -> tampilkan SEMUA riwayat
 function clearHistoryDateFilter() {
-  historyDateFrom = ''; historyDateTo = '';
+  historyDateFrom = ''; historyDateTo = ''; historyDateAuto = false;
   const f = document.getElementById('hist-date-from');
   const t = document.getElementById('hist-date-to');
   if(f) f.value = ''; if(t) t.value = '';
