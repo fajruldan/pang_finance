@@ -1,6 +1,67 @@
 // ─── IKON (sprite SVG di index.html) ──────────────────────────────────────────
 const ico = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 
+
+// ─── PERFORMA ──────────────────────────────────────────────────────────────
+// Chart.js: batasi ketajaman kanvas (HP 3x tidak perlu 3x) dan pendekkan animasi di layar kecil
+if (window.Chart && Chart.defaults) {
+  Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  if (Chart.defaults.animation && window.matchMedia && matchMedia('(max-width: 899.98px)').matches) Chart.defaults.animation.duration = 350;
+}
+
+// Library besar dimuat HANYA saat dibutuhkan (dulu ~2 MB dimuat setiap membuka aplikasi)
+const _libLoading = {};
+function loadScriptOnce(url) {
+  if(_libLoading[url]) return _libLoading[url];
+  return _libLoading[url] = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = url; s.async = true;
+    s.onload = resolve;
+    s.onerror = () => { delete _libLoading[url]; reject(new Error('gagal memuat ' + url)); };
+    document.head.appendChild(s);
+  });
+}
+async function ensureExcelJS() {
+  if(window.ExcelJS) return;
+  await loadScriptOnce('https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js');
+}
+
+// Daftar panjang dirender bertahap (40 baris dulu, sisanya saat digulir mendekati bawah).
+// Ringkasan/total tetap dihitung dari SEMUA data; hanya pembuatan baris di layar yang dibatasi.
+const _chunkState = new WeakMap();
+function renderChunked(container, items, toHtml, opts) {
+  const o = opts || {};
+  if(container._io) { container._io.disconnect(); container._io = null; }
+  _chunkState.set(container, { items, toHtml, chunk: o.chunk || 40, row: !!o.row, shown: 0 });
+  container.innerHTML = '';
+  chunkedMore(container);
+}
+function chunkedMore(container) {
+  const st = _chunkState.get(container); if(!st) return;
+  container.querySelector('[data-more]')?.remove();
+  const next = st.items.slice(st.shown, st.shown + st.chunk);
+  if(next.length) { container.insertAdjacentHTML('beforeend', next.map(st.toHtml).join('')); st.shown += next.length; }
+  const left = st.items.length - st.shown;
+  if(left <= 0) return;
+  const label = 'Tampilkan ' + Math.min(left, st.chunk) + ' lagi · ' + left + ' tersisa';
+  container.insertAdjacentHTML('beforeend', st.row
+    ? '<tr data-more><td colspan="4"><button type="button" class="more-btn">' + label + '</button></td></tr>'
+    : '<div data-more><button type="button" class="more-btn">' + label + '</button></div>');
+  const el = container.querySelector('[data-more]');
+  el.querySelector('button').onclick = () => chunkedMore(container);
+  if('IntersectionObserver' in window) {                       // muat otomatis saat hampir sampai bawah
+    if(container._io) container._io.disconnect();
+    container._io = new IntersectionObserver(es => { if(es[0].isIntersecting) chunkedMore(container); }, { rootMargin: '600px 0px' });
+    container._io.observe(el);
+  }
+}
+function recapRowHtml(t) {
+  return '<tr><td style="color:var(--muted);font-size:15px;padding:12px 8px;white-space:nowrap;">'+fmtTanggal(t.date)+'</td>'
+    +'<td style="font-size:16px;font-weight:500;padding:12px 8px;">'+(t.icon||'')+'&nbsp;'+(t.desc||'-')+'</td>'
+    +'<td style="font-size:15px;color:var(--muted);padding:12px 8px;">'+(t.cat||'-')+'</td>'
+    +'<td style="font-size:16px;font-weight:600;text-align:right;padding:12px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>';
+}
+
 // ─── DATA AKUN DI NEON: URL GOOGLE APPS SCRIPT + OPENAI API KEY ─────────────
 
 // Helper: auto-focus hanya di desktop. Di mobile skip biar keyboard gak muncul otomatis
@@ -555,8 +616,6 @@ function updateUserInfo() {
   const sub = document.getElementById('settings-username');
   if(sub) sub.textContent = username;
   const initial = username ? username[0].toUpperCase() : '?';
-  document.querySelectorAll('.sidebar-user-name').forEach(el => { el.textContent = username || 'x-dape'; });
-  document.querySelectorAll('.sidebar-avatar').forEach(el => { el.textContent = initial; });
   document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
 }
 
@@ -636,7 +695,7 @@ function closeDrawer() {
 // Geser: drawer mengikuti jari saat dibuka (dari tepi kiri) atau ditutup (geser ke kiri); lepas = lanjut/kembali sesuai posisi & kecepatan
 (function() {
   const mq = window.matchMedia('(max-width: 899.98px)');
-  let mode = null, locked = false, sx = 0, sy = 0, st = 0, W = 300, progress = 0;
+  let mode = null, locked = false, sx = 0, sy = 0, st = 0, W = 300, progress = 0, samples = [];
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   function setProgress(p) {
@@ -652,7 +711,7 @@ function closeDrawer() {
   }
 
   document.addEventListener('touchstart', e => {
-    mode = null; locked = false;
+    mode = null; locked = false; samples = [];
     if(!mq.matches || e.touches.length !== 1 || document.body.classList.contains('modal-open')) return;
     const sb = document.getElementById('app-sidebar'); if(!sb) return;
     const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); W = sb.offsetWidth || 300;
@@ -670,13 +729,15 @@ function closeDrawer() {
       const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
       sb.style.transition = 'none'; bd.style.transition = 'none';
     }
+    samples.push({ x: t.clientX, t: performance.now() }); if(samples.length > 8) samples.shift();
     setProgress(clamp(mode === 'open' ? dx / W : 1 + dx / W, 0, 1));
   }, { passive: true });
 
   function finish(e) {
     if(!mode || !locked) { mode = null; return; }
-    const x = e.changedTouches ? e.changedTouches[0].clientX : sx;
-    const v = (x - sx) / Math.max(1, performance.now() - st);          // px/ms
+    const now = performance.now();                                     // kecepatan = gerakan 120 ms TERAKHIR (bukan rata-rata sejak mulai)
+    const recent = samples.filter(s => now - s.t < 120);
+    const v = recent.length > 1 ? (recent[recent.length - 1].x - recent[0].x) / Math.max(1, recent[recent.length - 1].t - recent[0].t) : 0;   // px/ms
     let open = progress > 0.5;
     if(Math.abs(v) > 0.45) open = v > 0;                               // lemparan cepat menentukan arah
     mode = null; locked = false;
@@ -937,7 +998,10 @@ function renderHistory() {
   }
 
   const container = document.getElementById('history-tx');
-  if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Tidak ada transaksi</div>';
+  if(container) {
+    if(txs.length) renderChunked(container, txs, txCard, { chunk: 40 });
+    else { if(container._io) container._io.disconnect(); container.innerHTML = '<div class="tx-empty">Tidak ada transaksi</div>'; }
+  }
 }
 
 function setFilter(el, f) {
@@ -950,6 +1014,7 @@ function setFilter(el, f) {
 // ─── CHARTS ────────────────────────────────────────────────────────────────
 function initDonutChart() {
   if(donutChart) return;
+  if(typeof Chart === 'undefined') return;
   const donutEl = document.getElementById('donut-chart');
   if(!donutEl) return;
   donutChart = new Chart(donutEl.getContext('2d'), {
@@ -968,7 +1033,7 @@ const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:cs
 
 function initCharts() {
   const chartEl = document.getElementById('main-chart');
-  if(!chartEl) return;
+  if(!chartEl || typeof Chart === 'undefined') return;
   const ctx = chartEl.getContext('2d');
   const d = getChartData('week');
   mainChart = new Chart(ctx, {
@@ -1195,12 +1260,10 @@ function renderRecap() {
 
   const tbody = document.getElementById('recap-tbody');
   if(tbody) {
-    tbody.innerHTML = txs.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(t=>
-      '<tr><td style="color:var(--muted);font-size:15px;padding:12px 8px;white-space:nowrap;">'+fmtTanggal(t.date)+'</td>'
-      +'<td style="font-size:16px;font-weight:500;padding:12px 8px;">'+(t.icon||'')+'&nbsp;'+(t.desc||'-')+'</td>'
-      +'<td style="font-size:15px;color:var(--muted);padding:12px 8px;">'+(t.cat||'-')+'</td>'
-      +'<td style="font-size:16px;font-weight:600;text-align:right;padding:12px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>'
-    ).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-size:17px;">Tidak ada transaksi</td></tr>';
+    const recapRows = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
+    if(tbody._io) tbody._io.disconnect();
+    if(recapRows.length) renderChunked(tbody, recapRows, recapRowHtml, { chunk: 40, row: true });
+    else tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-size:17px;">Tidak ada transaksi</td></tr>';
   }
 }
 
@@ -1292,7 +1355,7 @@ function renderGoals() {
   const el = document.getElementById('goals-list');
   if(!el) return;
   if(!state.goals.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-ico">${ico('piggy-bank')}</div>Belum ada tabungan.<br>Mulai tambah goal pertamamu!</div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-ico">${ico('coins')}</div>Belum ada tabungan.<br>Mulai tambah goal pertamamu!</div>`;
     return;
   }
   el.innerHTML = state.goals.map((g, i) => {
@@ -2440,6 +2503,7 @@ body{
 
 function exportCSV() {
   document.getElementById('csv-overlay').classList.add('open');
+  ensureExcelJS().catch(() => {});   // siapkan library Excel selagi dialog dibuka
 }
 
 function exportCSVPlain() {
@@ -2837,6 +2901,7 @@ async function doExportCSV() {
 
   showToast('⏳ Membuat Excel...');
 
+  try { await ensureExcelJS(); } catch(e) { showToast('Gagal memuat library Excel — cek koneksi internet'); return; }
   const wb   = new ExcelJS.Workbook();
   wb.creator = 'x-dape';
   wb.created = new Date();
@@ -3753,7 +3818,6 @@ function syncFabToActiveScreen() {
   }
   fab.style.display = '';
 }
-setInterval(syncFabToActiveScreen, 500);
 window.addEventListener('load', syncFabToActiveScreen);
 document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
 
