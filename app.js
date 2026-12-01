@@ -574,11 +574,12 @@ async function bootApp() {
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
 
-  await syncUserSecrets();
-  const gsUrl = await getUserGsUrl();
+  // PERF: tampilkan dulu dari data di perangkat. Dulu di sini ada `await` ke server (Neon bisa "tidur" ±1 detik),
+  // sehingga layar kosong sampai jaringan menjawab.
+  const localGs = localField.get('gasUrl');
   const el = document.getElementById('gs-url');
-  if(el) el.value = gsUrl;
-  initGsUrlDisplay(gsUrl);
+  if(el) el.value = localGs;
+  initGsUrlDisplay(localGs);
 
   updateUserInfo();
   initCharts();
@@ -590,16 +591,6 @@ async function bootApp() {
   updateSyncUI();
   updateNotifToggleUI();
   loadOpenAIKey();
-
-  if(gsUrl) {
-    setTimeout(async () => {
-      await loadFromSheets();
-      await processRecurring();
-    }, 500);
-  } else {
-    setTimeout(() => processRecurring(), 500);
-  }
-
   applyBalVis();
 
   const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
@@ -609,8 +600,23 @@ async function bootApp() {
   setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
   initTopbarScrollBehavior();
-  window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
-  window.addEventListener('offline', ()=>  checkOffline());
+  if(!window._netInit) {
+    window._netInit = true;
+    window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
+    window.addEventListener('offline', ()=>  checkOffline());
+  }
+
+  // Di latar: samakan URL/key dengan database, lalu muat dari Sheets & jalankan transaksi rutin
+  setTimeout(async () => {
+    try { await syncUserSecrets(); } catch(e) {}
+    const gsUrl = await getUserGsUrl();
+    const el2 = document.getElementById('gs-url');
+    if(el2) el2.value = gsUrl;
+    initGsUrlDisplay(gsUrl);
+    loadOpenAIKey();
+    if(gsUrl) { await loadFromSheets(); await processRecurring(); }
+    else      { await processRecurring(); }
+  }, 300);
 }
 
 function updateUserInfo() {
@@ -623,7 +629,11 @@ function updateUserInfo() {
 
 // ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
 function initTopbarScrollBehavior() {
-  let lastY = 0;
+  if(window._topbarInit) return;            // jangan pasang ulang listener tiap login
+  window._topbarInit = true;
+  let lastY = 0, ticking = false;
+  const topbar = document.querySelector('.topbar');
+  const fab    = document.querySelector('.fab');
 
   function isFabAlwaysHiddenOnActiveScreen() {
     const active = document.querySelector('.screen.active');
@@ -634,8 +644,6 @@ function initTopbarScrollBehavior() {
 
   function onScroll(y) {
     const diff = y - lastY;
-    const topbar = document.querySelector('.topbar');
-    const fab    = document.querySelector('.fab');
 
     if(diff > 8 && y > 80) {
       if(window.innerWidth < 900 && topbar) topbar.classList.add('topbar-hidden');
@@ -651,10 +659,10 @@ function initTopbarScrollBehavior() {
     lastY = y;
   }
 
-  window.addEventListener('scroll', () => onScroll(window.scrollY), { passive: true });
-
   const mc = document.querySelector('.main-content');
-  if(mc) mc.addEventListener('scroll', () => onScroll(mc.scrollTop), { passive: true });
+  const frame = getY => { if(ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; onScroll(getY()); }); };
+  window.addEventListener('scroll', () => frame(() => window.scrollY), { passive: true });
+  if(mc) mc.addEventListener('scroll', () => frame(() => mc.scrollTop), { passive: true });
 }
 
 window.addEventListener('resize', () => {
@@ -783,6 +791,9 @@ function goScreen(name) {
   const token = ++_navToken;
   requestAnimationFrame(() => setTimeout(() => {
     if(token !== _navToken) return;                       // pengguna sudah pindah lagi
+    if(name==='home')      updateMainChart();
+    if(name==='budget')    renderBudgets();
+    if(name==='goals')     renderGoals();
     if(name==='recap')     { initDonutChart(); renderRecap(); }   // renderRecap sudah memanggil buildRecapSelectors
     if(name==='history')   { if(historyDateAuto) applyHistoryMonthDefault(); renderHistory(); }
     if(name==='recurring') renderRecurring();
@@ -857,14 +868,19 @@ function syncPeriodPill() {
 }
 
 // ─── RENDER ────────────────────────────────────────────────────────────────
+const isScreenActive = n => !!document.getElementById('screen-' + n)?.classList.contains('active');
+
+// PERF: dulu semua layar (budget, tabungan, grafik) dirender ulang setiap ada perubahan walau tidak terlihat.
+// Sekarang hanya layar yang aktif; layar lain dirender saat dibuka (lihat goScreen).
 function renderAll() {
   renderBalance();
   renderHomeTx();
-  renderBudgets();
-  renderGoals();
-  if(document.getElementById('screen-history')?.classList.contains('active')) renderHistory();
+  checkBudgetAlerts();                       // bilah peringatan di Beranda (murah: satu putaran)
+  if(isScreenActive('budget'))  renderBudgets();
+  if(isScreenActive('goals'))   renderGoals();
+  if(isScreenActive('history')) renderHistory();
+  if(isScreenActive('home'))    updateMainChart();
   updateSyncUI();
-  updateMainChart();
 }
 
 function updateMainChart() {
@@ -873,7 +889,7 @@ function updateMainChart() {
   mainChart.data.labels = d.labels;
   mainChart.data.datasets[0].data = d.inc.map(v=>v||null);
   mainChart.data.datasets[1].data = d.exp.map(v=>v||null);
-  mainChart.update();
+  mainChart.update('none');                  // segarkan data tanpa animasi (lebih ringan, terutama di HP)
 }
 
 function renderBalance() {
@@ -1278,17 +1294,29 @@ function renderRecap() {
 }
 
 // ─── BUDGET ────────────────────────────────────────────────────────────────
-function renderBudgets() {
+// Pengeluaran bulan ini per budget, dihitung sekali jalan. Pencocokan sama seperti sebelumnya: nama budget ada di kategori.
+function budgetSpentList() {
   const ym = localDateStr(new Date()).slice(0,7);
+  const spent = state.budgets.map(() => 0);
+  for(const t of state.transactions) {
+    if(!t || t.type !== 'expense' || !t.cat || !t.date || !t.date.startsWith(ym)) continue;
+    const amt = Number(t.amount) || 0;
+    for(let i = 0; i < state.budgets.length; i++) {
+      if(t.cat.includes(state.budgets[i].name)) spent[i] += amt;
+    }
+  }
+  return spent;
+}
+
+function renderBudgets() {
+  const spentList = budgetSpentList();
   const container = document.getElementById('budget-list');
   if(!container) return;
 
   const sumEl = document.getElementById('budget-summary');
   if(sumEl) {
     const totalLimit = state.budgets.reduce((s,b) => s + (Number(b.limit)||0), 0);
-    const totalSpent = state.budgets.reduce((s,b) => {
-      return s + state.transactions.filter(t=>t && t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((x,t)=>x+(Number(t.amount)||0),0);
-    }, 0);
+    const totalSpent = spentList.reduce((a,b) => a + b, 0);
     const pctTotal = totalLimit > 0 ? Math.min(100, Math.round(totalSpent/totalLimit*100)) : 0;
     const warn = pctTotal >= 80;
     sumEl.innerHTML = `
@@ -1303,7 +1331,7 @@ function renderBudgets() {
   }
 
   container.innerHTML = state.budgets.map((b, i) => {
-    const spent = state.transactions.filter(t=>t && t.type==='expense'&&t.cat.includes(b.name)&&t.date.startsWith(ym)).reduce((s,t)=>s+(Number(t.amount)||0),0);
+    const spent = spentList[i];
     const pct = Math.min(100, Math.round(spent/(b.limit||1)*100));
     const warn = pct >= 80;
     return `<div class="budget-item">
@@ -1457,12 +1485,10 @@ function confirmGoalMoney(i, isDeposit) {
 
 // ─── BUDGET NOTIFICATIONS ──────────────────────────────────────────────────
 function checkBudgetAlerts() {
-  const ym = localDateStr(new Date()).slice(0,7);
   const alerts = [];
-  state.budgets.forEach(b => {
-    const spent = state.transactions
-      .filter(t => t && t.type==='expense' && t.cat.includes(b.name) && t.date.startsWith(ym))
-      .reduce((s,t) => s + (Number(t.amount)||0), 0);
+  const spentList = budgetSpentList();
+  state.budgets.forEach((b, i) => {
+    const spent = spentList[i];
     const pct = b.limit > 0 ? Math.round(spent / b.limit * 100) : 0;
     if(pct >= 100) alerts.push({ name: b.name, icon: b.icon, pct, level: 'over' });
     else if(pct >= 80) alerts.push({ name: b.name, icon: b.icon, pct, level: 'warn' });
@@ -1917,7 +1943,7 @@ async function manualSync() {
     const result = await batchSyncToSheets(pending);
 
     // Tandai semua sebagai synced
-    pending.forEach(t => markSynced(t.id));
+    pending.forEach(t => markSynced(t.id, true));   // simpan sekali saja di bawah, bukan N kali
     save();
     renderAll();
     updateSyncUI('online');
@@ -1928,7 +1954,7 @@ async function manualSync() {
   }
 }
 
-function markSynced(id){const tx=state.transactions.find(t=>t && t.id===id);if(tx){tx.synced=true;save();}}
+function markSynced(id, skipSave){const tx=state.transactions.find(t=>t && t.id===id);if(tx){tx.synced=true;if(!skipSave)save();}}
 async function autoSync(){if(state.transactions.filter(t=>t && !t.synced).length>0)await manualSync();}
 
 function dedupTransaksi(txs) {
