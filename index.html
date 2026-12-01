@@ -90,7 +90,9 @@ body, .card, .card-sm, .modal, .form-input, .bottom-nav, .topbar {
 
 *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 button, input, select, textarea { color: inherit; }
-html { scroll-behavior:smooth; }
+/* PERF: tanpa smooth-scroll global — goScreen() memanggil scrollTo(0,0) tiap pindah menu, dan
+   smooth-scroll membuat pindah halaman terasa lambat/berat. */
+html { scroll-behavior:auto; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -273,12 +275,14 @@ body::before {
   0%   { opacity: 1; transform: scale(1); filter: blur(0); }
   100% { opacity: 0; transform: scale(.92); filter: blur(4px); }
 }
+/* PERF: fill-mode "backwards" (bukan "forwards") + keyframe akhir none:
+   setelah animasi selesai, #app kembali tanpa transform/filter sama sekali. */
 #app.zooming-in {
-  animation: app-zoom-in .5s cubic-bezier(.4,0,.2,1) forwards;
+  animation: app-zoom-in .5s cubic-bezier(.4,0,.2,1) backwards;
 }
 @keyframes app-zoom-in {
   0%   { opacity: 0; transform: scale(1.04); filter: blur(4px); }
-  100% { opacity: 1; transform: scale(1);    filter: blur(0); }
+  100% { opacity: 1; transform: none;        filter: none; }
 }
 .pin-logo {
   font-family: var(--font);
@@ -345,8 +349,10 @@ body::before {
   min-height: 100vh;
   position: relative;
   z-index: 1;
+  /* PERF: jangan pasang will-change/transform/filter permanen di #app — itu menjadikan seluruh aplikasi
+     (termasuk sidebar & topbar yang position:fixed) satu layer GPU raksasa yang digambar ulang tiap perubahan.
+     Efek zoom hanya dipasang sementara lewat .zooming-in / .zooming-out. */
   transform-origin: center center;
-  will-change: transform, opacity, filter;
 }
 #app.visible { display: block; }
 
@@ -429,7 +435,7 @@ body::before {
 
 /* ─── SCREENS ────────────────────────── */
 .screen { display: none; }
-.screen.active { display: block; animation: fadeUp .2s ease; }
+.screen.active { display: block; animation: fadeUp .18s ease-out; }
 @keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
 
 /* ─── BOTTOM NAV ─────────────────────── */
@@ -1360,22 +1366,23 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 .sidebar .theme-pill { margin-bottom: 0; }
 
 @media (max-width: 899.98px) {
+  /* PERF drawer: hanya transform yang beranimasi (jalan di GPU, tanpa repaint).
+     - box-shadow statis & kecil (dulu di-transisi 80px blur = repaint tiap frame)
+     - animasi masuk per-item (stagger) dihapus; 9 elemen beranimasi bersamaan membuat buka-tutup tersendat
+     - durasi tutup lebih singkat supaya terasa responsif saat menu dipilih */
   .sidebar {
     display: flex !important; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0;
     height: 100vh; height: 100dvh; width: min(86vw, 330px);
     padding: var(--safe-t) 0 0 var(--safe-l) !important; background: var(--surface);
     border: 0; border-right: 1px solid var(--border); border-radius: 0 var(--rad-xl) var(--rad-xl) 0;
-    z-index: 400; overflow: hidden; box-shadow: none;
+    z-index: 400; overflow: hidden; box-shadow: 8px 0 28px var(--shadow-c);
+    overscroll-behavior: contain;
     transform: translate3d(-104%, 0, 0); visibility: hidden; will-change: transform;
-    transition: transform var(--dur-3) var(--ease-drawer), box-shadow var(--dur-3), visibility 0s linear var(--dur-3);
+    transition: transform .22s var(--ease-drawer), visibility 0s linear .22s;
   }
-  .sidebar.open { transform: translate3d(0, 0, 0); visibility: visible; box-shadow: 28px 0 80px var(--shadow-c); transition: transform var(--dur-3) var(--ease-drawer), box-shadow var(--dur-3), visibility 0s; }
-  .sidebar.open .sidebar-item, .sidebar.open .sync-pill { animation: navIn .5s var(--ease-out) both; }
-  .sidebar.open   .sidebar.open .sidebar-item:nth-child(1) { animation-delay: .06s; } .sidebar.open .sidebar-item:nth-child(2) { animation-delay: .09s; }
-  .sidebar.open .sidebar-item:nth-child(3) { animation-delay: .12s; } .sidebar.open .sidebar-item:nth-child(4) { animation-delay: .15s; }
-  .sidebar.open .sidebar-item:nth-child(5) { animation-delay: .18s; } .sidebar.open .sidebar-item:nth-child(6) { animation-delay: .21s; }
-  .sidebar.open .sidebar-item:nth-child(7) { animation-delay: .24s; } .sidebar.open .sidebar-item:nth-child(8) { animation-delay: .27s; }
-  .sidebar.open .sync-pill { animation-delay: .3s; }
+  .sidebar.open { transform: translate3d(0, 0, 0); visibility: visible; transition: transform .3s var(--ease-drawer), visibility 0s; }
+  .sidebar .sidebar-item { transition: none; }
+  .sidebar .sidebar-item:active { transition: background-color var(--dur-1); }
 }
 @media (min-width: 900px) {
   .sidebar-close { display: none; }
@@ -1387,10 +1394,10 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 
 #drawer-backdrop {
   position: fixed; inset: 0; z-index: 300; background: var(--scrim);
-  opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity var(--dur-3) var(--ease-out), visibility 0s linear var(--dur-3);
+  opacity: 0; visibility: hidden; pointer-events: none; touch-action: none;
+  transition: opacity .22s var(--ease-out), visibility 0s linear .22s;
 }
-#drawer-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity var(--dur-3) var(--ease-out), visibility 0s; }
+#drawer-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s var(--ease-out), visibility 0s; }
 
 /* ─── 5. HALAMAN & KOMPONEN (mobile) ───────────────────────────────────── */
 @media (max-width: 899.98px) {
@@ -1399,7 +1406,8 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
   .main-content { padding-bottom: 0; }
   .page { padding: calc(var(--topbar-h) + var(--safe-t) + 18px) calc(var(--page-px) + var(--safe-r)) calc(112px + var(--safe-b)) calc(var(--page-px) + var(--safe-l)); max-width: 640px; margin: 0 auto; }
   .page-title { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin: 4px 2px 18px; }
-  .screen.active { animation: screenIn .38s var(--ease-out) both; }
+  /* PERF: hanya fade singkat (tanpa translate pada seluruh halaman), mulai bersamaan dengan drawer menutup */
+  .screen.active { animation: screenFade .18s ease-out backwards; }
 
   /* judul bagian */
   .sec { margin-bottom: 22px; }
@@ -1561,7 +1569,7 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
   .s-arrow { display: grid; place-items: center; color: var(--muted); font-size: 18px; flex-shrink: 0; }
   .card-sm { padding: 14px; border-radius: var(--rad-lg); }
 }
-@keyframes screenIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+@keyframes screenFade { from { opacity: 0; } to { opacity: 1; } }
 
 @media (max-width: 380px) {
   .hist-date-row > input { padding: 0 8px; font-size: 13px; }
@@ -1666,6 +1674,30 @@ div[data-more] { border-top: 1px solid var(--border); }
   .recap-table tr[data-more] { display: block; padding: 0; }
   .recap-table tr[data-more] td { padding: 0 !important; }
 }
+
+/* ─── 12. RIWAYAT: teks selalu terbaca (gelap & terang) ────────────────────
+   Dulu pill filter, label "Dari / s/d" dan keterangan kecil memakai --muted (#666) di atas latar hitam:
+   kontras ±3:1 sehingga hampir tidak terlihat. Sekarang memakai --sub / --text. */
+.filter-pill { color: var(--sub); border-color: var(--border-2); }
+.filter-pill.active { color: var(--text); font-weight: 600; background: var(--raised); border-color: var(--sub); }
+.hist-date-row > label { color: var(--sub); }
+.hist-date-row input[type="date"] {
+  color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1;
+  background-color: var(--surface); border-color: var(--border-2);
+  font-family: var(--font); text-align: left;
+}
+.hist-date-row input[type="date"]::-webkit-datetime-edit,
+.hist-date-row input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+.hist-date-row input[type="date"]::-webkit-datetime-edit-text,
+.hist-date-row input[type="date"]::-webkit-datetime-edit-day-field,
+.hist-date-row input[type="date"]::-webkit-datetime-edit-month-field,
+.hist-date-row input[type="date"]::-webkit-datetime-edit-year-field { color: var(--text); -webkit-text-fill-color: var(--text); opacity: 1; }
+.hist-date-row input[type="date"]::-webkit-calendar-picker-indicator { opacity: .85; }
+.hist-date-clear { color: var(--sub); border-color: var(--border-2); }
+.search-input { color: var(--text); }
+.search-input::placeholder { color: var(--sub); opacity: 1; }
+.history-summary-bar { color: var(--sub); }
+#history-tx .tx-sub { color: var(--sub); }
 </style>
 
   <!-- Auth: login lewat server kecil (/api) yang tersambung ke Neon. Tidak ada kunci database di sini. -->
