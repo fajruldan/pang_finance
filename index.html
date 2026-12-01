@@ -1429,9 +1429,9 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
   .bs-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: 0; text-transform: none; }
   .bs-label .ico { font-size: 15px; }
   .bs-val { font-size: clamp(13px, 4.2vw, 18px); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .period-row { display: flex; gap: 8px; overflow-x: auto; margin: 2px -20px 0; padding: 4px 20px 2px; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 20px; }
-  .period-row::-webkit-scrollbar { display: none; }
-  .period-pill { flex: 0 0 auto; padding: 8px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 500; white-space: nowrap; scroll-snap-align: start; transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2), border-color var(--dur-2), transform var(--dur-1) var(--ease-out); }
+  /* 4 pill periode dibuat 4 kolom sama lebar: selalu muat di dalam kartu (dulu bisa digeser dan pill terakhir terpotong tepi kartu) */
+  .period-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow: visible; margin: 14px 0 0; padding: 0; }
+  .period-pill { min-width: 0; padding: 10px 2px; text-align: center; border-radius: 999px; font-size: clamp(11.5px, 3.4vw, 13.5px); font-weight: 500; white-space: nowrap; transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2), border-color var(--dur-2), transform var(--dur-1) var(--ease-out); }
   .period-pill:active { transform: scale(.95); }
 
   /* aksi cepat */
@@ -1698,6 +1698,8 @@ div[data-more] { border-top: 1px solid var(--border); }
 .search-input::placeholder { color: var(--sub); opacity: 1; }
 .history-summary-bar { color: var(--sub); }
 #history-tx .tx-sub { color: var(--sub); }
+.period-pill { color: var(--sub); border-color: var(--border-2); }
+.period-pill.active { color: var(--text); font-weight: 600; border-color: var(--sub); }
 
 /* ─── 13. PERF layar sentuh ────────────────────────────────────────────────
    :hover "menempel" setelah jari menyentuh baris transaksi, lalu padding/margin baris berubah
