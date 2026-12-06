@@ -5,7 +5,8 @@ const ico = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-
 // ─── PERFORMA ──────────────────────────────────────────────────────────────
 // Chart.js: batasi ketajaman kanvas (HP 3x tidak perlu 3x) dan pendekkan animasi di layar kecil
 if (window.Chart && Chart.defaults) {
-  Chart.defaults.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  // (pembatas devicePixelRatio dihapus: selisih DPR asli vs DPR terbatas membuat Chart.js
+  //  menghitung ulang kanvas saat layar berubah ukuran -> chart bisa tampil mengecil)
   if (Chart.defaults.animation && window.matchMedia && matchMedia('(max-width: 899.98px)').matches) Chart.defaults.animation.duration = 350;
 }
 
@@ -255,6 +256,135 @@ function userStorageKey(key) {
 }
 
 const SK = 'mm_pro_v2', PK = 'mm_pin', HK = 'mm_hide_bal';
+
+// ─── KATEGORI (satu sumber untuk semua daftar, warna, export & scan) ──────────
+// [ikon, nama, warna]. Nama lama dipertahankan (Transport, Hiburan, Rumah, Keuangan / Finansial, Lainnya)
+// supaya transaksi & budget yang sudah ada tetap cocok.
+const CATS = {
+  expense: [
+    ['🍔','Makanan','#f87171'], ['☕','Minuman','#fb923c'], ['🛵','Transport','#facc15'],
+    ['🛒','Belanja','#2dd4bf'], ['💊','Kesehatan','#34d399'], ['💈','Perawatan Diri','#c084fc'],
+    ['🎮','Hiburan','#f472b6'], ['📱','Digital & Subscription','#38bdf8'], ['📚','Pendidikan','#fbbf24'],
+    ['🏠','Rumah','#4ade80'], ['💡','Tagihan & Utilitas','#a3e635'], ['🔧','Perawatan Kendaraan','#94a3b8'],
+    ['💰','Keuangan / Finansial','#6366f1'], ['✈️','Perjalanan & Liburan','#22d3ee'], ['👨‍👩‍👧','Keluarga','#fb7185'],
+    ['💸','Lainnya','#e879f9']
+  ],
+  income: [
+    ['💼','Gaji','#a78bfa'], ['⏱️','Lembur','#8b5cf6'], ['🎁','Bonus & Tunjangan','#f59e0b'],
+    ['💻','Freelance & Proyek','#06b6d4'], ['🏪','Bisnis & Usaha','#10b981'],
+    ['🎉','Hadiah & Pemberian','#ec4899'], ['🪙','Pendapatan Lainnya','#84cc16']
+  ],
+  // Hanya tampil kalau "Fitur Investasi" dinyalakan di Pengaturan. Data lama tidak dihapus.
+  invest: [
+    ['🏦','Tabungan','#0ea5e9'], ['🛡️','Dana Darurat','#14b8a6'], ['📊','Investasi','#6366f1'],
+    ['🥇','Emas','#eab308'], ['🎯','Tabungan Tujuan','#f43f5e'], ['🏛️','Deposito','#64748b'],
+    ['📈','Hasil Investasi','#22c55e']
+  ]
+};
+const catVal = c => c[0] + ' ' + c[1];
+const CAT_HEX = {};
+Object.values(CATS).forEach(g => g.forEach(c => { CAT_HEX[catVal(c)] = c[2]; }));
+const CAT_HEX_XL = {};
+Object.keys(CAT_HEX).forEach(k => { CAT_HEX_XL[k] = CAT_HEX[k].slice(1).toUpperCase(); });
+const VEHICLE_CAT = 'Perawatan Kendaraan';
+const VEHICLE_SERVICES = ['Ganti Oli','Servis Rutin','Ganti Ban','Ganti Aki','Rem','Rantai / V-Belt','Cuci','Pajak / STNK','Lainnya'];
+const INV_KEY = 'mm_invest_on';
+let investOn = false;
+
+const _esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+function catOptionsHTML(current) {
+  const group = (label, list) => '<optgroup label="' + label + '">' +
+    list.map(c => '<option value="' + _esc(catVal(c)) + '">' + _esc(catVal(c)) + '</option>').join('') + '</optgroup>';
+  let html = group('Pengeluaran', CATS.expense) + group('Pemasukan', CATS.income);
+  if (investOn) html += group('Tabungan & Investasi', CATS.invest);
+  // kategori lama / kategori investasi yang sedang disembunyikan tetap muncul saat edit transaksi lamanya
+  if (current && !html.includes('value="' + _esc(current) + '"')) {
+    html = '<option value="' + _esc(current) + '">' + _esc(current) + '</option>' + html;
+  }
+  return html;
+}
+function fillCatSelect(id, keep) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const cur = keep === false ? '' : (keep || el.value);
+  el.innerHTML = catOptionsHTML(cur);
+  if (cur) el.value = cur;
+}
+function populateCatSelects() {
+  ['tx-cat','recur-cat','scan-result-cat'].forEach(id => fillCatSelect(id));
+  const t = document.getElementById('toggle-invest');
+  if (t) t.classList.toggle('on', investOn);
+}
+function toggleInvest(el) {
+  investOn = !investOn;
+  try { localStorage.setItem(userStorageKey(INV_KEY), investOn ? '1' : '0'); } catch(e) {}
+  populateCatSelects();
+  showToast(investOn ? 'Fitur investasi dinyalakan' : 'Fitur investasi dimatikan');
+}
+
+// ── Perawatan kendaraan: jenis servis + kilometer ──
+const fmtKm = n => Number(n).toLocaleString('id-ID') + ' km';
+function isVehicleCat(cat) { return String(cat || '').includes(VEHICLE_CAT); }
+function fmtKmInput(el) {
+  const n = parseInt(el.value.replace(/\D/g, '')) || 0;
+  el.value = n > 0 ? n.toLocaleString('id-ID') : '';
+  el.dataset.raw = n;
+  updateKmHint();
+}
+function getVehicleFields(cat) {
+  if (!isVehicleCat(cat)) return {};
+  const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
+  const svc = document.getElementById('tx-svc')?.value || '';
+  const o = {};
+  if (km > 0) o.km = km;
+  if (svc) o.svc = svc;
+  return o;
+}
+function onTxCatChange() {
+  const box = document.getElementById('tx-vehicle');
+  if (!box) return;
+  box.style.display = isVehicleCat(document.getElementById('tx-cat')?.value) ? '' : 'none';
+  updateKmHint();
+}
+function resetVehicleFields(tx) {
+  const km = document.getElementById('tx-km'), svc = document.getElementById('tx-svc');
+  if (km) { km.value = tx && tx.km ? Number(tx.km).toLocaleString('id-ID') : ''; km.dataset.raw = tx && tx.km ? tx.km : 0; }
+  if (svc) svc.value = (tx && tx.svc) || VEHICLE_SERVICES[0];
+  onTxCatChange();
+}
+// Servis jenis yang sama sebelumnya (lebih awal dari transaksi yang sedang diedit)
+function lastServiceOf(svc, excludeId) {
+  return state.transactions
+    .filter(t => t && t.km > 0 && isVehicleCat(t.cat) && (t.svc || '') === svc && String(t.id) !== String(excludeId || ''))
+    .sort((x, y) => y.km - x.km)[0] || null;
+}
+function updateKmHint() {
+  const el = document.getElementById('tx-km-hint');
+  if (!el) return;
+  const svc = document.getElementById('tx-svc')?.value || '';
+  const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
+  const last = lastServiceOf(svc, editingTxId);
+  if (!last) { el.textContent = 'Belum ada catatan ' + svc.toLowerCase() + ' sebelumnya.'; return; }
+  let s = svc + ' terakhir di ' + fmtKm(last.km) + (last.date ? ' (' + fmtTanggal(last.date) + ')' : '');
+  if (km > 0) s += km >= last.km ? ' · selisih +' + fmtKm(km - last.km) : ' · ⚠️ lebih kecil dari catatan sebelumnya';
+  el.textContent = s;
+}
+function renderServiceHistory() {
+  const box = document.getElementById('svc-history');
+  if (!box) return;
+  const list = state.transactions.filter(t => t && t.km > 0 && isVehicleCat(t.cat))
+    .sort((a, b) => b.km - a.km || (b.date || '').localeCompare(a.date || ''));
+  if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const rows = list.slice(0, 30).map(t => {
+    const prev = list.find(x => x !== t && (x.svc || '') === (t.svc || '') && x.km < t.km);
+    const delta = prev ? '+' + fmtKm(t.km - prev.km) + ' dari ' + (t.svc || 'servis').toLowerCase() + ' sebelumnya' : 'Catatan pertama';
+    return '<div class="svc-row"><div class="svc-km">' + fmtKm(t.km) + '</div><div class="svc-main"><b>' + _esc(t.svc || 'Servis') +
+      '</b><span>' + (t.date ? fmtTanggal(t.date) : '') + ' · ' + _esc(t.desc || '') + '</span><span class="svc-delta">' + delta + '</span></div></div>';
+  }).join('');
+  box.style.display = '';
+  box.innerHTML = '<details><summary>🔧 Riwayat Servis Kendaraan <span>' + list.length + ' catatan</span></summary>' + rows + '</details>';
+}
+
 
 let state = {
   transactions: [],
@@ -573,6 +703,8 @@ async function bootApp() {
   applyScreenEarly();   // langsung tampilkan tab terakhir, tanpa kedip ke Beranda
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
+  investOn = localStorage.getItem(userStorageKey(INV_KEY)) === '1';
+  populateCatSelects();
 
   // PERF: tampilkan dulu dari data di perangkat. Dulu di sini ada `await` ke server (Neon bisa "tidur" ±1 detik),
   // sehingga layar kosong sampai jaringan menjawab.
@@ -890,6 +1022,17 @@ function updateMainChart() {
   mainChart.data.datasets[0].data = d.inc.map(v=>v||null);
   mainChart.data.datasets[1].data = d.exp.map(v=>v||null);
   mainChart.update('none');                  // segarkan data tanpa animasi (lebih ringan, terutama di HP)
+  fixMainChartSize();
+}
+
+// Pastikan kanvas Arus Kas selalu pas dengan kotaknya (mis. setelah modal/keyboard menutup)
+function fixMainChartSize() {
+  if(!mainChart) return;
+  requestAnimationFrame(() => {
+    if(!mainChart || !mainChart.canvas) return;
+    const box = mainChart.canvas.parentNode;
+    if(box && box.clientWidth > 0) { mainChart.resize(); mainChart.update('none'); }
+  });
 }
 
 function renderBalance() {
@@ -938,7 +1081,7 @@ function txCard(t) {
     <div class="tx-ico">${icon}</div>
     <div class="tx-meta">
       <div class="tx-name">${desc}</div>
-      <div class="tx-sub">${date} · ${cat}</div>
+      <div class="tx-sub">${date} · ${cat}</div>${t.km > 0 ? `<div class="tx-sub tx-km">🔧 ${t.svc ? t.svc + ' · ' : ''}${fmtKm(t.km)}</div>` : ''}
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
@@ -1014,6 +1157,7 @@ function renderHistory() {
   if(historyDateTo   && !skipAutoRange) txs = txs.filter(t => t.date <= historyDateTo);
   if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
 
+  renderServiceHistory();
   const sumEl = document.getElementById('history-summary');
   if(sumEl) {
     const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -1069,6 +1213,7 @@ function initCharts() {
       { label:'Pengeluaran', data:d.exp.map(v=>v||null), backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 }
     ]},
     options:{ ...chartBase(),
+      maintainAspectRatio:false,   // tinggi mengikuti kotak .chart-canvas-box, bukan rasio lebar/tinggi
       skipNull: true,
       scales:{
         y:{ display:false },
@@ -1230,20 +1375,7 @@ function renderRecap() {
   const catMap={};
   txs.filter(t=>t && t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
-  const CAT_COLORS = {
-    '🍔 Makanan':               '#f87171',
-    '☕ Minuman':               '#fb923c',
-    '🛵 Transport':             '#facc15',
-    '🛒 Belanja':               '#2dd4bf',
-    '💊 Kesehatan':             '#34d399',
-    '🎮 Hiburan':               '#f472b6',
-    '📱 Digital & Subscription':'#38bdf8',
-    '📚 Pendidikan':            '#fbbf24',
-    '🏠 Rumah':                 '#4ade80',
-    '💰 Keuangan / Finansial':  '#6366f1',
-    '💼 Gaji':                  '#a78bfa',
-    '💸 Lainnya':               '#e879f9'
-  };
+  const CAT_COLORS = CAT_HEX;
   const COLS=['#f87171','#fb923c','#facc15','#a78bfa','#34d399','#f472b6','#38bdf8','#fbbf24','#4ade80','#6366f1','#818cf8','#e879f9'];
 
   if(donutChart) {
@@ -1676,8 +1808,10 @@ function openEditTx(id) {
     let matched = options.find(o => o.value === tx.cat);
     if(!matched) matched = options.find(o => o.value.split(' ').slice(1).join(' ') === tx.cat);
     if(!matched) matched = options.find(o => o.value.includes(tx.cat) || tx.cat.includes(o.value));
+    if(!matched && tx.cat) { fillCatSelect('tx-cat', tx.cat); matched = { value: tx.cat }; }
     catEl.value = matched ? matched.value : (options[0]?.value || '');
   }
+  resetVehicleFields(tx);
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = tx.date || todayStr();
   setTxType(tx.type || 'expense');
@@ -1703,6 +1837,7 @@ function openModal() {
   document.getElementById('tx-desc').value='';
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = todayStr();
+  resetVehicleFields(null);
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(()=>{autoFocus(inp);},300);
@@ -1726,7 +1861,7 @@ function addDraftTx() {
   if(!amount||amount<=0){showToast('Masukkan jumlah yang valid');return;}
   if(!desc){showToast('Masukkan keterangan');return;}
   if(!date){showToast('Pilih tanggal transaksi');return;}
-  txDrafts.push({type:txType,desc,cat,icon,amount,date});
+  txDrafts.push({type:txType,desc,cat,icon,amount,date,...getVehicleFields(cat)});
   const inp=document.getElementById('tx-amount-input');
   if(inp){inp.value='';inp.dataset.raw=0;}
   document.getElementById('tx-amount').value='';
@@ -1760,7 +1895,7 @@ function renderDrafts() {
     const row=document.createElement('div');
     row.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;';
     const ic=document.createElement('span'); ic.textContent=d.icon;
-    const nm=document.createElement('span'); nm.textContent=d.desc;
+    const nm=document.createElement('span'); nm.textContent=d.desc+(d.km?' · '+fmtKm(d.km):'');
     nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     const am=document.createElement('span'); am.textContent=(sign>0?'+':'−')+fmt(d.amount);
     am.style.cssText='font-weight:600;color:'+(sign>0?'var(--green)':'var(--red)')+';';
@@ -1786,7 +1921,8 @@ async function commitTxDrafts() {
   const created=txDrafts.map((d,i)=>({
     id: crypto.randomUUID ? crypto.randomUUID() : (Date.now()+'_'+i),
     type:d.type, desc:d.desc, cat:d.cat, icon:d.icon,
-    amount:d.amount, date:d.date, time, synced:false
+    amount:d.amount, date:d.date, time, synced:false,
+    ...(d.km ? {km:d.km} : {}), ...(d.svc ? {svc:d.svc} : {})
   }));
   created.forEach(tx=>state.transactions.unshift(tx));
   save();
@@ -1797,6 +1933,7 @@ async function commitTxDrafts() {
   document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
   document.getElementById('tx-date').value=todayStr();
+  resetVehicleFields(null);
   renderDrafts();
   renderAll();   // total & saldo dihitung ulang otomatis
   stayOnScreen(keepScreen);
@@ -1828,6 +1965,8 @@ async function saveTx() {
         ? String(rawTime).match(/\d{2}:\d{2}/)[0]
         : new Date().toTimeString().slice(0,5);
       const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
+      delete updated.km; delete updated.svc;
+      Object.assign(updated, getVehicleFields(cat));
       state.transactions[idx] = updated;
       save();
       document.getElementById('tx-overlay').classList.remove('open');
@@ -1841,7 +1980,7 @@ async function saveTx() {
   }
 
   // Isi form yang sedang terbuka ikut masuk daftar, lalu semuanya disimpan
-  txDrafts.push({type:txType,desc,cat,icon,amount,date:txDateVal});
+  txDrafts.push({type:txType,desc,cat,icon,amount,date:txDateVal,...getVehicleFields(cat)});
   return commitTxDrafts();
 }
 
@@ -1867,7 +2006,9 @@ async function batchSyncToSheets(transactions) {
         desc: tx.desc,
         cat: tx.cat,
         icon: tx.icon,
-        amount: tx.amount
+        amount: tx.amount,
+        km: tx.km || '',
+        svc: tx.svc || ''
       }))
     })
   });
@@ -1903,7 +2044,9 @@ async function syncSingleTx(tx, isEdit = false) {
         icon: tx.icon,
         amount: tx.amount,
         date: tx.date,
-        time: tx.time || ''
+        time: tx.time || '',
+        km: tx.km || '',
+        svc: tx.svc || ''
       })
     });
 
@@ -1983,6 +2126,7 @@ async function loadFromSheets() {
       const sheetIds = new Set(data.transactions.map(t => t.id).filter(Boolean));
       const localOnly = state.transactions.filter(t => t && !t.synced && !sheetIds.has(t.id));
 
+      const localById = new Map(state.transactions.filter(Boolean).map(t => [String(t.id), t]));
       const sanitized = data.transactions.map(t => {
         const rawTime = String(t.time || '');
         const cleanTime = rawTime.match(/\d{2}:\d{2}/)
@@ -1993,7 +2137,13 @@ async function loadFromSheets() {
           date:   sanitizeDate(t.date),
           time:   cleanTime,
           amount: Number(t.amount) || 0,
-          synced: true
+          synced: true,
+          ...(() => {   // km/svc dari Sheet; kalau kolom belum ada di GAS lama, pakai yang tersimpan di perangkat
+            const loc = localById.get(String(t.id)) || {};
+            const km = Number(t.km) || loc.km || 0;
+            const svc = t.svc || loc.svc || '';
+            return { ...(km ? {km} : {}), ...(svc ? {svc} : {}) };
+          })()
         };
       });
 
@@ -2145,13 +2295,7 @@ function exportPDF() {
   txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
 
-  const CAT_COLORS_PDF = {
-    '🍔 Makanan':'#f87171','☕ Minuman':'#fb923c','🛵 Transport':'#facc15',
-    '🛒 Belanja':'#2dd4bf','💊 Kesehatan':'#34d399','🎮 Hiburan':'#f472b6',
-    '📱 Digital & Subscription':'#38bdf8','📚 Pendidikan':'#fbbf24',
-    '🏠 Rumah':'#4ade80','💰 Keuangan / Finansial':'#6366f1',
-    '💼 Gaji':'#a78bfa','💸 Lainnya':'#e879f9'
-  };
+  const CAT_COLORS_PDF = CAT_HEX;
   const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
 
   function buildDonut(cats, total) {
@@ -2596,7 +2740,18 @@ const OLLO_CAT_MAP = {
   'pendidikan': ['education', null],
   'rumah': ['housing', null],
   'keuangan / finansial': ['financial', null],
-  'gaji': ['salary', null]
+  'gaji': ['salary', null],
+  'perawatan diri': ['personal', null],
+  'tagihan & utilitas': ['housing', 'utilities'],
+  'perawatan kendaraan': ['transport', 'maintenance'],
+  'perjalanan & liburan': ['entertainment', 'travel'],
+  'keluarga': ['family', null],
+  'lembur': ['salary', 'overtime'],
+  'bonus & tunjangan': ['salary', 'bonus'],
+  'freelance & proyek': ['business', 'services'],
+  'bisnis & usaha': ['business', null],
+  'hadiah & pemberian': ['gifts_income', null],
+  'hasil investasi': ['investments', null]
 };
 
 // SHA-256 murni JS (sinkron, tidak butuh HTTPS seperti crypto.subtle)
@@ -2923,13 +3078,7 @@ async function doExportCSV() {
   sorted.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
 
-  const CAT_COLORS_XL = {
-    '🍔 Makanan':'F87171','☕ Minuman':'FB923C','🛵 Transport':'FACC15',
-    '🛒 Belanja':'2DD4BF','💊 Kesehatan':'34D399','🎮 Hiburan':'F472B6',
-    '📱 Digital & Subscription':'38BDF8','📚 Pendidikan':'FBBF24',
-    '🏠 Rumah':'4ADE80','💰 Keuangan / Finansial':'6366F1',
-    '💼 Gaji':'A78BFA','💸 Lainnya':'E879F9'
-  };
+  const CAT_COLORS_XL = CAT_HEX_XL;
   const FCOLS_XL = ['F87171','FB923C','FACC15','34D399','F472B6','38BDF8','6366F1','A78BFA','E879F9'];
 
   showToast('⏳ Membuat grafik...');
@@ -3197,6 +3346,7 @@ function openEditRecur(i) {
 
   const catEl = document.getElementById('recur-cat');
   if(catEl) {
+    if(r.cat) fillCatSelect('recur-cat', r.cat);
     for(let o of catEl.options) {
       if(o.value === r.cat) { catEl.value = r.cat; break; }
     }
@@ -3676,7 +3826,7 @@ Balas HANYA dengan JSON seperti ini (tanpa penjelasan lain, tanpa markdown):
 {
   "desc": "nama toko atau deskripsi singkat transaksi",
   "amount": 12500,
-  "cat": "pilih PERSIS salah satu: 🍔 Makanan, ☕ Minuman, 🛵 Transport, 🛒 Belanja, 💊 Kesehatan, 🎮 Hiburan, 📱 Digital & Subscription, 📚 Pendidikan, 🏠 Rumah, 💰 Keuangan / Finansial, 💼 Gaji, 💸 Lainnya",
+  "cat": "pilih PERSIS salah satu: ${[...CATS.expense, ...CATS.income].map(catVal).join(', ')}",
   "date": "YYYY-MM-DD (tanggal di struk, kalau tidak ada pakai ${todayStr()})",
   "type": "expense atau income",
   "notes": "catatan singkat opsional maks 50 karakter"
@@ -3963,7 +4113,7 @@ function restoreTxModal() {
   const raw = document.getElementById('tx-amount');
   if (raw && d.raw) raw.value = d.raw;
   if (d.desc) document.getElementById('tx-desc').value = d.desc;
-  if (d.cat)  document.getElementById('tx-cat').value  = d.cat;
+  if (d.cat)  { document.getElementById('tx-cat').value  = d.cat; onTxCatChange(); }
   if (d.date) document.getElementById('tx-date').value = d.date;
 }
 
