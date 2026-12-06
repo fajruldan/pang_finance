@@ -309,9 +309,129 @@ function fillCatSelect(id, keep) {
   const cur = keep === false ? '' : (keep || el.value);
   el.innerHTML = catOptionsHTML(cur);
   if (cur) el.value = cur;
+  el._syncPicker?.();
+}
+
+// ── Pencarian kategori: ketik langsung, tanpa dropdown bawaan browser ──
+const CAT_KEYWORDS = {
+  'Makanan':'makan nasi lauk warung resto restoran bakso sarapan mie ayam jajan snack',
+  'Minuman':'kopi teh es jus susu boba minum air galon',
+  'Transport':'bensin bbm pertalite ojek grab gojek parkir tol angkot bus kereta transportasi',
+  'Belanja':'belanja baju sepatu tas online shopee tokopedia market indomaret alfamart',
+  'Kesehatan':'obat dokter apotek rs rumah sakit klinik vitamin bpjs',
+  'Perawatan Diri':'salon cukur barber skincare sabun shampo kosmetik spa',
+  'Hiburan':'nonton bioskop game film konser rekreasi',
+  'Digital & Subscription':'netflix spotify youtube pulsa kuota internet langganan paket data aplikasi',
+  'Pendidikan':'sekolah spp kursus buku kuliah les seminar',
+  'Rumah':'sewa kontrakan kos kost perabot furniture renovasi tempat tinggal',
+  'Tagihan & Utilitas':'listrik air pln pdam wifi indihome gas token tagihan',
+  'Perawatan Kendaraan':'oli servis ganti oli ban aki rem bengkel motor mobil kendaraan cuci',
+  'Keuangan / Finansial':'cicilan pajak admin bunga bank asuransi denda finansial',
+  'Perjalanan & Liburan':'tiket hotel wisata liburan travel pesawat penginapan',
+  'Keluarga':'anak istri suami orang tua ortu adik kakak keluarga',
+  'Lainnya':'lain lainnya misc',
+  'Gaji':'gaji upah salary',
+  'Lembur':'lembur overtime',
+  'Bonus & Tunjangan':'bonus thr tunjangan insentif',
+  'Freelance & Proyek':'freelance proyek project borongan',
+  'Bisnis & Usaha':'jualan usaha dagang bisnis omzet',
+  'Hadiah & Pemberian':'hadiah kado angpao pemberian',
+  'Pendapatan Lainnya':'pendapatan lain',
+  'Tabungan':'tabung nabung',
+  'Dana Darurat':'darurat',
+  'Investasi':'saham reksadana reksa obligasi crypto kripto',
+  'Emas':'emas antam logam mulia gold',
+  'Tabungan Tujuan':'target tujuan goals',
+  'Deposito':'deposito berjangka',
+  'Hasil Investasi':'dividen profit bunga hasil cuan'
+};
+const _plain = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\s&/]/gu, ' ').replace(/\s+/g, ' ').trim();
+function catSearchRank(opt, q) {
+  const name = _plain(opt.value);
+  const kw = _plain(CAT_KEYWORDS[opt.value.replace(/^\S+\s+/, '')] || '');
+  if (!q) return 0;
+  if (name.split(' ').some(w => w.startsWith(q)) && name.indexOf(q) <= 2) return 1;
+  if (name.includes(q)) return 2;
+  if (kw.split(' ').some(w => w.startsWith(q))) return 3;
+  if (kw.includes(q)) return 4;
+  return -1;
+}
+function enhanceCatPicker(id) {
+  const sel = document.getElementById(id);
+  if (!sel || sel.dataset.picker) return;
+  sel.dataset.picker = '1';
+  sel.style.display = 'none';
+  const wrap = document.createElement('div');
+  wrap.className = 'cat-picker';
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'form-input cat-picker-input';
+  inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
+  inp.setAttribute('enterkeyhint', 'done');
+  inp.placeholder = 'Ketik untuk cari kategori…';
+  const list = document.createElement('div');
+  list.className = 'cat-list'; list.style.display = 'none';
+  wrap.append(inp, list);
+  sel.insertAdjacentElement('afterend', wrap);
+
+  let items = [], active = 0;
+  const show = () => { inp.value = sel.value || ''; };
+  const close = () => { list.style.display = 'none'; show(); };
+  const pick = v => {
+    sel.value = v;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    inp.blur(); close();
+  };
+  const render = () => {
+    const q = _plain(inp.dataset.q || '');
+    const opts = [...sel.options];
+    let html = '', n = 0; items = [];
+    const addItem = o => { items.push(o.value); html += '<div class="cat-item' + (o.value === sel.value ? ' sel' : '') + '" data-i="' + (n++) + '">' + _esc(o.value) + '</div>'; };
+    if (q) {
+      opts.map(o => [catSearchRank(o, q), o]).filter(x => x[0] >= 0)
+        .sort((x, y) => x[0] - y[0]).forEach(x => addItem(x[1]));
+      if (!items.length) html = '<div class="cat-empty">Kategori tidak ditemukan</div>';
+    } else {
+      [...sel.children].forEach(ch => {
+        if (ch.tagName === 'OPTGROUP') { html += '<div class="cat-grp">' + _esc(ch.label) + '</div>'; [...ch.children].forEach(addItem); }
+        else addItem(ch);
+      });
+    }
+    list.innerHTML = html; active = 0;
+    mark();
+  };
+  const mark = () => {
+    [...list.querySelectorAll('.cat-item')].forEach((el, i) => el.classList.toggle('active', !!inp.dataset.q && i === active));
+  };
+  const open = () => {
+    inp.dataset.q = ''; render(); list.style.display = '';
+    list.scrollTop = 0;
+    const cur = list.querySelector('.cat-item.sel'); if (cur) list.scrollTop = Math.max(0, cur.offsetTop - list.offsetTop - 70);
+  };
+  inp.addEventListener('focus', () => { inp.select(); open(); setTimeout(() => wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 250); });
+  inp.addEventListener('input', () => { inp.dataset.q = inp.value; render(); list.scrollTop = 0; });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); mark(); list.querySelector('.cat-item.active')?.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); mark(); list.querySelector('.cat-item.active')?.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items.length) pick(items[inp.dataset.q ? active : Math.max(0, items.indexOf(sel.value))]); }
+    else if (e.key === 'Escape') { inp.blur(); close(); }
+  });
+  inp.addEventListener('blur', () => setTimeout(close, 120));
+  list.addEventListener('mousedown', e => e.preventDefault());   // jaga fokus input saat memilih
+  list.addEventListener('click', e => { const it = e.target.closest('.cat-item'); if (it) pick(items[+it.dataset.i]); });
+
+  // sinkron kalau kode lain mengisi select.value / mengganti isi opsi
+  const nativeVal = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(sel, 'value', {
+    configurable: true,
+    get() { return nativeVal.get.call(this); },
+    set(v) { nativeVal.set.call(this, v); if (document.activeElement !== inp) show(); }
+  });
+  sel.addEventListener('change', () => { if (document.activeElement !== inp) show(); });
+  sel._syncPicker = show;
+  show();
 }
 function populateCatSelects() {
-  ['tx-cat','recur-cat','scan-result-cat'].forEach(id => fillCatSelect(id));
+  ['tx-cat','recur-cat','scan-result-cat'].forEach(id => { fillCatSelect(id); enhanceCatPicker(id); document.getElementById(id)?._syncPicker?.(); });
   const t = document.getElementById('toggle-invest');
   if (t) t.classList.toggle('on', investOn);
 }
