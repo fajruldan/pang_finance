@@ -564,8 +564,8 @@ body.modal-open .fab {
 
 /* ─── CHART ──────────────────────────── */
 .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 18px; }
-.chart-wrap:not(.donut-wrap) canvas { max-height: 190px; }
-@media(min-width:900px) { .chart-wrap:not(.donut-wrap) canvas { max-height: 170px; } }
+.chart-canvas-box { position: relative; width: 100%; height: 150px; }
+@media(min-width:900px) { .chart-canvas-box { height: 170px; } }
 .chart-tabs { display: flex; gap: 4px; margin-bottom: 14px; }
 .chart-tab  {
   padding: 6px 14px; border-radius: 100px;
@@ -1709,6 +1709,18 @@ div[data-more] { border-top: 1px solid var(--border); }
   .tx-item:hover .tx-right { margin-right: 0; }
   .tx-item:active { background: var(--raised); }
 }
+
+.tx-sub.tx-km { color: var(--green); font-weight: 600; }
+/* 14. Riwayat servis kendaraan */
+.svc-history { margin: 0 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg, 16px); overflow: hidden; }
+.svc-history summary { cursor: pointer; padding: 13px 16px; font-size: 14px; font-weight: 600; color: var(--text); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.svc-history summary::-webkit-details-marker { display: none; }
+.svc-history summary span { font-size: 12px; font-weight: 500; color: var(--muted); }
+.svc-row { display: flex; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--border); align-items: flex-start; }
+.svc-km { min-width: 84px; font-weight: 700; font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; }
+.svc-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; color: var(--text); }
+.svc-main span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svc-main .svc-delta { color: var(--green); }
 </style>
 
   <!-- Auth: login lewat server kecil (/api) yang tersambung ke Neon. Tidak ada kunci database di sini. -->
@@ -2119,7 +2131,7 @@ div[data-more] { border-top: 1px solid var(--border); }
               <div class="chart-tab"        onclick="switchChartPeriod(this,'month')">1 Bulan</div>
               <div class="chart-tab"        onclick="switchChartPeriod(this,'year')">12 Bulan</div>
             </div>
-            <canvas id="main-chart" height="130"></canvas>
+            <div class="chart-canvas-box"><canvas id="main-chart"></canvas></div>
           </div>
         </div>
 
@@ -2194,6 +2206,7 @@ div[data-more] { border-top: 1px solid var(--border); }
           <div class="filter-pill"        onclick="setFilter(this,'expense')">Pengeluaran</div>
           <div class="filter-pill"        onclick="setFilter(this,'pending')">Pending</div>
         </div>
+        <div class="svc-history" id="svc-history" style="display:none;"></div>
         <div class="history-summary-bar" id="history-summary"></div>
         <div class="tx-list" id="history-tx"></div>
       </div>
@@ -2383,6 +2396,10 @@ div[data-more] { border-top: 1px solid var(--border); }
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></span><div><div class="s-item-text">Sembunyikan Saldo</div><div class="s-item-sub">Tersembunyi saat buka app</div></div></div>
             <div class="toggle" id="toggle-hide" onclick="toggleHideDefault(this)"></div>
           </div>
+          <div class="settings-item">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg></span><div><div class="s-item-text">Fitur Investasi</div><div class="s-item-sub">Tabungan, investasi &amp; emas. Data tidak dihapus</div></div></div>
+            <div class="toggle" id="toggle-invest" onclick="toggleInvest(this)"></div>
+          </div>
         </div>
 
 
@@ -2434,20 +2451,14 @@ div[data-more] { border-top: 1px solid var(--border); }
     </div>
     <div class="form-group">
       <label class="form-label">Kategori</label>
-      <select class="form-input" id="tx-cat">
-        <option>🍔 Makanan</option>
-        <option>☕ Minuman</option>
-        <option>🛵 Transport</option>
-        <option>🛒 Belanja</option>
-        <option>💊 Kesehatan</option>
-        <option>🎮 Hiburan</option>
-        <option>📱 Digital & Subscription</option>
-        <option>📚 Pendidikan</option>
-        <option>🏠 Rumah</option>
-        <option>💰 Keuangan / Finansial</option>
-        <option>💼 Gaji</option>
-        <option>💸 Lainnya</option>
-      </select>
+      <select class="form-input" id="tx-cat" onchange="onTxCatChange()"></select>
+    </div>
+
+    <div class="form-group" id="tx-vehicle" style="display:none;">
+      <label class="form-label">🔧 Detail Servis</label>
+      <select class="form-input" id="tx-svc" onchange="updateKmHint()"><option>Ganti Oli</option><option>Servis Rutin</option><option>Ganti Ban</option><option>Ganti Aki</option><option>Rem</option><option>Rantai / V-Belt</option><option>Cuci</option><option>Pajak / STNK</option><option>Lainnya</option></select>
+      <input class="form-input" id="tx-km" inputmode="numeric" autocomplete="off" placeholder="Kilometer saat servis (mis. 12.500)" oninput="fmtKmInput(this)" style="margin-top:8px;"/>
+      <div id="tx-km-hint" style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4;"></div>
     </div>
     <div class="form-group">
       <label class="form-label">Tanggal</label>
@@ -2588,13 +2599,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     </div>
     <div class="form-group">
       <label class="form-label">Kategori</label>
-      <select class="form-input" id="recur-cat">
-        <option>🍔 Makanan</option><option>☕ Minuman</option><option>🛵 Transport</option>
-        <option>🛒 Belanja</option><option>💊 Kesehatan</option><option>🎮 Hiburan</option>
-        <option>📱 Digital & Subscription</option><option>📚 Pendidikan</option>
-        <option>🏠 Rumah</option><option>💰 Keuangan / Finansial</option>
-        <option>💼 Gaji</option><option>💸 Lainnya</option>
-      </select>
+      <select class="form-input" id="recur-cat"></select>
     </div>
     <div class="form-group">
       <label class="form-label">Frekuensi</label>
@@ -2672,20 +2677,7 @@ div[data-more] { border-top: 1px solid var(--border); }
       </div>
       <div style="margin-bottom:10px;">
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Kategori</label>
-        <select id="scan-result-cat" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);">
-          <option value="🍔 Makanan">🍔 Makanan</option>
-          <option value="☕ Minuman">☕ Minuman</option>
-          <option value="🛵 Transport">🛵 Transport</option>
-          <option value="🛒 Belanja">🛒 Belanja</option>
-          <option value="💊 Kesehatan">💊 Kesehatan</option>
-          <option value="🎮 Hiburan">🎮 Hiburan</option>
-          <option value="📱 Digital & Subscription">📱 Digital & Subscription</option>
-          <option value="📚 Pendidikan">📚 Pendidikan</option>
-          <option value="🏠 Rumah">🏠 Rumah</option>
-          <option value="💰 Keuangan / Finansial">💰 Keuangan / Finansial</option>
-          <option value="💼 Gaji">💼 Gaji</option>
-          <option value="💸 Lainnya" selected>💸 Lainnya</option>
-        </select>
+        <select id="scan-result-cat" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);"></select>
       </div>
       <div style="margin-bottom:10px;">
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Tanggal</label>
