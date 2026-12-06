@@ -216,56 +216,26 @@ body::before {
   transform: translateY(0);
 }
 
-.auth-trans-check {
-  width: 80px; height: 80px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 8px 24px rgba(34,197,94,.35), 0 0 0 0 rgba(34,197,94,.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transform: scale(0);
-  transition: opacity .5s cubic-bezier(.34,1.56,.64,1), transform .5s cubic-bezier(.34,1.56,.64,1);
-}
-#auth-transition.warning .auth-trans-check {
-  background: #facc15;
-  box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 0 rgba(250,204,21,.55);
-}
-#auth-transition.show.success .auth-trans-check,
-#auth-transition.show.warning .auth-trans-check {
-  opacity: 1;
-  transform: scale(1);
-  transition-delay: .15s;
-  animation: check-pulse 1.4s ease-out .55s;
-}
-#auth-transition.show.warning .auth-trans-check {
-  animation: check-pulse-warning 1.4s ease-out .55s;
-}
-@keyframes check-pulse {
-  0%   { box-shadow: 0 8px 24px rgba(34,197,94,.35), 0 0 0 0 rgba(34,197,94,.5); }
-  100% { box-shadow: 0 8px 24px rgba(34,197,94,.35), 0 0 0 22px rgba(34,197,94,0); }
-}
-@keyframes check-pulse-warning {
-  0%   { box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 0 rgba(250,204,21,.55); }
-  100% { box-shadow: 0 8px 24px rgba(250,204,21,.4), 0 0 0 22px rgba(250,204,21,0); }
-}
-.auth-trans-check svg {
-  width: 44px; height: 44px;
-  stroke: #fff;
-  stroke-width: 4;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.auth-trans-check svg path {
-  stroke-dasharray: 30;
-  stroke-dashoffset: 30;
-  transition: stroke-dashoffset .45s cubic-bezier(.65,0,.45,1) .4s;
-}
-#auth-transition.show.success .auth-trans-check svg path,
-#auth-transition.show.warning .auth-trans-check svg path {
-  stroke-dashoffset: 0;
+/* Ikon animasi: centang (login) & pintu-keluar (logout). Tanpa lingkaran besar. */
+.auth-trans-ico { width: 88px; height: 88px; display: none; }
+.auth-trans-ico svg { width: 100%; height: 100%; fill: none; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.auth-trans-ico path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+#auth-transition.success .ico-check,
+#auth-transition.warning .ico-logout { display: block; }
+
+.ico-check svg { stroke: #22c55e; stroke-width: 2.6; }
+#auth-transition.show.success .ico-check { animation: ico-pop .5s cubic-bezier(.34,1.56,.64,1) .1s backwards; }
+#auth-transition.show.success .ico-check path { animation: ico-draw .5s cubic-bezier(.65,0,.35,1) .25s forwards; }
+
+.ico-logout svg { stroke: var(--text); stroke-width: 1.9; }
+#auth-transition.show.warning .ico-logout .door  { animation: ico-draw .45s cubic-bezier(.65,0,.35,1) .1s forwards; }
+#auth-transition.show.warning .ico-logout .arrow path { animation: ico-draw .35s cubic-bezier(.65,0,.35,1) .45s forwards; }
+#auth-transition.show.warning .ico-logout .arrow { animation: ico-exit .5s cubic-bezier(.5,0,.75,.4) .95s forwards; }
+@keyframes ico-draw { to { stroke-dashoffset: 0; } }
+@keyframes ico-pop  { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+@keyframes ico-exit { to { transform: translateX(7px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .auth-trans-ico, .auth-trans-ico * { animation-duration: .01s !important; animation-delay: 0s !important; }
 }
 
 #app.zooming-out {
@@ -1821,16 +1791,7 @@ div[data-more] { border-top: 1px solid var(--border); }
       txt.textContent = text;
       el.classList.toggle('success', success);
       el.classList.toggle('warning', warning);
-      // restart animasi check kalau muncul lagi
-      if (success || warning) {
-        const path = el.querySelector('.auth-trans-check svg path');
-        if (path) {
-          path.style.transition = 'none';
-          path.style.strokeDashoffset = '30';
-          void path.offsetWidth;
-          path.style.transition = '';
-        }
-      }
+      void el.offsetWidth;   // supaya animasi mulai dari awal tiap kali muncul
       el.classList.add('show');
     }
     function hideAuthTransition() {
@@ -1979,8 +1940,11 @@ div[data-more] { border-top: 1px solid var(--border); }
 
 <!-- AUTH TRANSITION OVERLAY (login welcome / logout zoom-out) -->
 <div id="auth-transition" aria-hidden="true">
-  <div class="auth-trans-check">
-    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+  <div class="auth-trans-ico ico-check">
+    <svg viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7"/></svg>
+  </div>
+  <div class="auth-trans-ico ico-logout">
+    <svg viewBox="0 0 24 24"><path class="door" pathLength="1" d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><g class="arrow"><path pathLength="1" d="M16 17l5-5-5-5"/><path pathLength="1" d="M21 12H9"/></g></svg>
   </div>
   <div class="auth-trans-logo">x-<em>dape</em></div>
   <div class="auth-trans-text" id="auth-trans-text"></div>
