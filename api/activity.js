@@ -1,11 +1,11 @@
 // Modul dimuat di dalam try: kalau ada file yang hilang / salah, halaman Log menampilkan alasannya
 // (bukan 500 kosong dari Vercel).
-let getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, loadErr = null;
+let getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS = 1, loadErr = null;
 try {
   ({ getSql } = require('./lib/db'));
   ({ requireUser } = require('./lib/session'));
   ({ send, fail, readJson, guard } = require('./lib/http'));
-  ({ ensureTable, logEvent, LOGIN_KINDS, TX_KINDS } = require('./lib/activitylog'));
+  ({ ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS } = require('./lib/activitylog'));
   for (const [n, f] of Object.entries({ getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent })) {
     if (typeof f !== 'function') throw new Error('fungsi "' + n + '" tidak ditemukan (file di folder api/lib kemungkinan masih versi lama)');
   }
@@ -85,6 +85,7 @@ module.exports = async (req, res) => {
       SELECT id, username, kind, tx_type, amount, cat, descr, to_char(tx_date, 'YYYY-MM-DD') AS tx_date, note, device, ip, created_at
       FROM activity_log
       WHERE user_id = ${uid}
+        AND created_at >= now() - make_interval(years => ${RETENTION_YEARS})
         AND (${before}::bigint IS NULL OR id < ${before}::bigint)
         AND (${filter}::text[] IS NULL OR kind = ANY(${filter}::text[]))
         AND (${pat}::text IS NULL
