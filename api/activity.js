@@ -1,0 +1,71 @@
+const { getSql } = require('./lib/db');
+const { requireUser } = require('./lib/session');
+const { send, fail, readJson, guard } = require('./lib/http');
+const { ensureTable, logEvent, clip, LOGIN_KINDS, TX_KINDS } = require('./lib/activitylog');
+
+const MAX_BATCH = 50;
+const DAY = 86400000;
+
+const isoDate = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : null);
+// waktu kejadian dari perangkat (transaksi yang dicatat saat offline): tidak boleh di masa depan / lebih dari 60 hari lalu
+function eventTime(at) {
+  const t = Date.parse(at);
+  const now = Date.now();
+  if (!isFinite(t) || t > now + 5 * 60000 || t < now - 60 * DAY) return new Date(now).toISOString();
+  return new Date(t).toISOString();
+}
+
+module.exports = async (req, res) => {
+  if (!guard(req, res, ['GET', 'POST'])) return;
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const sql = getSql();
+    await ensureTable(sql);
+
+    if (req.method === 'POST') {
+      const body = await readJson(req);
+      const events = body && Array.isArray(body.events) ? body.events.slice(0, MAX_BATCH) : null;
+      if (!events) return fail(res, 400, 'bad-request', 'Data tidak valid');
+      let saved = 0;
+      for (const e of events) {
+        if (!e || !TX_KINDS.includes(e.kind) || !e.ckey) continue;       // klien hanya boleh mencatat transaksi
+        const amount = Number(e.amount);
+        const ok = await logEvent(req, {
+          userId: user.id, username: user.username, kind: e.kind,
+          txType: e.txType === 'income' ? 'income' : e.txType === 'expense' ? 'expense' : null,
+          amount: isFinite(amount) ? amount : null,
+          cat: e.cat, desc: e.desc, date: isoDate(e.date), txId: e.txId, note: e.note,
+          ckey: e.ckey, at: eventTime(e.at)
+        });
+        if (ok) saved++;
+      }
+      return send(res, 200, { ok: true, saved, received: events.length });
+    }
+
+    // GET ?filter=all|login|tx &limit=50 &before=<id>
+    const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    const limit = Math.min(Math.max(parseInt(q.limit, 10) || 50, 1), 200);
+    const before = parseInt(q.before, 10) || null;
+    const filter = q.filter === 'login' ? LOGIN_KINDS : q.filter === 'tx' ? TX_KINDS : null;
+    const uid = String(user.id);
+    const rows = await sql`
+      SELECT id, username, kind, tx_type, amount, cat, descr, to_char(tx_date, 'YYYY-MM-DD') AS tx_date, note, device, ip, created_at
+      FROM activity_log
+      WHERE user_id = ${uid}
+        AND (${before}::bigint IS NULL OR id < ${before}::bigint)
+        AND (${filter}::text[] IS NULL OR kind = ANY(${filter}::text[]))
+      ORDER BY id DESC
+      LIMIT ${limit + 1}`;
+    const hasMore = rows.length > limit;
+    const logs = rows.slice(0, limit).map((r) => ({
+      id: Number(r.id), kind: r.kind, by: r.username, txType: r.tx_type,
+      amount: r.amount == null ? null : Number(r.amount), cat: r.cat, desc: r.descr, date: r.tx_date,
+      note: r.note, device: r.device, ip: r.ip, at: new Date(r.created_at).toISOString()
+    }));
+    return send(res, 200, { logs, hasMore });
+  } catch (e) {
+    console.error('activity error:', e);
+    return fail(res, 500, 'server-error', 'Server bermasalah, coba lagi');
+  }
+};
