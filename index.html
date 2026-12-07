@@ -1906,8 +1906,16 @@ div[data-more] { border-top: 1px solid var(--border); }
         // Auto-login (refresh halaman) — langsung tampilkan app tanpa welcome screen
         showAppNow();
       } else {
-        // Login manual: langsung masuk. Tombol Masuk tetap menampilkan "Memuat…" sampai app muncul.
-        showAppNow();
+        // Login manual — tampilkan welcome + checkmark, baru fade ke app
+        const username = user.username || '';
+        showAuthTransition({ text: `Selamat datang, ${username}`, success: true });
+
+        // Setelah ~1.4s, fade out transition + reveal app
+        setTimeout(() => {
+          showAppNow();
+          // overlay fade out bareng app fade in (agak sedikit telat biar smooth)
+          setTimeout(() => hideAuthTransition(), 100);
+        }, 1000);
       }
     }
 
