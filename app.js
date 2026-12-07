@@ -725,6 +725,7 @@ async function dbPull() {
   let after = first ? 0 : (st.cursor || 0), more = true, meta = null, touched = false;
   while (more) {
     const d = await window._authApi('data?after=' + after + '&limit=500');
+    if (!window._userId) throw new Error('logout');
     for (const it of d.items) {
       const id = String(it.id), lt = local.get(id);
       // perubahan di perangkat ini yang belum terkirim menang (kecuali perangkat ini baru pertama kali sinkron)
@@ -795,6 +796,7 @@ async function dbFlush() {
     if (b.length) body.del = b;
     if (i === nb - 1 && hasMeta) body.meta = metaPut;
     await window._authApi('data', 'POST', body);
+    if (!window._userId) throw new Error('logout');
     batch.forEach(x => { st.txh[x[0].id] = x[1]; x[2].synced = true; });
     b.forEach(id => delete st.txh[id]);
     if (i === nb - 1 && hasMeta) Object.keys(metaPut).forEach(k => { st.mh[k] = mh[k]; });
@@ -814,6 +816,7 @@ async function dbRun(mode) {
     st.last = new Date().toISOString(); dbSaveSt();
     dbStatus.state = 'ok'; dbStatus.err = '';
   } catch (e) {
+    if (e && e.message === 'logout') { dbStatus.state = 'idle'; return; }
     dbStatus.state = 'error';
     dbStatus.err = e && e.code === 'network-error' ? 'tidak ada koneksi' : ((e && e.message) || 'gagal');
   }
@@ -1082,8 +1085,11 @@ async function doLogin() {
   errEl.textContent = '';
   btn.classList.add('loading');
   btn.disabled      = true;
+  btn.innerHTML     = '<span class="btn-spin" aria-hidden="true"></span><span>Memuat…</span>';
+  let ok = false;
   try {
     await window._authLogin(userInput, pass);
+    ok = true;
   } catch(e) {
     let msg = 'Username atau password salah';
     if(e.code === 'too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
@@ -1099,57 +1105,45 @@ async function doLogin() {
       form.classList.add('shake');
     }
   } finally {
-    btn.classList.remove('loading');
-    btn.disabled    = false;
+    const reset = () => { btn.classList.remove('loading'); btn.disabled = false; btn.textContent = 'Masuk'; };
+    if (ok) setTimeout(reset, 900); else reset();   // berhasil: tetap "Memuat…" sampai halaman login hilang
   }
 }
 
 function doLogout() {
   document.querySelectorAll('.overlay.open, .modal.open').forEach(el => el.classList.remove('open'));
   if (typeof closeDrawer === 'function') closeDrawer();
+  window._userId = null;            // hentikan sinkron database untuk akun ini sebelum isi layar dikosongkan
+
+  state = {
+    transactions: [],
+    budgets: [
+      { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
+      { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
+      { name:'Transport', icon:'🛵', limit:500000,  color:'#3b82f6' },
+      { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
+      { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
+      { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
+      { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
+      { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
+    ],
+    goals: [],
+    recurring: []
+  };
+  historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
+  editingTxId = null;
+  currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
+  localStorage.removeItem('xdape_last_screen');
+  try { sessionStorage.removeItem('xdape_tx_modal_draft'); } catch(e) {}
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+  document.getElementById('login-error').textContent = '';
+  window._appBooted = false;
 
   const app = document.getElementById('app');
   app.classList.remove('zooming-in');
   app.classList.add('zooming-out');
-
-  setTimeout(() => {
-    if (window._showAuthTransition) {
-      window._showAuthTransition({ text: 'Sampai jumpa kembali', warning: true });
-    }
-  }, 400);
-
-  setTimeout(() => {
-    state = {
-      transactions: [],
-      budgets: [
-        { name:'Makanan',   icon:'🍔', limit:1500000, color:'#f97316' },
-        { name:'Minuman',   icon:'☕', limit:300000,  color:'#06b6d4' },
-        { name:'Transport', icon:'🛵', limit:500000,  color:'#3b82f6' },
-        { name:'Belanja',   icon:'🛒', limit:800000,  color:'#ec4899' },
-        { name:'Hiburan',   icon:'🎮', limit:300000,  color:'#a855f7' },
-        { name:'Digital & Subscription', icon:'📱', limit:200000,  color:'#0ea5e9' },
-        { name:'Kesehatan', icon:'💊', limit:400000,  color:'#10b981' },
-        { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
-      ],
-      goals: [],
-      recurring: []
-    };
-    historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
-    editingTxId = null;
-    currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
-
-    if(window._authLogout) window._authLogout();
-    localStorage.removeItem('xdape_last_screen');
-    try { sessionStorage.removeItem('xdape_tx_modal_draft'); } catch(e) {}
-    document.getElementById('login-user').value = '';
-    document.getElementById('login-pass').value = '';
-    document.getElementById('login-error').textContent = '';
-    window._appBooted = false;
-  }, 1100);
-
-  setTimeout(() => {
-    if (window._hideAuthTransition) window._hideAuthTransition();
-  }, 1700);
+  if (window._authLogout) window._authLogout();   // halaman login tampil langsung; server dihubungi di latar belakang
 }
 
 function unlockApp() {
