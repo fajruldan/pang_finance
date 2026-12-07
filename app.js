@@ -295,7 +295,7 @@ const CATS = {
   income: [
     ['💼','Gaji','#a78bfa'], ['⏱️','Lembur','#8b5cf6'], ['🎁','Bonus & Tunjangan','#f59e0b'],
     ['💻','Freelance & Proyek','#06b6d4'], ['🏪','Bisnis & Usaha','#10b981'],
-    ['🎉','Hadiah & Pemberian','#ec4899'], ['🪙','Pendapatan Lainnya','#84cc16']
+    ['🎉','Hadiah & Pemberian','#ec4899'], ['💵','Pendapatan Lainnya','#84cc16']
   ],
   // Hanya tampil kalau "Fitur Investasi" dinyalakan di Pengaturan. Data lama tidak dihapus.
   invest: [
@@ -307,12 +307,25 @@ const CATS = {
 const catVal = c => c[0] + ' ' + c[1];
 const CAT_HEX = {};
 Object.values(CATS).forEach(g => g.forEach(c => { CAT_HEX[catVal(c)] = c[2]; }));
-CAT_HEX['🔧 Perawatan Kendaraan'] = '#94a3b8';   // nama lama: transaksi lama tetap berwarna
+CAT_HEX['🔧 Perawatan Kendaraan'] = '#94a3b8';
+CAT_HEX['🪙 Pendapatan Lainnya'] = '#84cc16';   // nama lama: transaksi lama tetap berwarna
 const CAT_HEX_XL = {};
 Object.keys(CAT_HEX).forEach(k => { CAT_HEX_XL[k] = CAT_HEX[k].slice(1).toUpperCase(); });
 const VEHICLE_CAT = 'Transport';            // kolom servis (ganti oli + KM) muncul saat kategori ini dipilih
 const VEHICLE_CAT_OLD = 'Perawatan Kendaraan'; // nama lama, supaya catatan lama tetap terbaca
 const VEHICLE_SERVICES = ['Ganti Oli','Servis Rutin','Ganti Ban','Ganti Aki','Rem','Rantai / V-Belt','Cuci','Pajak / STNK','Lainnya'];
+const DIGITAL_CAT = 'Digital & Subscription';   // kolom "jenis layanan" (tanpa KM) muncul saat kategori ini dipilih
+const DIGITAL_GROUPS = [
+  ['Pulsa & Internet', ['Isi Pulsa','Paket Data / Kuota','Paket Telepon & SMS','Kartu Perdana / SIM','Voucher Data']],
+  ['Streaming Video', ['YouTube Premium','Netflix','Disney+ Hotstar','Vidio','WeTV','iQIYI','Prime Video','HBO Max','Viu','Streaming Video Lainnya']],
+  ['Musik & Audio', ['Spotify','YouTube Music','Apple Music','Joox','Podcast / Audiobook']],
+  ['Cloud & Penyimpanan', ['Google One','iCloud','Dropbox','OneDrive']],
+  ['AI & Produktivitas', ['ChatGPT','Claude','Gemini','Copilot','Canva','Notion','Microsoft 365','Adobe','CapCut Pro','Aplikasi Produktivitas Lain']],
+  ['Game', ['Top Up Game','Steam / Epic','PlayStation / Xbox / Nintendo','Game Pass / PS Plus','Voucher Google Play / App Store','In-App Purchase']],
+  ['Sosial & Bacaan', ['Telegram Premium','X Premium','LinkedIn Premium','E-Book / Kindle','Berita / Majalah Digital']],
+  ['Keamanan & Teknis', ['VPN','Antivirus','Password Manager','Domain','Hosting / VPS']],
+  ['Lainnya', ['Langganan Lainnya','Aplikasi Berbayar','Donasi / Support Kreator']]
+];
 const INV_KEY = 'mm_invest_on';
 let investOn = false;
 
@@ -346,7 +359,7 @@ const CAT_KEYWORDS = {
   'Kesehatan':'obat dokter apotek rs rumah sakit klinik vitamin bpjs',
   'Perawatan Diri':'salon cukur barber skincare sabun shampo kosmetik spa',
   'Hiburan':'nonton bioskop game film konser rekreasi',
-  'Digital & Subscription':'netflix spotify youtube pulsa kuota internet langganan paket data aplikasi',
+  'Digital & Subscription':'netflix spotify youtube pulsa kuota internet langganan paket data aplikasi digital subscription premium streaming disney hotstar vidio wetv iqiyi prime video hbo viu musik joox apple music icloud google one dropbox cloud chatgpt claude gemini ai canva notion adobe capcut microsoft office game topup top up diamond voucher steam playstation psn xbox nintendo google play app store vpn antivirus domain hosting vps ebook kindle gramedia telegram',
   'Pendidikan':'sekolah spp kursus buku kuliah les seminar',
   'Rumah':'sewa kontrakan kos kost perabot furniture renovasi tempat tinggal',
   'Tagihan & Utilitas':'listrik air pln pdam wifi indihome gas token tagihan',
@@ -470,6 +483,8 @@ function toggleInvest(el) {
 // ── Perawatan kendaraan: jenis servis + kilometer ──
 const fmtKm = n => Number(n).toLocaleString('id-ID') + ' km';
 function isVehicleCat(cat) { const c = String(cat || ''); return c.includes(VEHICLE_CAT) || c.includes(VEHICLE_CAT_OLD); }
+function isDigitalCat(cat) { return String(cat || '').includes(DIGITAL_CAT); }
+const svcKind = cat => isVehicleCat(cat) ? 'vehicle' : isDigitalCat(cat) ? 'digital' : '';
 function fmtKmInput(el) {
   const n = parseInt(el.value.replace(/\D/g, '')) || 0;
   el.value = n > 0 ? n.toLocaleString('id-ID') : '';
@@ -477,25 +492,49 @@ function fmtKmInput(el) {
   updateKmHint();
 }
 function getVehicleFields(cat) {
-  if (!isVehicleCat(cat)) return {};
+  const kind = svcKind(cat);
+  if (!kind) return {};
   const svc = document.getElementById('tx-svc')?.value || '';
-  if (!svc) return {};                       // bensin, parkir, dll: tidak ada catatan servis
-  const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
+  if (!svc) return {};                       // bensin, parkir, dll: tidak ada catatan jenis
   const o = { svc };
-  if (km > 0) o.km = km;
+  if (kind === 'vehicle') {
+    const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
+    if (km > 0) o.km = km;
+  }
   return o;
 }
-function onTxCatChange() {
-  const box = document.getElementById('tx-vehicle');
-  if (!box) return;
-  box.style.display = isVehicleCat(document.getElementById('tx-cat')?.value) ? '' : 'none';
+// isi pilihan "jenis" sesuai kategori yang dipilih (servis kendaraan / layanan digital)
+function fillSvcOptions(kind) {
+  const sel = document.getElementById('tx-svc'), lab = document.getElementById('tx-svc-label');
+  if (!sel) return;
+  if (kind === 'digital') {
+    sel.innerHTML = '<option value="">Pilih jenis layanan (opsional)</option>' +
+      DIGITAL_GROUPS.map(g => '<optgroup label="' + _esc(g[0]) + '">' + g[1].map(x => '<option>' + _esc(x) + '</option>').join('') + '</optgroup>').join('');
+    if (lab) lab.innerHTML = '📱 Jenis layanan <span style="font-weight:400;text-transform:none;letter-spacing:0;">(pulsa, paket data, langganan, dll)</span>';
+  } else {
+    sel.innerHTML = '<option value="">Bukan servis (bensin, parkir, dll)</option>' + VEHICLE_SERVICES.map(x => '<option>' + _esc(x) + '</option>').join('');
+    if (lab) lab.innerHTML = '🔧 Servis kendaraan <span style="font-weight:400;text-transform:none;letter-spacing:0;">(isi kalau ganti oli, dll)</span>';
+  }
+}
+function onTxCatChange(want) {
+  const box = document.getElementById('tx-vehicle'), sel = document.getElementById('tx-svc');
+  if (!box || !sel) return;
+  const kind = svcKind(document.getElementById('tx-cat')?.value);
+  box.style.display = kind ? '' : 'none';
+  if (kind && box.dataset.kind !== kind) { fillSvcOptions(kind); box.dataset.kind = kind; }
+  if (!kind) box.dataset.kind = '';
+  if (typeof want === 'string') {
+    if (want && !Array.from(sel.options).some(o => o.value === want)) sel.add(new Option(want, want));   // jenis lama yang sudah tidak ada di daftar
+    sel.value = want;
+  }
   updateKmHint();
 }
 function resetVehicleFields(tx) {
-  const km = document.getElementById('tx-km'), svc = document.getElementById('tx-svc');
+  const km = document.getElementById('tx-km');
   if (km) { km.value = tx && tx.km ? Number(tx.km).toLocaleString('id-ID') : ''; km.dataset.raw = tx && tx.km ? tx.km : 0; }
-  if (svc) svc.value = (tx && tx.svc) || '';
-  onTxCatChange();
+  const box = document.getElementById('tx-vehicle');
+  if (box) box.dataset.kind = '';
+  onTxCatChange((tx && tx.svc) || '');
 }
 // Servis jenis yang sama sebelumnya (lebih awal dari transaksi yang sedang diedit)
 function lastServiceOf(svc, excludeId) {
@@ -506,10 +545,17 @@ function lastServiceOf(svc, excludeId) {
 function updateKmHint() {
   const el = document.getElementById('tx-km-hint');
   if (!el) return;
+  const kind = svcKind(document.getElementById('tx-cat')?.value);
   const svc = document.getElementById('tx-svc')?.value || '';
   const kmEl = document.getElementById('tx-km');
-  if (kmEl) kmEl.style.display = svc ? '' : 'none';
+  if (kmEl) kmEl.style.display = kind === 'vehicle' && svc ? '' : 'none';
   if (!svc) { el.textContent = ''; return; }
+  if (kind === 'digital') {          // pembayaran terakhir untuk layanan yang sama
+    const last = state.transactions.filter(t => t && isDigitalCat(t.cat) && t.svc === svc && String(t.id) !== String(editingTxId || ''))
+      .sort((x, y) => (y.date || '').localeCompare(x.date || ''))[0];
+    el.textContent = last ? svc + ' terakhir dibayar ' + (last.date ? fmtTanggal(last.date) : '') + ' · ' + fmt(Number(last.amount) || 0) : 'Belum ada catatan ' + svc + ' sebelumnya.';
+    return;
+  }
   const km = parseInt(kmEl?.dataset.raw) || 0;
   const last = lastServiceOf(svc, editingTxId);
   if (!last) { el.textContent = 'Belum ada catatan ' + svc.toLowerCase() + ' sebelumnya.'; return; }
@@ -605,8 +651,21 @@ const dbPristine = k => k === 'budgets' ? JSON.stringify(state.budgets) === _DEF
 const dbMetaHash = k => dbHash(JSON.stringify(state[k] || []));
 
 // Rapikan data lama supaya layak disimpan: id wajib ada, tanggal wajib valid
-function dbNormalize() {
+// 🪙 (Unicode 13) tidak tampil di Windows/HP lama -> diganti 💵. Berlaku juga untuk data yang sudah tersimpan.
+const LEGACY_CAT = { '🪙 Pendapatan Lainnya': '💵 Pendapatan Lainnya' };
+function fixLegacyCats() {
   let ch = false;
+  const fix = o => {
+    if (!o) return;
+    if (LEGACY_CAT[o.cat]) { o.cat = LEGACY_CAT[o.cat]; ch = true; }
+    if (o.icon === '🪙') { o.icon = '💵'; ch = true; }
+  };
+  (state.transactions || []).forEach(fix);
+  (state.recurring || []).forEach(fix);
+  return ch;
+}
+function dbNormalize() {
+  let ch = fixLegacyCats();
   for (const t of state.transactions) {
     if (!t) continue;
     if (t.id == null || t.id === '') { t.id = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random(); ch = true; }
@@ -746,6 +805,7 @@ function dbSchedule() {
 }
 function dbStart() {
   dbReset();
+  try { if (fixLegacyCats()) save(); } catch (e) {}
   if (_dbIntervalSet) return;
   _dbIntervalSet = true;
   setInterval(() => { if (!document.hidden) dbSync('full'); }, 90000);
@@ -1604,7 +1664,7 @@ function txCard(t) {
     <div class="tx-ico">${icon}</div>
     <div class="tx-meta">
       <div class="tx-name">${desc}</div>
-      <div class="tx-sub">${date} · ${cat}</div>${t.km > 0 ? `<div class="tx-sub tx-km">🔧 ${t.svc ? t.svc + ' · ' : ''}${fmtKm(t.km)}</div>` : ''}
+      <div class="tx-sub">${date} · ${cat}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${[t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · ')}</div>` : ''}
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
@@ -1664,7 +1724,7 @@ function renderHistory() {
   const skipAutoRange = historyDateAuto && currentFilter === 'pending';
   if(historyDateFrom && !skipAutoRange) txs = txs.filter(t => t.date >= historyDateFrom);
   if(historyDateTo   && !skipAutoRange) txs = txs.filter(t => t.date <= historyDateTo);
-  if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
+  if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q) || (t.svc||'').toLowerCase().includes(q));
 
   const sumEl = document.getElementById('history-summary');
   if(sumEl) {
