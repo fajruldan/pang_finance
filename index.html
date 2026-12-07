@@ -1703,6 +1703,30 @@ div[data-more] { border-top: 1px solid var(--border); }
 .cat-item.active, .cat-item:active { background: var(--raised); }
 @media (hover: hover) { .cat-item:hover { background: var(--raised); } }
 .cat-empty { padding: 14px; font-size: 14px; color: var(--muted); text-align: center; }
+
+/* 16. Riwayat aktivitas */
+.act-tabs { display: flex; gap: 8px; margin: 0 0 12px; }
+.act-tabs button { flex: 1; padding: 9px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13px; font-family: var(--font); cursor: pointer; }
+.act-tabs button.on { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.act-pending { font-size: 12px; color: var(--muted); background: var(--raised); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; }
+.act-list { max-height: 56vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
+.act-row { padding: 12px 14px; border-top: 1px solid var(--border); }
+.act-row:first-child { border-top: 0; }
+.act-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.act-title { font-size: 14px; font-weight: 600; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.act-title.bad { color: var(--red); }
+.act-amt { font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.act-amt.in { color: var(--green); } .act-amt.out { color: var(--red); } .act-amt.del { text-decoration: line-through; opacity: .6; }
+.act-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.act-note { font-size: 12px; color: var(--text); margin-top: 4px; background: var(--raised); border-radius: 8px; padding: 5px 8px; overflow-wrap: anywhere; }
+.act-meta { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.act-meta b { color: var(--text); font-weight: 600; }
+.act-chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--raised); color: var(--text); }
+.act-chip.tx_add { background: rgba(34,197,94,.15); color: #16a34a; }
+.act-chip.tx_edit { background: rgba(250,204,21,.2); color: #a16207; }
+.act-chip.tx_delete { background: rgba(239,68,68,.15); color: #dc2626; }
+.act-empty { padding: 22px; text-align: center; font-size: 14px; color: var(--muted); }
+.act-more { margin-top: 12px; background: transparent !important; color: var(--text) !important; border: 1px solid var(--border); }
 </style>
 
   <!-- Auth: login lewat server kecil (/api) yang tersambung ke Neon. Tidak ada kunci database di sini. -->
@@ -1793,6 +1817,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     };
 
     // data per-user di database (URL Google Sheets dan OpenAI API key)
+    window._authApi = api;   // dipakai app.js untuk log aktivitas
     window._userGetDoc = async () => (await api('user-doc')).doc;
     window._userSetDoc = async (data) => (await api('user-doc', 'PUT', { data })).doc;
 
@@ -2364,6 +2389,10 @@ div[data-more] { border-top: 1px solid var(--border); }
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-id-card"/></svg></span><div><div class="s-item-text">Ganti Akun</div><div class="s-item-sub">Ubah username dan password</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
+          <div class="settings-item" onclick="openActivityLog()">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-clipboard-list"/></svg></span><div><div class="s-item-text">Riwayat Aktivitas</div><div class="s-item-sub">Login &amp; transaksi, siapa dan kapan · disimpan 5 tahun</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
           <div class="settings-item" onclick="doLogout()">
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-log-out"/></svg></span><div><div class="s-item-text" style="color:var(--red);">Logout</div><div class="s-item-sub">Keluar dari aplikasi</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
@@ -2470,6 +2499,22 @@ div[data-more] { border-top: 1px solid var(--border); }
     </div>
     <div id="acc-error" style="font-size:16px;color:var(--red);text-align:center;min-height:16px;"></div>
     <button class="submit-btn" onclick="saveChangeAccount()">Simpan Perubahan</button>
+  </div>
+</div>
+
+<!-- MODAL RIWAYAT AKTIVITAS -->
+<div class="overlay" id="act-overlay" onclick="closeOverlay(event,'act-overlay')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Riwayat Aktivitas</div>
+    <div class="act-tabs" id="act-tabs">
+      <button class="on" data-f="all" onclick="setActFilter('all')">Semua</button>
+      <button data-f="tx" onclick="setActFilter('tx')">Transaksi</button>
+      <button data-f="login" onclick="setActFilter('login')">Login</button>
+    </div>
+    <div class="act-pending" id="act-pending" style="display:none;"></div>
+    <div class="act-list" id="act-list"></div>
+    <button class="submit-btn act-more" id="act-more" style="display:none;" onclick="loadActivity(false)">Muat lebih banyak</button>
   </div>
 </div>
 
