@@ -534,8 +534,9 @@ let state = {
   goals: [],
   recurring: []
 };
+const _DEFAULT_BUDGETS_JSON = JSON.stringify(state.budgets);   // anggaran bawaan (belum diubah pengguna)
 
-const save = () => localStorage.setItem(userStorageKey(SK), JSON.stringify(state));
+const save = () => { localStorage.setItem(userStorageKey(SK), JSON.stringify(state)); if (typeof dbSchedule === 'function') dbSchedule(); };
 const load = () => {
   let d = localStorage.getItem(userStorageKey(SK));
   if (!d) d = localStorage.getItem(SK);
@@ -558,6 +559,279 @@ const load = () => {
 // ─── LOG AKTIVITAS (siapa, transaksi apa, kapan) ───────────────────────────
 // Dicatat ke database (Neon) lewat /api/activity. Kalau sedang offline, antre dulu di perangkat
 // lalu dikirim otomatis begitu online lagi. Login/logout dicatat langsung oleh server.
+// ─── DATABASE (Neon) = DATA UTAMA ────────────────────────────────────────────────
+// Transaksi + tabungan/anggaran/transaksi rutin disimpan di Neon (lewat /api/data). Aplikasi tetap menyimpan
+// salinan di perangkat (cepat & bisa offline) dan mengirim perubahan otomatis. Google Sheets TIDAK ikut
+// sinkron otomatis: Sheets hanya dipakai saat Anda menekan "Backup Sekarang" (lihat backupToSheets).
+const DB_KEY = 'xdape_dbsync';
+const DB_META = ['goals', 'budgets', 'recurring'];
+let _dbState = null, _dbP = Promise.resolve(), _dbTimer = null, _dbIntervalSet = false;
+const dbStatus = { state: 'idle', err: '', warn: '' };
+
+function dbSt() {
+  if (!_dbState) {
+    try { _dbState = JSON.parse(localStorage.getItem(userStorageKey(DB_KEY)) || 'null'); } catch (e) {}
+    if (!_dbState || typeof _dbState !== 'object') _dbState = { cursor: 0, txh: null, mh: {}, last: null };
+    if (!_dbState.mh) _dbState.mh = {};
+  }
+  return _dbState;
+}
+const dbReset = () => { _dbState = null; dbStatus.state = 'idle'; dbStatus.err = ''; dbStatus.warn = ''; };
+function dbSaveSt() { try { localStorage.setItem(userStorageKey(DB_KEY), JSON.stringify(_dbState)); } catch (e) {} }
+// dua hash 32-bit digabung: cukup untuk mengenali perubahan data
+function dbHash(str) {
+  let a = 5381, b = 0;
+  for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = ((a << 5) + a + c) | 0; b = (Math.imul(b, 31) + c) | 0; }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36) + str.length.toString(36);
+}
+const _dbClean = (v, n) => (v == null ? '' : String(v)).replace(/\u0000/g, '').slice(0, n);
+function dbPayload(t) {      // bentuk tetap yang dikirim/diterima server (tanpa field khusus perangkat seperti "synced")
+  const km = Math.round(Number(t.km));
+  return {
+    id: _dbClean(t.id, 64), type: t.type === 'income' ? 'income' : 'expense',
+    desc: _dbClean(t.desc, 200), cat: _dbClean(t.cat, 60), icon: _dbClean(t.icon, 16),
+    amount: Math.round(Number(t.amount) || 0), date: String(t.date || ''),
+    time: /^\d{2}:\d{2}/.test(String(t.time || '')) ? String(t.time).slice(0, 5) : '',
+    km: km > 0 && km <= 9999999 ? km : 0, svc: _dbClean(t.svc, 40)
+  };
+}
+function dbValid(p) {
+  if (!p.id || p.amount < 0 || p.amount > 1e13 || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return false;
+  try { return new Date(p.date + 'T00:00:00Z').toISOString().slice(0, 10) === p.date; } catch (e) { return false; }
+}
+const dbTxHash = t => dbHash(JSON.stringify(dbPayload(t)));
+const dbSortTx = arr => arr.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.time || '').localeCompare(a.time || ''));
+const dbPristine = k => k === 'budgets' ? JSON.stringify(state.budgets) === _DEFAULT_BUDGETS_JSON : !(state[k] && state[k].length);
+const dbMetaHash = k => dbHash(JSON.stringify(state[k] || []));
+
+// Rapikan data lama supaya layak disimpan: id wajib ada, tanggal wajib valid
+function dbNormalize() {
+  let ch = false;
+  for (const t of state.transactions) {
+    if (!t) continue;
+    if (t.id == null || t.id === '') { t.id = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random(); ch = true; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(t.date || ''))) { t.date = sanitizeDate(t.date); ch = true; }
+  }
+  return ch;
+}
+// Bandingkan isi perangkat dengan yang terakhir diterima server: apa yang harus dikirim / dihapus
+function dbDiff() {
+  const st = dbSt(), txh = st.txh || {}, put = [], seen = new Set();
+  const norm = dbNormalize();
+  for (const t of state.transactions) {
+    if (!t) continue;
+    const p = dbPayload(t);
+    if (!dbValid(p)) continue;
+    seen.add(p.id);
+    const h = dbHash(JSON.stringify(p));
+    if (txh[p.id] !== h) { put.push([p, h, t]); if (t.synced !== false) t.synced = false; }
+    else if (t.synced !== true) t.synced = true;
+  }
+  const del = [];
+  for (const id in txh) if (!seen.has(id)) del.push(id);
+  return { put, del, norm };
+}
+
+// ── Tarik perubahan dari server (bertahap: hanya yang berubah sejak sinkron terakhir) ──
+async function dbPull() {
+  const st = dbSt(), first = st.txh === null, txh = first ? {} : st.txh;
+  const local = new Map();
+  state.transactions.forEach(t => { if (t) local.set(String(t.id), t); });
+  let after = first ? 0 : (st.cursor || 0), more = true, meta = null, touched = false;
+  while (more) {
+    const d = await window._authApi('data?after=' + after + '&limit=500');
+    for (const it of d.items) {
+      const id = String(it.id), lt = local.get(id);
+      // perubahan di perangkat ini yang belum terkirim menang (kecuali perangkat ini baru pertama kali sinkron)
+      const pend = lt && !first && txh[id] !== dbTxHash(lt);
+      if (it.deleted) {
+        if (lt && !pend) { local.delete(id); touched = true; }       // dihapus di perangkat lain
+        if (!pend) delete txh[id];
+        continue;
+      }
+      const p = dbPayload(it), h = dbHash(JSON.stringify(p));
+      if (lt) {
+        if (pend) continue;
+        if (dbTxHash(lt) !== h) {
+          Object.assign(lt, { type: p.type, desc: p.desc, cat: p.cat, icon: p.icon, amount: p.amount, date: p.date, time: p.time });
+          if (p.km) lt.km = p.km; else delete lt.km;
+          if (p.svc) lt.svc = p.svc; else delete lt.svc;
+          touched = true;
+        }
+        lt.synced = true; txh[id] = h;
+      } else if (!first && txh[id] !== undefined) {
+        /* pernah ada lalu dihapus di perangkat ini: penghapusan menunggu dikirim */
+      } else {
+        const nt = { id, type: p.type, desc: p.desc, cat: p.cat, icon: p.icon, amount: p.amount, date: p.date, time: p.time, synced: true };
+        if (p.km) nt.km = p.km;
+        if (p.svc) nt.svc = p.svc;
+        local.set(id, nt); txh[id] = h; touched = true;
+      }
+    }
+    after = d.rev; more = d.hasMore;
+    if (!more) meta = d.meta;
+  }
+  if (touched) state.transactions = dbSortTx([...local.values()]);
+  let metaTouched = false;
+  if (meta) for (const k of DB_META) {
+    if (!Array.isArray(meta[k])) continue;                 // server belum punya: nanti dikirim dari sini
+    const lh = dbMetaHash(k), sh = dbHash(JSON.stringify(meta[k]));
+    if (st.mh[k] === undefined) {                          // perangkat ini belum pernah sinkron
+      if (dbPristine(k)) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }   // perangkat baru: ikut server
+    } else if (st.mh[k] === lh && sh !== lh) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }
+  }
+  st.txh = txh; st.cursor = after; dbSaveSt();
+  if (touched || metaTouched) { save(); renderAll(); if (typeof renderBudgets === 'function' && isScreenActive('budget')) renderBudgets(); if (metaTouched && typeof renderGoals === 'function' && isScreenActive('goals')) renderGoals(); }
+}
+
+// ── Kirim perubahan perangkat ini ke server ──
+async function dbFlush() {
+  const st = dbSt();
+  if (st.txh === null) return 0;
+  const { put, del, norm } = dbDiff();
+  if (norm) save();
+  const total = Object.keys(st.txh).length;
+  let dels = del;
+  if (del.length > 20 && del.length > total * 0.5 && !window._dbAllowWipe) {   // jaga-jaga: jangan hapus massal gara-gara data lokal rusak
+    dels = [];
+    dbStatus.warn = del.length + ' penghapusan ditahan. Kalau ini keliru: Pengaturan → Pulihkan dari Database.';
+  } else dbStatus.warn = '';
+  if (put.length > 300) showToast('⏳ Memindahkan ' + put.length.toLocaleString('id-ID') + ' transaksi ke database...');
+  const metaPut = {}, mh = {};
+  DB_META.forEach(k => { mh[k] = dbMetaHash(k); if (st.mh[k] !== mh[k]) metaPut[k] = state[k] || []; });
+  const hasMeta = Object.keys(metaPut).length > 0;
+  // perubahan kecil (kasus umum) = 1 permintaan saja; data besar dipecah per 150 / 500
+  const nb = Math.max(Math.ceil(put.length / 150), Math.ceil(dels.length / 500), hasMeta ? 1 : 0);
+  for (let i = 0; i < nb; i++) {
+    const batch = put.slice(i * 150, i * 150 + 150);
+    const b = dels.slice(i * 500, i * 500 + 500);
+    const body = {};
+    if (batch.length) body.put = batch.map(x => x[0]);
+    if (b.length) body.del = b;
+    if (i === nb - 1 && hasMeta) body.meta = metaPut;
+    await window._authApi('data', 'POST', body);
+    batch.forEach(x => { st.txh[x[0].id] = x[1]; x[2].synced = true; });
+    b.forEach(id => delete st.txh[id]);
+    if (i === nb - 1 && hasMeta) Object.keys(metaPut).forEach(k => { st.mh[k] = mh[k]; });
+    dbSaveSt();
+  }
+  return put.length;
+}
+
+async function dbRun(mode) {
+  if (!window._userId || !window._authApi || !navigator.onLine) return;
+  dbStatus.state = 'syncing'; updateSyncUI('syncing');
+  let sent = 0;
+  try {
+    const st = dbSt();
+    if (mode !== 'flush' || st.txh === null) await dbPull();
+    sent = await dbFlush();
+    st.last = new Date().toISOString(); dbSaveSt();
+    dbStatus.state = 'ok'; dbStatus.err = '';
+  } catch (e) {
+    dbStatus.state = 'error';
+    dbStatus.err = e && e.code === 'network-error' ? 'tidak ada koneksi' : ((e && e.message) || 'gagal');
+  }
+  updateSyncUI(dbStatus.state === 'error' ? 'error' : 'online');
+  if (sent) { renderHomeTx(); if (isScreenActive('history')) renderHistory(); }   // tanda "pending" ikut hilang
+  renderDbStatus();
+}
+// dijalankan berurutan (tidak pernah dua sinkron bersamaan)
+function dbSync(mode) { _dbP = _dbP.then(() => dbRun(mode)).catch(() => {}); return _dbP; }
+// setelah ada perubahan: kirim ±1 detik kemudian (digabung kalau banyak perubahan beruntun)
+function dbSchedule() {
+  if (!window._userId) return;
+  clearTimeout(_dbTimer);
+  _dbTimer = setTimeout(() => dbSync('flush'), 1200);
+}
+function dbStart() {
+  dbReset();
+  if (_dbIntervalSet) return;
+  _dbIntervalSet = true;
+  setInterval(() => { if (!document.hidden) dbSync('full'); }, 90000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) dbSync('full'); });
+}
+
+// Ganti isi perangkat ini dengan isi database (untuk jaga-jaga / perangkat bermasalah)
+async function dbRestore() {
+  if (!navigator.onLine) { showToast('Tidak ada koneksi internet'); return; }
+  if (!await askConfirm({ title: 'Pulihkan dari database?', message: 'Isi di perangkat ini diganti dengan data di database. Perubahan yang belum terkirim dari perangkat ini akan hilang.', okText: 'Pulihkan', cancelText: 'Batal', danger: true })) return;
+  showToast('⏳ Mengambil data dari database...');
+  _dbP = _dbP.then(async () => {
+    try {
+      const all = []; let after = 0, more = true, meta = null;
+      while (more) {
+        const d = await window._authApi('data?after=' + after + '&limit=1000');
+        d.items.forEach(it => { if (!it.deleted) all.push(it); });
+        after = d.rev; more = d.hasMore; if (!more) meta = d.meta;
+      }
+      const st = dbSt(), txh = {};
+      state.transactions = dbSortTx(all.map(it => { const p = dbPayload(it); txh[p.id] = dbHash(JSON.stringify(p)); return { ...p, ...(p.km ? {} : { km: undefined }), synced: true }; }).map(t => { if (!t.km) delete t.km; if (!t.svc) delete t.svc; return t; }));
+      st.mh = {};
+      if (meta) DB_META.forEach(k => { if (Array.isArray(meta[k])) { state[k] = meta[k]; st.mh[k] = dbMetaHash(k); } });
+      st.txh = txh; st.cursor = after; st.last = new Date().toISOString(); dbSaveSt();
+      save(); renderAll(); if (isScreenActive('budget')) renderBudgets(); if (isScreenActive('goals')) renderGoals();
+      dbStatus.state = 'ok'; dbStatus.warn = ''; renderDbStatus(); updateSyncUI('online');
+      showToast('✓ ' + all.length.toLocaleString('id-ID') + ' transaksi dipulihkan dari database');
+    } catch (e) { showToast('Gagal memulihkan: ' + ((e && e.message) || 'coba lagi')); }
+  }).catch(() => {});
+  return _dbP;
+}
+
+const BK_KEY = 'xdape_lastbackup';
+function lastBackup() { try { return JSON.parse(localStorage.getItem(userStorageKey(BK_KEY)) || 'null'); } catch (e) { return null; } }
+const _fmtWaktu = iso => { try { return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace('.', ':'); } catch (e) { return ''; } };
+function renderDbStatus() {
+  const st = dbSt(), pending = state.transactions.filter(t => t && t.synced === false).length;
+  const el = document.getElementById('db-status-text');
+  if (el) {
+    let s;
+    if (dbStatus.state === 'error') s = 'Belum tersambung: ' + dbStatus.err;
+    else if (st.last) s = state.transactions.length.toLocaleString('id-ID') + ' transaksi · sinkron ' + _fmtWaktu(st.last);
+    else s = 'Belum pernah sinkron';
+    if (pending) s += ' · ' + pending + ' menunggu terkirim';
+    if (dbStatus.warn) s += ' · ⚠️ ' + dbStatus.warn;
+    el.textContent = s;
+  }
+  const b = document.getElementById('backup-sub'), lb = lastBackup();
+  if (b) b.textContent = lb ? 'Backup terakhir: ' + _fmtWaktu(lb.at) + ' · ' + Number(lb.n).toLocaleString('id-ID') + ' transaksi' : 'Belum pernah backup';
+}
+
+// ── Backup ke Google Sheets: hanya saat tombol ditekan. Isi sheet diganti dengan salinan data dari database ──
+let _backingUp = false;
+async function backupToSheets() {
+  if (_backingUp) return;
+  const url = await getUserGsUrl();
+  if (!url) { showToast('Isi dulu URL Google Apps Script di Pengaturan'); return; }
+  if (!navigator.onLine) { showToast('Tidak ada koneksi internet'); return; }
+  _backingUp = true;
+  const post = async body => {
+    const r = await fetch(url, { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (j && j.status === 'error') throw new Error(/tidak dikenal/i.test(j.pesan || '') ? 'Script belum diperbarui. Pasang Code.gs terbaru lalu deploy ulang.' : (j.pesan || 'ditolak oleh script'));
+    return j;
+  };
+  try {
+    await dbSync('flush');                                           // pastikan database sudah yang terbaru dulu
+    const txs = state.transactions.filter(Boolean).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
+    const CH = 400;
+    for (let i = 0; i === 0 || i < txs.length; i += CH) {
+      showToast('⏳ Backup ' + Math.min(i + CH, txs.length).toLocaleString('id-ID') + ' / ' + txs.length.toLocaleString('id-ID') + ' transaksi...');
+      const j = await post({ action: 'backup_transactions', reset: i === 0, transactions: txs.slice(i, i + CH).map(t => ({ id: String(t.id), type: t.type, desc: t.desc || '', cat: t.cat || '', amount: Number(t.amount) || 0, date: t.date, time: t.time || '', km: t.km || '', svc: t.svc || '' })) });
+      if (j && j.status !== 'ok') throw new Error('Script belum diperbarui. Pasang Code.gs terbaru lalu deploy ulang.');
+    }
+    await post({ action: 'save_all_goals', goals: state.goals });
+    await post({ action: 'save_all_budgets', budgets: state.budgets });
+    await post({ action: 'save_all_recurring', recurring: state.recurring.map(r => ({ ...r })) });
+    try { localStorage.setItem(userStorageKey(BK_KEY), JSON.stringify({ at: new Date().toISOString(), n: txs.length })); } catch (e) {}
+    renderDbStatus();
+    showToast('✓ Backup selesai: ' + txs.length.toLocaleString('id-ID') + ' transaksi ke Google Sheets');
+  } catch (e) {
+    showToast('Backup gagal: ' + ((e && e.message) || 'coba lagi'));
+  } finally { _backingUp = false; }
+}
+
+
 const ACT_Q_KEY = 'xdape_actq';
 const actQueue = () => { try { return JSON.parse(localStorage.getItem(userStorageKey(ACT_Q_KEY)) || '[]'); } catch(e) { return []; } };
 const actSaveQ = q => { try { localStorage.setItem(userStorageKey(ACT_Q_KEY), JSON.stringify(q.slice(-500))); } catch(e) {} };
@@ -943,6 +1217,7 @@ let historyDateAuto = true;   // true = filter tanggal Riwayat otomatis mengikut
 let currentChartPeriod = 'week';
 
 async function bootApp() {
+  dbStart();
   load();
   applyHistoryMonthDefault();   // Riwayat langsung menampilkan bulan ini (tgl 1 s/d akhir bulan)
   applyScreenEarly();   // langsung tampilkan tab terakhir, tanpa kedip ke Beranda
@@ -980,7 +1255,7 @@ async function bootApp() {
   initTopbarScrollBehavior();
   if(!window._netInit) {
     window._netInit = true;
-    window.addEventListener('online',  ()=>{ checkOffline(); autoSync(); });
+    window.addEventListener('online',  ()=>{ checkOffline(); dbSync('full'); flushActivity(); });
     window.addEventListener('offline', ()=>  checkOffline());
   }
 
@@ -992,8 +1267,8 @@ async function bootApp() {
     if(el2) el2.value = gsUrl;
     initGsUrlDisplay(gsUrl);
     loadOpenAIKey();
-    if(gsUrl) { await loadFromSheets(); await processRecurring(); }
-    else      { await processRecurring(); }
+    await dbSync('full');            // data utama dari database (Neon), bukan dari Sheets
+    await processRecurring();
   }, 300);
 }
 
@@ -1141,6 +1416,7 @@ const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','s
 let _navToken = 0;
 function goScreen(name) {
   closeDrawer();
+  if (name === 'settings' && typeof renderDbStatus === 'function') renderDbStatus();
   document.querySelector('.topbar')?.classList.remove('topbar-hidden');
 
   const fab = document.querySelector('.fab');
@@ -1360,7 +1636,7 @@ function deleteTx(id) {
   document.body.appendChild(div);
 }
 
-// ─── ✅ PERBAIKAN: confirmDeleteTx (CORS + JSON) ──────────────────────────
+// ─── Hapus transaksi (terkirim ke database otomatis lewat save) ─────────────────
 async function confirmDeleteTx(id) {
   const delTx = state.transactions.find(t => t && String(t.id) === String(id));
   state.transactions = state.transactions.filter(t => t && String(t.id) !== String(id));
@@ -1368,23 +1644,7 @@ async function confirmDeleteTx(id) {
   if (delTx) logActivity('tx_delete', delTx);
   document.getElementById('del-dialog')?.remove();
   renderAll();
-  showToast('Menghapus...');
-  const url = await getUserGsUrl();
-  if(url && navigator.onLine) {
-    try {
-      await fetch(url, {
-        method: 'POST',
-        mode: 'cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'delete_transaction', id: String(id) })
-      });
-      showToast('Transaksi dihapus & tersinkron ✓');
-    } catch(e) {
-      showToast('Dihapus lokal — sync gagal: ' + e.message);
-    }
-  } else {
-    showToast('Dihapus lokal — akan sync saat online');
-  }
+  showToast(navigator.onLine ? 'Transaksi dihapus' : 'Dihapus — akan terkirim ke database saat online');
 }
 
 function renderHomeTx() {
@@ -1767,7 +2027,7 @@ async function confirmEditBudget(i) {
   renderBudgets();
   showToast('Budget diperbarui — menyinkron...');
   await syncBudgetsToSheets();
-  showToast('✓ Budget tersinkron ke Sheets');
+  showToast('✓ Budget tersimpan');
 }
 
 // ─── GOALS ─────────────────────────────────────────────────────────────────
@@ -2239,119 +2499,20 @@ async function saveTx() {
 
 // ─── ✅ PERBAIKAN: SYNC FUNCTIONS (CORS + BATCH) ──────────────────────────
 
-// Fungsi baru: Batch Sync ke Sheets (kirim semua pending sekaligus)
-async function batchSyncToSheets(transactions) {
-  const url = await getUserGsUrl();
-  if (!url) throw new Error('URL tidak diatur');
-  if (!transactions.length) return { count: 0 };
 
-  const response = await fetch(url, {
-    method: 'POST',
-    mode: 'cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({
-      action: 'batch_sync',
-      transactions: transactions.map(tx => ({
-        id: tx.id,
-        date: tx.date,
-        time: tx.time || '',
-        type: tx.type,
-        desc: tx.desc,
-        cat: tx.cat,
-        icon: tx.icon,
-        amount: tx.amount,
-        km: tx.km || '',
-        svc: tx.svc || ''
-      }))
-    })
-  });
+// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
+async function syncSingleTx() {}
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`HTTP ${response.status}: ${errText}`);
-  }
-
-  const result = await response.json();
-  if (result.status !== 'ok') {
-    throw new Error(result.message || 'Gagal batch sync');
-  }
-  return result;
-}
-
-// ✅ syncSingleTx (CORS + JSON)
-async function syncSingleTx(tx, isEdit = false) {
-  const url = await getUserGsUrl();
-  if (!url) return;
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: isEdit ? 'update_transaction' : 'add_transaction',
-        id: tx.id,
-        type: tx.type,
-        desc: tx.desc,
-        cat: tx.cat,
-        icon: tx.icon,
-        amount: tx.amount,
-        date: tx.date,
-        time: tx.time || '',
-        km: tx.km || '',
-        svc: tx.svc || ''
-      })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`HTTP ${response.status}: ${errText}`);
-    }
-
-    const result = await response.json();
-    if (result.status === 'ok') {
-      markSynced(tx.id);
-      updateSyncUI();
-      showToast(isEdit ? '✓ Tersinkron' : '↑ Tersinkron ke Google Sheet');
-    } else {
-      throw new Error(result.message || 'Gagal sync');
-    }
-  } catch (e) {
-    console.warn('Sync single error:', e.message);
-    showToast('⚠️ Sync gagal: ' + e.message);
-    throw e;
-  }
-}
-
-// ✅ manualSync (pakai BATCH)
+// Tombol sinkron di atas / Pengaturan: sinkron dengan database
 async function manualSync() {
-  const url = await getUserGsUrl();
-  if (!url) { showToast('Belum ada URL Script di Pengaturan'); return; }
   if (!navigator.onLine) { showToast('Tidak ada koneksi'); return; }
-
-  const pending = state.transactions.filter(t => t && !t.synced);
-  if (!pending.length) { showToast('Semua data sudah tersinkron'); return; }
-
-  showToast(`⏳ Sync ${pending.length} data...`);
-  updateSyncUI('syncing');
-
-  try {
-    const result = await batchSyncToSheets(pending);
-
-    // Tandai semua sebagai synced
-    pending.forEach(t => markSynced(t.id, true));   // simpan sekali saja di bawah, bukan N kali
-    save();
-    renderAll();
-    updateSyncUI('online');
-    showToast(`✓ ${pending.length} data tersinkron`);
-  } catch (e) {
-    showToast('⚠️ Sync gagal: ' + e.message);
-    updateSyncUI('offline');
-  }
+  showToast('⏳ Sinkron dengan database...');
+  await dbSync('full');
+  showToast(dbStatus.state === 'error' ? '⚠️ Sinkron gagal: ' + dbStatus.err : '✓ Tersinkron dengan database');
 }
 
 function markSynced(id, skipSave){const tx=state.transactions.find(t=>t && t.id===id);if(tx){tx.synced=true;if(!skipSave)save();}}
-async function autoSync(){if(state.transactions.filter(t=>t && !t.synced).length>0)await manualSync();}
+async function autoSync(){ await dbSync('full'); }
 
 function dedupTransaksi(txs) {
   if(!txs) return [];
@@ -2364,56 +2525,37 @@ function dedupTransaksi(txs) {
   });
 }
 
-// ✅ loadFromSheets (sudah pakai default CORS)
+// Impor dari Google Sheets: hanya MENAMBAH transaksi yang belum ada di aplikasi (untuk memindahkan data lama).
+// Tidak menimpa dan tidak menghapus apa pun. Data utama tetap di database.
 async function loadFromSheets() {
   const url = await getUserGsUrl();
-  if (!url || !navigator.onLine) return;
-  showToast('☁️ Memuat data dari Sheets...');
-  updateSyncUI('syncing');
+  if (!url) { showToast('Isi dulu URL Google Apps Script di Pengaturan'); return; }
+  if (!navigator.onLine) { showToast('Tidak ada koneksi internet'); return; }
+  showToast('☁️ Membaca Google Sheets...');
   try {
     const response = await fetch(url + '?action=get_all');
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
     const data = await response.json();
-
+    let added = 0;
     if (Array.isArray(data.transactions)) {
-      const sheetIds = new Set(data.transactions.map(t => t.id).filter(Boolean));
-      const localOnly = state.transactions.filter(t => t && !t.synced && !sheetIds.has(t.id));
-
-      const localById = new Map(state.transactions.filter(Boolean).map(t => [String(t.id), t]));
-      const sanitized = data.transactions.map(t => {
-        const rawTime = String(t.time || '');
-        const cleanTime = rawTime.match(/\d{2}:\d{2}/)
-          ? rawTime.match(/\d{2}:\d{2}/)[0]
-          : '';
-        return {
-          ...t,
-          date:   sanitizeDate(t.date),
-          time:   cleanTime,
-          amount: Number(t.amount) || 0,
-          synced: true,
-          ...(() => {   // km/svc dari Sheet; kalau kolom belum ada di GAS lama, pakai yang tersimpan di perangkat
-            const loc = localById.get(String(t.id)) || {};
-            const km = Number(t.km) || loc.km || 0;
-            const svc = t.svc || loc.svc || '';
-            return { ...(km ? {km} : {}), ...(svc ? {svc} : {}) };
-          })()
-        };
+      const have = new Set(state.transactions.filter(Boolean).map(t => String(t.id)));
+      const add = [];
+      data.transactions.forEach(t => {
+        if (!t || !t.id || have.has(String(t.id))) return;
+        const m = String(t.time || '').match(/\d{2}:\d{2}/);
+        const km = Number(t.km) || 0;
+        add.push({ ...t, date: sanitizeDate(t.date), time: m ? m[0] : '', amount: Number(t.amount) || 0, synced: false,
+          ...(km ? { km } : {}), ...(t.svc ? { svc: t.svc } : {}) });
       });
-
-      const merged = [...sanitized, ...localOnly];
-      state.transactions = dedupTransaksi(merged).sort((a,b) => b.date.localeCompare(a.date));
+      added = add.length;
+      if (added) state.transactions = dbSortTx(dedupTransaksi([...state.transactions, ...add]));
     }
-
-    if(Array.isArray(data.goals)     && data.goals.length     > 0) state.goals     = data.goals;
-    if(Array.isArray(data.budgets)   && data.budgets.length   > 0) state.budgets   = data.budgets;
-    if(Array.isArray(data.recurring) && data.recurring.length > 0) state.recurring = data.recurring;
-
-    save(); renderAll(); updateSyncUI('online');
-    syncPeriodPill();
-    showToast('✓ Data dimuat dari Sheets');
-  } catch(e) {
-    showToast('Gagal memuat dari Sheets: ' + e.message);
-    updateSyncUI('offline');
+    if (Array.isArray(data.goals) && data.goals.length && !state.goals.length) state.goals = data.goals;
+    if (Array.isArray(data.recurring) && data.recurring.length && !state.recurring.length) state.recurring = data.recurring;
+    save(); renderAll(); syncPeriodPill();
+    showToast(added ? '✓ ' + added.toLocaleString('id-ID') + ' transaksi ditambahkan dari Sheets' : 'Tidak ada transaksi baru di Sheets');
+  } catch (e) {
+    showToast('Gagal membaca Sheets: ' + e.message);
   }
 }
 
@@ -2439,35 +2581,11 @@ function sanitizeDate(raw) {
   return todayStr();
 }
 
-// ✅ syncGoalsToSheets (CORS + JSON)
-async function syncGoalsToSheets() {
-  const url=await getUserGsUrl(); if(!url) return;
-  try {
-    await fetch(url, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'save_all_goals', goals: state.goals })
-    });
-  } catch(e) {
-    console.warn('syncGoalsToSheets error:', e.message);
-  }
-}
+// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
+async function syncGoalsToSheets() {}
 
-// ✅ syncBudgetsToSheets (CORS + JSON)
-async function syncBudgetsToSheets() {
-  const url=await getUserGsUrl(); if(!url) return;
-  try {
-    await fetch(url, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'save_all_budgets', budgets: state.budgets })
-    });
-  } catch(e) {
-    console.warn('syncBudgetsToSheets error:', e.message);
-  }
-}
+// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
+async function syncBudgetsToSheets() {}
 
 // ✅ testConnection (CORS)
 async function testConnection() {
@@ -2508,6 +2626,7 @@ function updateSyncUI(status) {
   const label=document.getElementById('sidebar-sync-label');
   if(!navigator.onLine){dot?.setAttribute('class','sync-dot offline');if(label)label.textContent='Offline';}
   else if(status==='syncing'){dot?.setAttribute('class','sync-dot syncing');if(label)label.textContent='Sinkronisasi...';}
+  else if(status==='error'){dot?.setAttribute('class','sync-dot offline');if(label)label.textContent='Gagal sinkron';}
   else{dot?.setAttribute('class','sync-dot');if(label)label.textContent=pending>0?`${pending} pending`:'Tersinkron';}
   const banner=document.getElementById('sync-banner');
   if(banner){banner.classList.toggle('hidden',!(pending>0&&navigator.onLine));document.getElementById('sync-banner-txt').textContent=`${pending} data belum tersinkron ke Google Sheet.`;}
@@ -2515,6 +2634,7 @@ function updateSyncUI(status) {
   if(pl) pl.textContent=pending>0?`${pending} data belum tersinkron`:'Semua data sudah tersinkron';
   const pendingCountEl = document.getElementById('pending-count');
   if(pendingCountEl) pendingCountEl.textContent=pending;
+  if(typeof renderDbStatus==='function') renderDbStatus();
 }
 
 function checkOffline() {
@@ -3520,10 +3640,8 @@ async function clearData() {
 
   // Langkah 2: akibatnya (tombol dipindah posisinya)
   const risk = pending
-    ? '⚠️ ' + pending + ' transaksi BELUM tersinkron ke Google Sheets dan akan hilang selamanya.'
-    : hasSheets
-      ? 'Data di Google Sheets tidak ikut dihapus, dan bisa muncul lagi saat dimuat dari Sheets.'
-      : '⚠️ Google Sheets belum diatur, jadi tidak ada cadangan. Data ini tidak bisa dikembalikan.';
+    ? '⚠️ ' + pending + ' transaksi BELUM terkirim ke database dan akan hilang selamanya.'
+    : 'Transaksi ini juga akan terhapus dari database, jadi hilang di semua perangkat.' + (hasSheets ? '\nBackup di Google Sheets tidak ikut terhapus.' : '\n⚠️ Belum ada backup Google Sheets.');
   if(!await askConfirm({
     title: 'Yakin?',
     message: risk,
@@ -3539,8 +3657,10 @@ async function clearData() {
   })) return;
 
   logActivity('tx_delete', { id: 'all', desc: 'Semua transaksi', cat: '', date: todayStr() }, total + ' transaksi dihapus sekaligus');
+  window._dbAllowWipe = true;     // disengaja: izinkan penghapusan massal ke database
   state.transactions = []; save(); renderAll();
   showToast('✓ ' + total + ' transaksi dihapus');
+  dbSync('flush').finally(() => { window._dbAllowWipe = false; });
 }
 
 // ─── SCRIPT TEMPLATE ───────────────────────────────────────────────────────
@@ -3772,7 +3892,7 @@ function renderRecurring() {
       </div>
       <div class="recur-bar" onclick="event.stopPropagation()">
         <span class="recur-last">${r.lastRun ? ico('check') + 'Terakhir: ' + fmtTanggal(r.lastRun) : ico('hourglass') + 'Belum berjalan'}</span>
-        <button class="icon-btn sm" onclick="runRecurringNow(${i})" title="Jalankan & sync ke Sheets sekarang" aria-label="Jalankan sekarang">${ico('play')}</button>
+        <button class="icon-btn sm" onclick="runRecurringNow(${i})" title="Jalankan sekarang" aria-label="Jalankan sekarang">${ico('play')}</button>
         <button class="icon-btn sm danger" onclick="deleteRecurring(${i})" title="Hapus" aria-label="Hapus">${ico('trash-2')}</button>
         <button class="switch" role="switch" aria-checked="${r.active?'true':'false'}" aria-label="Aktif" onclick="toggleRecurring(${i})"></button>
       </div>
@@ -4210,37 +4330,8 @@ function closeScanModal() {
   document.getElementById('scan-file-gallery').value = '';
 }
 
-// ─── ✅ PERBAIKAN: syncRecurringToSheets (CORS + JSON) ──────────────────
-async function syncRecurringToSheets() {
-  if(!navigator.onLine) return;
-  const url = await getUserGsUrl();
-  if(!url) return;
-
-  try {
-    await fetch(url, {
-      method: 'POST',
-      mode: 'cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'save_all_recurring',
-        recurring: (state.recurring || []).map(r => ({
-          id:       r.id,
-          desc:     r.desc,
-          amount:   r.amount,
-          cat:      r.cat,
-          type:     r.type,
-          freq:     r.freq,
-          interval: r.interval || 1,
-          day:      r.day,
-          active:   r.active,
-          lastRun:  r.lastRun || ''
-        }))
-      })
-    });
-  } catch(e) {
-    console.warn('syncRecurringToSheets error:', e.message);
-  }
-}
+// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
+async function syncRecurringToSheets() {}
 
 // ─── TOAST ─────────────────────────────────────────────────────────────────
 let _t;
