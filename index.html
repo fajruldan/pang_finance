@@ -1362,12 +1362,26 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 }
 @keyframes navIn { from { opacity: 0; transform: translate3d(-14px, 0, 0); } to { opacity: 1; transform: none; } }
 
+/* Tema & status sinkron ikut jadi item menu (bukan kotak terpisah) */
+.sidebar-item .sync-slot { display: inline-flex; align-items: center; justify-content: center; width: 20px; flex-shrink: 0; }
+.sidebar-item .sync-dot { margin: 0; }
+
+/* Ikon garis tiga -> X (animasi saat menu dibuka). Posisinya persis di atas tombol hamburger di bilah atas. */
+.burger { position: relative; display: block; width: 20px; height: 14px; }
+.burger i { position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: currentColor; transition: transform .32s var(--ease-out), opacity .2s; }
+.burger i:nth-child(1) { top: 0; }
+.burger i:nth-child(2) { top: 6px; }
+.burger i:nth-child(3) { top: 12px; }
+.sidebar.open .burger i:nth-child(1) { transform: translateY(6px) rotate(45deg); transition-delay: .06s; }
+.sidebar.open .burger i:nth-child(2) { transform: scaleX(.2); opacity: 0; transition-delay: .06s; }
+.sidebar.open .burger i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); transition-delay: .06s; }
+@media (prefers-reduced-motion: reduce) { .burger i { transition: none; } }
+
 /* Drawer HP: lebih ramping & rapat (sebelumnya lebar 86% layar dan terlalu banyak ruang kosong) */
 @media (max-width: 899.98px) {
   .sidebar { width: min(70vw, 252px); }
-  .sidebar-head { padding: 14px 8px 0 18px; }
-  .sidebar .sidebar-logo { font-size: 21px !important; }
-  .sidebar-label { padding: 10px 20px 2px; font-size: 10.5px; }
+  .sidebar-head { height: var(--topbar-h); padding: 0 8px; justify-content: flex-end; }
+  .sidebar .sidebar-head .sidebar-logo, .sidebar .sidebar-label { display: none !important; }
   .sidebar .sidebar-nav { padding: 4px 8px 8px !important; gap: 1px; }
   .sidebar .sidebar-item { min-height: 42px; gap: 12px; padding: 0 12px !important; border-radius: 12px; font-size: 15px; }
   .sidebar-item .ico { font-size: 20px; }
@@ -2021,7 +2035,7 @@ div[data-more] { border-top: 1px solid var(--border); }
   <nav class="sidebar" id="app-sidebar" aria-label="Navigasi utama">
     <div class="sidebar-head">
       <div class="sidebar-logo">x-<em>dape</em></div>
-      <button type="button" class="icon-btn sidebar-close" onclick="closeDrawer()" aria-label="Tutup menu"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <button type="button" class="icon-btn sidebar-close" onclick="closeDrawer()" aria-label="Tutup menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>
     </div>
     <div class="sidebar-label">Menu</div>
     <div class="sidebar-nav">
@@ -2034,16 +2048,8 @@ div[data-more] { border-top: 1px solid var(--border); }
       <button type="button" class="sidebar-item" id="snav-data" onclick="goScreen('data')"><svg class="ico" aria-hidden="true"><use href="#i-database"/></svg><span>Data</span></button>
       <button type="button" class="sidebar-item" id="snav-log" onclick="goScreen('log')"><svg class="ico" aria-hidden="true"><use href="#i-list-checks"/></svg><span>Log Aktivitas</span></button>
       <button type="button" class="sidebar-item" id="snav-settings" onclick="goScreen('settings')"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span>Pengaturan</span></button>
-    </div>
-    <div class="sidebar-foot">
-      <button type="button" class="sync-pill theme-pill" onclick="toggleTheme(event)">
-        <svg class="ico theme-ico" aria-hidden="true"><use href="#i-moon"/></svg>
-        <span class="theme-label">Dark</span>
-      </button>
-      <button type="button" class="sync-pill" onclick="manualSync()">
-        <div class="sync-dot" id="sidebar-sync-dot"></div>
-        <span id="sidebar-sync-label">Tersinkron</span>
-      </button>
+      <button type="button" class="sidebar-item theme-pill" onclick="toggleTheme(event)"><svg class="ico theme-ico" aria-hidden="true"><use href="#i-moon"/></svg><span class="theme-label">Dark</span></button>
+      <button type="button" class="sidebar-item sync-item" onclick="manualSync()"><span class="sync-slot"><span class="sync-dot" id="sidebar-sync-dot"></span></span><span id="sidebar-sync-label">Tersinkron</span></button>
     </div>
   </nav>
 
