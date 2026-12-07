@@ -490,12 +490,39 @@ function updateKmHint() {
   if (km > 0) s += km >= last.km ? ' · selisih +' + fmtKm(km - last.km) : ' · ⚠️ lebih kecil dari catatan sebelumnya';
   el.textContent = s;
 }
+function openServiceTx(svc) {
+  openModal();
+  const sel = document.getElementById('tx-cat');
+  const opt = sel && [...sel.options].find(o => o.value.includes(VEHICLE_CAT));
+  if (opt) sel.value = opt.value;
+  const sv = document.getElementById('tx-svc');
+  if (sv && svc) sv.value = svc;
+  onTxCatChange();
+  const d = document.getElementById('tx-desc');
+  if (d && !d.value && svc) d.value = svc;
+  document.getElementById('tx-vehicle')?.scrollIntoView({ block: 'nearest' });
+}
 function renderServiceHistory() {
   const box = document.getElementById('svc-history');
   if (!box) return;
   const list = state.transactions.filter(t => t && t.km > 0 && isVehicleCat(t.cat))
     .sort((a, b) => b.km - a.km || (b.date || '').localeCompare(a.date || ''));
-  if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const head = '<div class="svc-head"><div class="svc-title">🔧 Servis Kendaraan</div>' +
+    '<button type="button" class="svc-add" onclick="openServiceTx(\'Ganti Oli\')">＋ Catat Ganti Oli</button></div>';
+  if (!list.length) {
+    box.style.display = '';
+    box.innerHTML = head + '<div class="svc-empty">Belum ada catatan servis. Tekan <b>＋ Catat Ganti Oli</b>, isi biaya, lalu isi kolom <b>kilometer saat servis</b>. Setelah itu KM terakhir tiap jenis servis tampil di sini.</div>';
+    return;
+  }
+  // ringkasan: KM terakhir tiap jenis servis
+  const lastBy = {};
+  list.forEach(t => { const k = t.svc || 'Servis'; if (!lastBy[k] || t.km > lastBy[k].km) lastBy[k] = t; });
+  const maxKm = list[0].km;
+  const chips = Object.keys(lastBy).sort((x, y) => lastBy[y].km - lastBy[x].km).map(k => {
+    const t = lastBy[k], since = maxKm - t.km;
+    return '<div class="svc-chip"><span class="svc-chip-n">' + _esc(k) + '</span><b>' + fmtKm(t.km) + '</b>' +
+      '<span class="svc-chip-d">' + (t.date ? fmtTanggal(t.date) : '') + (since > 0 ? ' · ' + fmtKm(since) + ' lalu' : '') + '</span></div>';
+  }).join('');
   const rows = list.slice(0, 30).map(t => {
     const prev = list.find(x => x !== t && (x.svc || '') === (t.svc || '') && x.km < t.km);
     const delta = prev ? '+' + fmtKm(t.km - prev.km) + ' dari ' + (t.svc || 'servis').toLowerCase() + ' sebelumnya' : 'Catatan pertama';
@@ -503,7 +530,8 @@ function renderServiceHistory() {
       '</b><span>' + (t.date ? fmtTanggal(t.date) : '') + ' · ' + _esc(t.desc || '') + '</span><span class="svc-delta">' + delta + '</span></div></div>';
   }).join('');
   box.style.display = '';
-  box.innerHTML = '<details><summary>🔧 Riwayat Servis Kendaraan <span>' + list.length + ' catatan</span></summary>' + rows + '</details>';
+  box.innerHTML = head + '<div class="svc-chips">' + chips + '</div>' +
+    '<details><summary>Semua catatan <span>' + list.length + '</span></summary>' + rows + '</details>';
 }
 
 
