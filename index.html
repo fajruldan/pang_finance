@@ -222,13 +222,13 @@ body::before {
 #auth-transition.warning .ico-logout { display: block; }
 
 .ico-check svg { stroke: #22c55e; stroke-width: 2.6; }
-#auth-transition.show.success .ico-check { animation: ico-pop .5s cubic-bezier(.34,1.56,.64,1) .1s backwards; }
-#auth-transition.show.success .ico-check path { animation: ico-draw .5s cubic-bezier(.65,0,.35,1) .25s forwards; }
+#auth-transition.show.success .ico-check { animation: ico-pop .5s cubic-bezier(.34,1.56,.64,1) .35s backwards; }
+#auth-transition.show.success .ico-check path { animation: ico-draw .5s cubic-bezier(.65,0,.35,1) .5s forwards; }
 
 .ico-logout svg { stroke: #ef4444; stroke-width: 1.9; }
-#auth-transition.show.warning .ico-logout .door  { animation: ico-draw .45s cubic-bezier(.65,0,.35,1) .1s forwards; }
-#auth-transition.show.warning .ico-logout .arrow path { animation: ico-draw .35s cubic-bezier(.65,0,.35,1) .45s forwards; }
-#auth-transition.show.warning .ico-logout .arrow { animation: ico-exit .5s cubic-bezier(.5,0,.75,.4) .95s forwards; }
+#auth-transition.show.warning .ico-logout .door  { animation: ico-draw .45s cubic-bezier(.65,0,.35,1) .35s forwards; }
+#auth-transition.show.warning .ico-logout .arrow path { animation: ico-draw .35s cubic-bezier(.65,0,.35,1) .7s forwards; }
+#auth-transition.show.warning .ico-logout .arrow { animation: ico-exit .5s cubic-bezier(.5,0,.75,.4) 1.2s forwards; }
 @keyframes ico-draw { to { stroke-dashoffset: 0; } }
 @keyframes ico-pop  { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
 @keyframes ico-exit { to { transform: translateX(7px); opacity: 0; } }
@@ -1910,12 +1910,12 @@ div[data-more] { border-top: 1px solid var(--border); }
         const username = user.username || '';
         showAuthTransition({ text: `Selamat datang, ${username}`, success: true });
 
-        // Setelah ~1.4s, fade out transition + reveal app
+        // Tunggu animasi centang selesai (±1 detik) + jeda sebentar, baru masuk ke app
         setTimeout(() => {
           showAppNow();
           // overlay fade out bareng app fade in (agak sedikit telat biar smooth)
           setTimeout(() => hideAuthTransition(), 100);
-        }, 1000);
+        }, 1700);
       }
     }
 
