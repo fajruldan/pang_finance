@@ -2,7 +2,7 @@
 // Tabel dibuat otomatis saat pertama dipakai. Log TIDAK PERNAH menggagalkan login / simpan transaksi.
 const { getSql } = require('./db');
 
-const RETENTION_YEARS = 5;
+const RETENTION_YEARS = 1;   // log lebih tua dari ini dihapus otomatis
 const LOGIN_KINDS = ['login', 'login_gagal', 'terkunci', 'logout'];
 const TX_KINDS = ['tx_add', 'tx_edit', 'tx_delete'];
 
@@ -30,6 +30,7 @@ function ensureTable(sql) {
         )`;
       await sql`CREATE INDEX IF NOT EXISTS activity_log_user_time ON activity_log (user_id, created_at DESC)`;
       await sql`CREATE UNIQUE INDEX IF NOT EXISTS activity_log_user_ckey ON activity_log (user_id, ckey)`;
+      try { await prune(sql); } catch (e) { console.error('activity prune error:', e && e.message); }   // bersihkan yang kedaluwarsa
     })().catch((e) => { _ready = null; throw e; });
   }
   return _ready;
@@ -75,4 +76,4 @@ async function logEvent(req, ev) {
   }
 }
 
-module.exports = { ensureTable, logEvent, deviceOf, ipOf, clip, LOGIN_KINDS, TX_KINDS };
+module.exports = { ensureTable, logEvent, RETENTION_YEARS, deviceOf, ipOf, clip, LOGIN_KINDS, TX_KINDS };
