@@ -1143,7 +1143,15 @@ function doLogout() {
   const app = document.getElementById('app');
   app.classList.remove('zooming-in');
   app.classList.add('zooming-out');
-  if (window._authLogout) window._authLogout();   // halaman login tampil langsung; server dihubungi di latar belakang
+  // Animasi pintu merah tetap tampil, tapi halaman login sudah siap di baliknya (tidak lagi menunggu server),
+  // jadi begitu animasi selesai langsung terlihat form login, tanpa layar kosong.
+  if (window._authLogout) window._authLogout();
+  setTimeout(() => {
+    if (window._showAuthTransition) window._showAuthTransition({ text: 'Sampai jumpa kembali', warning: true });
+  }, 200);
+  setTimeout(() => {      // animasi pintu selesai (±1,7 dtk setelah muncul) + jeda sebentar, baru tampil halaman login
+    if (window._hideAuthTransition) window._hideAuthTransition();
+  }, 2350);
 }
 
 function unlockApp() {
