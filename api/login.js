@@ -2,6 +2,7 @@ const { getSql } = require('./lib/db');
 const { verifyPassword, verifyDummy } = require('./lib/password');
 const { startSession } = require('./lib/session');
 const { send, fail, readJson, guard } = require('./lib/http');
+const { logEvent } = require('./lib/activitylog');
 
 const MAX_ATTEMPTS = 5;          // salah password berturut-turut
 const LOCK_MINUTES = 15;         // lama dikunci
@@ -40,12 +41,17 @@ module.exports = async (req, res) => {
                                  THEN now() + make_interval(mins => ${LOCK_MINUTES}) ELSE locked_until END
         WHERE id = ${user.id}
         RETURNING (locked_until IS NOT NULL AND locked_until > now()) AS locked`;
-      if (r[0] && r[0].locked) return fail(res, 429, 'too-many-requests', 'Terlalu banyak percobaan, coba lagi nanti');
+      const nowLocked = !!(r[0] && r[0].locked);
+      // percobaan saat akun sudah terkunci tidak dicatat lagi (supaya log tidak bisa dibanjiri)
+      await logEvent(req, { userId: user.id, username: user.username, kind: nowLocked ? 'terkunci' : 'login_gagal',
+                            note: nowLocked ? 'Akun dikunci ' + LOCK_MINUTES + ' menit' : null });
+      if (nowLocked) return fail(res, 429, 'too-many-requests', 'Terlalu banyak percobaan, coba lagi nanti');
       return fail(res, 401, 'invalid-credentials', 'Username atau password salah');
     }
 
     await sql`UPDATE app_users SET failed_attempts = 0, locked_until = NULL WHERE id = ${user.id}`;
     startSession(req, res, user);
+    await logEvent(req, { userId: user.id, username: user.username, kind: 'login' });
     return send(res, 200, { user: { id: user.id, username: user.username } });
   } catch (e) {
     console.error('login error:', e);
