@@ -1770,9 +1770,10 @@ div[data-more] { border-top: 1px solid var(--border); }
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (!res.ok) {
-        const err = new Error((data && data.message) || 'Terjadi kesalahan');
+        const err = new Error((data && data.message) || 'Terjadi kesalahan (kode ' + res.status + ')');
         err.code = (data && data.code) || 'server-error';
         err.status = res.status;
+        err.noBody = !data;
         // sesi berakhir (mis. password diganti di perangkat lain) -> kembali ke halaman login
         if (res.status === 401 && window._userId && path !== 'login' && path !== 'me') { cacheUser(null); handleAuthChange(null); }
         throw err;
