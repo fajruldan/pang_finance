@@ -1707,6 +1707,7 @@ div[data-more] { border-top: 1px solid var(--border); }
 .cat-item.sel { font-weight: 600; }
 .cat-item.active, .cat-item:active { background: var(--raised); }
 @media (hover: hover) { .cat-item:hover { background: var(--raised); } }
+.cat-hint { padding: 8px 14px 4px; font-size: 12px; color: var(--muted); }
 .cat-empty { padding: 14px; font-size: 14px; color: var(--muted); text-align: center; }
 
 /* 16. Riwayat aktivitas */
@@ -2491,10 +2492,6 @@ div[data-more] { border-top: 1px solid var(--border); }
       <input type="hidden" id="tx-amount"/>
     </div>
     <div class="form-group">
-      <label class="form-label">Keterangan</label>
-      <textarea class="form-input" id="tx-desc" placeholder="Nama transaksi..." rows="3" style="resize:none;line-height:1.5;"></textarea>
-    </div>
-    <div class="form-group">
       <label class="form-label">Kategori</label>
       <select class="form-input" id="tx-cat" onchange="onTxCatChange()"></select>
     </div>
@@ -2504,6 +2501,10 @@ div[data-more] { border-top: 1px solid var(--border); }
       <select class="form-input" id="tx-svc" onchange="updateKmHint()"><option value="">Bukan servis (bensin, parkir, dll)</option><option>Ganti Oli</option><option>Servis Rutin</option><option>Ganti Ban</option><option>Ganti Aki</option><option>Rem</option><option>Rantai / V-Belt</option><option>Cuci</option><option>Pajak / STNK</option><option>Lainnya</option></select>
       <input class="form-input" id="tx-km" inputmode="numeric" autocomplete="off" placeholder="Kilometer saat servis (mis. 12.500)" oninput="fmtKmInput(this)" style="margin-top:8px;"/>
       <div id="tx-km-hint" style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4;"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Keterangan</label>
+      <textarea class="form-input" id="tx-desc" placeholder="Nama transaksi..." rows="3" style="resize:none;line-height:1.5;"></textarea>
     </div>
     <div class="form-group">
       <label class="form-label">Tanggal</label>
