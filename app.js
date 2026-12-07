@@ -587,8 +587,8 @@ function txDiffNote(o, n) {
   return d.join(' · ').slice(0, 190) || 'Tanpa perubahan data';
 }
 
-// ── tampilan Riwayat Aktivitas (Pengaturan) ──
-let actFilter = 'all', actBefore = null, actLoading = false;
+// ── tab Log Aktivitas ──
+let actFilter = 'all', actBefore = null, actLoading = false, actQuery = '', _actSearchT = null;
 function actWhen(iso) {
   const d = new Date(iso);
   if (isNaN(d)) return '';
@@ -617,18 +617,19 @@ function actRowHTML(l) {
 }
 function setActFilter(f) {
   actFilter = f;
-  document.querySelectorAll('#act-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  document.querySelectorAll('#act-tabs .filter-pill').forEach(b => b.classList.toggle('active', b.dataset.f === f));
   loadActivity(true);
 }
+function onLogSearch() {
+  clearTimeout(_actSearchT);
+  _actSearchT = setTimeout(() => { actQuery = (document.getElementById('log-search')?.value || '').trim(); loadActivity(true); }, 350);
+}
 async function openActivityLog() {
-  document.getElementById('act-overlay').classList.add('open');
-  actFilter = 'all';
-  document.querySelectorAll('#act-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === 'all'));
   await flushActivity();
   loadActivity(true);
 }
 async function loadActivity(reset) {
-  if (actLoading) return;
+  if (actLoading) { if (reset) setTimeout(() => loadActivity(true), 150); return; }
   const box = document.getElementById('act-list'), more = document.getElementById('act-more'), pend = document.getElementById('act-pending');
   if (!box) return;
   actLoading = true;
@@ -637,9 +638,9 @@ async function loadActivity(reset) {
   pend.style.display = nq ? '' : 'none';
   pend.textContent = nq ? nq + ' catatan menunggu koneksi, akan dikirim otomatis saat online' : '';
   try {
-    const d = await window._authApi('activity?filter=' + actFilter + '&limit=30' + (actBefore ? '&before=' + actBefore : ''));
+    const d = await window._authApi('activity?filter=' + actFilter + '&limit=30' + (actQuery ? '&q=' + encodeURIComponent(actQuery) : '') + (actBefore ? '&before=' + actBefore : ''));
     if (reset) box.innerHTML = '';
-    if (!d.logs.length && reset) box.innerHTML = '<div class="act-empty">Belum ada aktivitas tercatat</div>';
+    if (!d.logs.length && reset) box.innerHTML = '<div class="act-empty">' + (actQuery ? 'Tidak ada hasil untuk “' + _esc(actQuery) + '”' : 'Belum ada aktivitas tercatat') + '</div>';
     box.insertAdjacentHTML('beforeend', d.logs.map(actRowHTML).join(''));
     if (d.logs.length) actBefore = d.logs[d.logs.length - 1].id;
     more.style.display = d.hasMore ? '' : 'none';
@@ -1118,7 +1119,7 @@ function closeDrawer() {
 })();
 
 // ─── NAV ───────────────────────────────────────────────────────────────────
-const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','settings']);
+const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings']);
 
 let _navToken = 0;
 function goScreen(name) {
@@ -1140,7 +1141,7 @@ function goScreen(name) {
   const target = document.getElementById('screen-'+name);
   if(target) target.classList.add('active');
 
-  ['home','recap','history','budget','goals','recurring','data','settings'].forEach(n => {
+  ['home','recap','history','budget','goals','recurring','data','log','settings'].forEach(n => {
     document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
     document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
   });
@@ -1157,6 +1158,7 @@ function goScreen(name) {
     if(name==='recap')     { initDonutChart(); renderRecap(); }   // renderRecap sudah memanggil buildRecapSelectors
     if(name==='history')   { if(historyDateAuto) applyHistoryMonthDefault(); renderHistory(); }
     if(name==='recurring') renderRecurring();
+    if(name==='log')       openActivityLog();
     try { localStorage.setItem('xdape_last_screen', name); } catch(e) {}
   }, 0));
 }
@@ -4288,7 +4290,7 @@ document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
 // ─── TAB & MODAL INPUT: TETAP DI TEMPAT (setelah simpan & setelah refresh) ──
 const LAST_SCREEN_KEY = 'xdape_last_screen';
 const TX_DRAFT_KEY    = 'xdape_tx_modal_draft';
-const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','settings'];
+const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings'];
 
 function getActiveScreenName() {
   const a = document.querySelector('.screen.active');
