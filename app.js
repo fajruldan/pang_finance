@@ -30,7 +30,7 @@ const CHART_CDN = 'https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js
 function onChartReady() {
   applyChartDefaults();
   try {
-    if (typeof initCharts === 'function' && typeof mainChart !== 'undefined' && !mainChart) initCharts();
+    if (window._chartsWanted && !mainChart) initCharts();   // hanya kalau aplikasi sudah tampil (bootApp sudah jalan)
     if (typeof applyChartTheme === 'function') applyChartTheme();
     if (typeof renderAll === 'function') renderAll();
     if (typeof isScreenActive === 'function' && isScreenActive('recap') && typeof initDonutChart === 'function') { initDonutChart(); if (typeof renderRecap === 'function') renderRecap(); }
@@ -959,6 +959,7 @@ async function bootApp() {
   initGsUrlDisplay(localGs);
 
   updateUserInfo();
+  window._chartsWanted = true;
   initCharts();
   renderAll();
   renderRecurring();
@@ -1451,6 +1452,8 @@ const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:cs
 function initCharts() {
   const chartEl = document.getElementById('main-chart');
   if(!chartEl || typeof Chart === 'undefined') return;
+  window._chartsWanted = true;   // bootApp sudah meminta grafik: kalau Chart.js baru siap nanti, onChartReady yang membuatnya
+  if(mainChart) return;          // jangan dobel di kanvas yang sama
   const ctx = chartEl.getContext('2d');
   const d = getChartData('week');
   mainChart = new Chart(ctx, {
