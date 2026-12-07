@@ -444,7 +444,21 @@ function enhanceCatPicker(id) {
     list.scrollTop = 0;
     const cur = list.querySelector('.cat-item.sel'); if (cur) list.scrollTop = Math.max(0, cur.offsetTop - list.offsetTop - 70);
   };
-  inp.addEventListener('focus', () => { inp.select(); open(); setTimeout(() => wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 250); });
+  // Daftar dibuat selega mungkin: kolom dinaikkan ke dekat atas jendela, tinggi daftar mengisi sisa layar (di atas keyboard HP)
+  const fit = () => {
+    if (list.style.display === 'none') return;
+    const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight, top0 = vv ? vv.offsetTop : 0;
+    const scroller = wrap.closest('.modal');
+    if (scroller) {
+      const r = wrap.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
+      const want = Math.max(top0, sr.top) + 10;
+      scroller.scrollTop += r.top - want;
+    } else wrap.scrollIntoView({ block: 'start' });
+    const room = top0 + vh - inp.getBoundingClientRect().bottom - 14;
+    list.style.maxHeight = Math.max(220, Math.min(room, 560)) + 'px';
+  };
+  inp.addEventListener('focus', () => { inp.select(); open(); fit(); setTimeout(fit, 120); setTimeout(fit, 380); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.activeElement === inp) fit(); });
   inp.addEventListener('input', () => { inp.dataset.q = inp.value; render(); list.scrollTop = 0; });
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); mark(); list.querySelector('.cat-item.active')?.scrollIntoView({ block: 'nearest' }); }
