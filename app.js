@@ -439,6 +439,7 @@ function toggleInvest(el) {
   investOn = !investOn;
   try { localStorage.setItem(userStorageKey(INV_KEY), investOn ? '1' : '0'); } catch(e) {}
   populateCatSelects();
+  setTimeout(flushActivity, 3000);
   showToast(investOn ? 'Fitur investasi dinyalakan' : 'Fitur investasi dimatikan');
 }
 
@@ -540,6 +541,113 @@ const load = () => {
     state = {...state, ...parsed};
   }
 };
+
+
+// ─── LOG AKTIVITAS (siapa, transaksi apa, kapan) ───────────────────────────
+// Dicatat ke database (Neon) lewat /api/activity. Kalau sedang offline, antre dulu di perangkat
+// lalu dikirim otomatis begitu online lagi. Login/logout dicatat langsung oleh server.
+const ACT_Q_KEY = 'xdape_actq';
+const actQueue = () => { try { return JSON.parse(localStorage.getItem(userStorageKey(ACT_Q_KEY)) || '[]'); } catch(e) { return []; } };
+const actSaveQ = q => { try { localStorage.setItem(userStorageKey(ACT_Q_KEY), JSON.stringify(q.slice(-500))); } catch(e) {} };
+let _actFlushing = false;
+function logActivity(kind, tx, note) {
+  try {
+    if (!tx || !window._userId) return;
+    const q = actQueue();
+    q.push({ ckey: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random()), kind, at: new Date().toISOString(),
+      txType: tx.type, amount: tx.amount, cat: tx.cat, desc: tx.desc, date: tx.date, txId: String(tx.id), note: note || undefined });
+    actSaveQ(q);
+    flushActivity();
+  } catch(e) {}
+}
+async function flushActivity() {
+  if (_actFlushing || !navigator.onLine || !window._authApi || !window._userId) return;
+  _actFlushing = true;
+  try {
+    for (let guard = 0; guard < 20; guard++) {
+      const q = actQueue();
+      if (!q.length) break;
+      const batch = q.slice(0, 50);
+      await window._authApi('activity', 'POST', { events: batch });
+      const sent = new Set(batch.map(e => e.ckey));
+      actSaveQ(actQueue().filter(e => !sent.has(e.ckey)));
+    }
+  } catch(e) { /* coba lagi nanti */ }
+  finally { _actFlushing = false; }
+}
+window.addEventListener('online', () => setTimeout(flushActivity, 500));
+function txDiffNote(o, n) {
+  const d = [];
+  if (o.amount !== n.amount) d.push('Jumlah: ' + fmt(o.amount) + ' → ' + fmt(n.amount));
+  if (o.type !== n.type) d.push('Jenis: ' + (o.type === 'income' ? 'Pemasukan' : 'Pengeluaran') + ' → ' + (n.type === 'income' ? 'Pemasukan' : 'Pengeluaran'));
+  if (o.cat !== n.cat) d.push('Kategori: ' + o.cat + ' → ' + n.cat);
+  if (o.desc !== n.desc) d.push('Keterangan: ' + (o.desc || '-') + ' → ' + (n.desc || '-'));
+  if (o.date !== n.date) d.push('Tanggal: ' + o.date + ' → ' + n.date);
+  if ((o.km || 0) !== (n.km || 0)) d.push('KM: ' + (o.km || '-') + ' → ' + (n.km || '-'));
+  return d.join(' · ').slice(0, 190) || 'Tanpa perubahan data';
+}
+
+// ── tampilan Riwayat Aktivitas (Pengaturan) ──
+let actFilter = 'all', actBefore = null, actLoading = false;
+function actWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const p = n => String(n).padStart(2, '0');
+  return fmtTanggal(d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) + ' · ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function actRowHTML(l) {
+  const who = l.by ? '<b>' + _esc(l.by) + '</b>' : 'Akun';
+  const dev = [l.device, l.ip].filter(Boolean).map(_esc).join(' · ');
+  const when = actWhen(l.at);
+  if (l.kind.startsWith('tx_')) {
+    const chip = { tx_add: 'Ditambah', tx_edit: 'Diubah', tx_delete: 'Dihapus' }[l.kind];
+    const inc = l.txType === 'income';
+    const amt = l.amount == null || l.amount === 0 && !l.txType ? '' :
+      '<div class="act-amt ' + (inc ? 'in' : 'out') + (l.kind === 'tx_delete' ? ' del' : '') + '">' + (inc ? '+' : '−') + fmt(l.amount) + '</div>';
+    return '<div class="act-row"><div class="act-main"><div class="act-top"><span class="act-title">' + _esc(l.desc || 'Transaksi') + '</span>' + amt + '</div>' +
+      '<div class="act-sub">' + _esc(l.cat || '') + (l.date ? ' · tgl transaksi ' + fmtTanggal(l.date) : '') + '</div>' +
+      (l.note ? '<div class="act-note">' + _esc(l.note) + '</div>' : '') +
+      '<div class="act-meta"><span class="act-chip ' + l.kind + '">' + chip + '</span> oleh ' + who + ' · ' + when + (dev ? '<br>' + dev : '') + '</div></div></div>';
+  }
+  const meta = { login: ['🔐', 'Login berhasil', ''], login_gagal: ['⚠️', 'Login gagal (password salah)', 'bad'],
+                 terkunci: ['🔒', 'Akun dikunci sementara', 'bad'], logout: ['🚪', 'Logout', ''] }[l.kind] || ['•', l.kind, ''];
+  return '<div class="act-row"><div class="act-main"><div class="act-top"><span class="act-title ' + meta[2] + '">' + meta[0] + ' ' + meta[1] + '</span></div>' +
+    (l.note ? '<div class="act-note">' + _esc(l.note) + '</div>' : '') +
+    '<div class="act-meta">' + who + ' · ' + when + (dev ? '<br>' + dev : '') + '</div></div></div>';
+}
+function setActFilter(f) {
+  actFilter = f;
+  document.querySelectorAll('#act-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  loadActivity(true);
+}
+async function openActivityLog() {
+  document.getElementById('act-overlay').classList.add('open');
+  actFilter = 'all';
+  document.querySelectorAll('#act-tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === 'all'));
+  await flushActivity();
+  loadActivity(true);
+}
+async function loadActivity(reset) {
+  if (actLoading) return;
+  const box = document.getElementById('act-list'), more = document.getElementById('act-more'), pend = document.getElementById('act-pending');
+  if (!box) return;
+  actLoading = true;
+  if (reset) { actBefore = null; box.innerHTML = '<div class="act-empty">Memuat…</div>'; more.style.display = 'none'; }
+  const nq = actQueue().length;
+  pend.style.display = nq ? '' : 'none';
+  pend.textContent = nq ? nq + ' catatan menunggu koneksi, akan dikirim otomatis saat online' : '';
+  try {
+    const d = await window._authApi('activity?filter=' + actFilter + '&limit=30' + (actBefore ? '&before=' + actBefore : ''));
+    if (reset) box.innerHTML = '';
+    if (!d.logs.length && reset) box.innerHTML = '<div class="act-empty">Belum ada aktivitas tercatat</div>';
+    box.insertAdjacentHTML('beforeend', d.logs.map(actRowHTML).join(''));
+    if (d.logs.length) actBefore = d.logs[d.logs.length - 1].id;
+    more.style.display = d.hasMore ? '' : 'none';
+  } catch(e) {
+    if (reset) box.innerHTML = '<div class="act-empty">' + _esc(e.code === 'network-error' ? 'Tidak ada koneksi internet' : (e.message || 'Gagal memuat')) + '</div>';
+    else showToast('Gagal memuat');
+  } finally { actLoading = false; }
+}
 
 // ─── AUTH ──────────────────────────────────────────────────────────────────
 function openChangeAccount() {
@@ -1235,8 +1343,10 @@ function deleteTx(id) {
 
 // ─── ✅ PERBAIKAN: confirmDeleteTx (CORS + JSON) ──────────────────────────
 async function confirmDeleteTx(id) {
+  const delTx = state.transactions.find(t => t && String(t.id) === String(id));
   state.transactions = state.transactions.filter(t => t && String(t.id) !== String(id));
   save();
+  if (delTx) logActivity('tx_delete', delTx);
   document.getElementById('del-dialog')?.remove();
   renderAll();
   showToast('Menghapus...');
@@ -2046,6 +2156,7 @@ async function commitTxDrafts() {
   }));
   created.forEach(tx=>state.transactions.unshift(tx));
   save();
+  created.forEach(tx=>logActivity('tx_add', tx));
   txDrafts=[];
   document.getElementById('tx-overlay').classList.remove('open');
   const amountInp=document.getElementById('tx-amount-input');
@@ -2087,8 +2198,10 @@ async function saveTx() {
       const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
       delete updated.km; delete updated.svc;
       Object.assign(updated, getVehicleFields(cat));
+      const diffNote = txDiffNote(state.transactions[idx], updated);
       state.transactions[idx] = updated;
       save();
+      logActivity('tx_edit', updated, diffNote);
       document.getElementById('tx-overlay').classList.remove('open');
       closeEditMode();
       renderAll();
@@ -3405,6 +3518,7 @@ async function clearData() {
     okText: 'Hapus', cancelText: 'Batal', danger: true, countdown: 3
   })) return;
 
+  logActivity('tx_delete', { id: 'all', desc: 'Semua transaksi', cat: '', date: todayStr() }, total + ' transaksi dihapus sekaligus');
   state.transactions = []; save(); renderAll();
   showToast('✓ ' + total + ' transaksi dihapus');
 }
@@ -3667,6 +3781,7 @@ async function runRecurringNow(i) {
   state.transactions.unshift(tx);
   state.recurring[i].lastRun = today;
   save();
+  logActivity('tx_add', tx, 'Dari transaksi terjadwal');
   renderAll();
   renderRecurring();
   showToast(`✓ "${r.desc}" ditambahkan`);
@@ -3739,6 +3854,7 @@ async function processRecurring() {
       state.transactions.unshift(tx);
       state.recurring[i].lastRun = today;
       newTxs.push(tx);
+      logActivity('tx_add', tx, 'Dari transaksi terjadwal');
       added++;
     }
   });
@@ -4056,6 +4172,7 @@ async function saveScanTx() {
 
   state.transactions.unshift(tx);
   save();
+  logActivity('tx_add', tx, 'Dari scan struk');
   document.getElementById('scan-overlay').classList.remove('open');
   renderAll();
   showToast('✓ Transaksi dari scan disimpan');
