@@ -1362,6 +1362,20 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 }
 @keyframes navIn { from { opacity: 0; transform: translate3d(-14px, 0, 0); } to { opacity: 1; transform: none; } }
 
+/* Drawer HP: lebih ramping & rapat (sebelumnya lebar 86% layar dan terlalu banyak ruang kosong) */
+@media (max-width: 899.98px) {
+  .sidebar { width: min(70vw, 252px); }
+  .sidebar-head { padding: 14px 8px 0 18px; }
+  .sidebar .sidebar-logo { font-size: 21px !important; }
+  .sidebar-label { padding: 10px 20px 2px; font-size: 10.5px; }
+  .sidebar .sidebar-nav { padding: 4px 8px 8px !important; gap: 1px; }
+  .sidebar .sidebar-item { min-height: 42px; gap: 12px; padding: 0 12px !important; border-radius: 12px; font-size: 15px; }
+  .sidebar-item .ico { font-size: 20px; }
+  .sidebar-item.active::before { left: -8px; top: 11px; bottom: 11px; }
+  .sidebar .sidebar-foot { padding: 8px 8px calc(10px + var(--safe-b)) !important; gap: 6px; }
+  .sidebar .sync-pill { min-height: 40px; padding: 0 12px; gap: 10px; border-radius: 12px; font-size: 13.5px; }
+}
+
 #drawer-backdrop {
   position: fixed; inset: 0; z-index: 300; background: var(--scrim);
   opacity: 0; visibility: hidden; pointer-events: none; touch-action: none;
@@ -1684,9 +1698,9 @@ div[data-more] { border-top: 1px solid var(--border); }
 /* 14. Riwayat servis kendaraan */
 
 /* 15. Pencarian kategori (ketik langsung) */
-.cat-picker { position: relative; }
+.cat-picker { position: relative; scroll-margin-top: 76px; }
 .cat-picker-input { padding-right: 13px; }
-.cat-list { margin-top: 6px; max-height: 232px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+.cat-list { margin-top: 6px; max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
 .cat-grp { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 8px 14px 4px; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .cat-item { padding: 12px 14px; font-size: 15px; color: var(--text); cursor: pointer; border-top: 1px solid transparent; }
