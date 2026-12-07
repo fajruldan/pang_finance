@@ -404,15 +404,16 @@ function enhanceCatPicker(id) {
   inp.type = 'text'; inp.className = 'form-input cat-picker-input';
   inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
   inp.setAttribute('enterkeyhint', 'done');
+  inp.setAttribute('inputmode', 'none');   // ketuk pertama: hanya buka daftar (keyboard HP tidak muncul)
   inp.placeholder = 'Ketik untuk cari kategori…';
   const list = document.createElement('div');
   list.className = 'cat-list'; list.style.display = 'none';
   wrap.append(inp, list);
   sel.insertAdjacentElement('afterend', wrap);
 
-  let items = [], active = 0;
+  let items = [], active = 0, armed = false, switching = false;
   const show = () => { inp.value = sel.value || ''; };
-  const close = () => { list.style.display = 'none'; show(); };
+  const close = () => { list.style.display = 'none'; inp.setAttribute('inputmode', 'none'); armed = false; show(); };
   const pick = v => {
     sel.value = v;
     sel.dispatchEvent(new Event('change', { bubbles: true }));
@@ -428,6 +429,7 @@ function enhanceCatPicker(id) {
         .sort((x, y) => x[0] - y[0]).forEach(x => addItem(x[1]));
       if (!items.length) html = '<div class="cat-empty">Kategori tidak ditemukan</div>';
     } else {
+      if (inp.getAttribute('inputmode') === 'none') html += '<div class="cat-hint">Ketuk kolom di atas sekali lagi untuk mengetik &amp; mencari</div>';
       [...sel.children].forEach(ch => {
         if (ch.tagName === 'OPTGROUP') { html += '<div class="cat-grp">' + _esc(ch.label) + '</div>'; [...ch.children].forEach(addItem); }
         else addItem(ch);
@@ -459,6 +461,16 @@ function enhanceCatPicker(id) {
   };
   inp.addEventListener('focus', () => { inp.select(); open(); fit(); setTimeout(fit, 120); setTimeout(fit, 380); });
   if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.activeElement === inp) fit(); });
+  // ketuk kedua pada kolom yang sama = mau mengetik: baru tampilkan keyboard
+  inp.addEventListener('mousedown', () => { armed = document.activeElement === inp && inp.getAttribute('inputmode') === 'none'; }, true);
+  inp.addEventListener('click', () => {
+    if (!armed) return;            // ketukan pertama (yang memfokuskan kolom) tidak memunculkan keyboard
+    armed = false;
+    switching = true;
+    inp.setAttribute('inputmode', 'text');
+    inp.blur(); inp.focus();
+    setTimeout(() => { switching = false; fit(); }, 300);
+  });
   inp.addEventListener('input', () => { inp.dataset.q = inp.value; render(); list.scrollTop = 0; });
   inp.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); mark(); list.querySelector('.cat-item.active')?.scrollIntoView({ block: 'nearest' }); }
@@ -466,7 +478,7 @@ function enhanceCatPicker(id) {
     else if (e.key === 'Enter') { e.preventDefault(); if (items.length) pick(items[inp.dataset.q ? active : Math.max(0, items.indexOf(sel.value))]); }
     else if (e.key === 'Escape') { inp.blur(); close(); }
   });
-  inp.addEventListener('blur', () => setTimeout(close, 120));
+  inp.addEventListener('blur', () => { if (switching) return; setTimeout(close, 120); });
   list.addEventListener('mousedown', e => e.preventDefault());   // jaga fokus input saat memilih
   list.addEventListener('click', e => { const it = e.target.closest('.cat-item'); if (it) pick(items[+it.dataset.i]); });
 
