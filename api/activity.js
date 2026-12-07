@@ -1,7 +1,18 @@
-const { getSql } = require('./lib/db');
-const { requireUser } = require('./lib/session');
-const { send, fail, readJson, guard } = require('./lib/http');
-const { ensureTable, logEvent, clip, LOGIN_KINDS, TX_KINDS } = require('./lib/activitylog');
+// Modul dimuat di dalam try: kalau ada file yang hilang / salah, halaman Log menampilkan alasannya
+// (bukan 500 kosong dari Vercel).
+let getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, loadErr = null;
+try {
+  ({ getSql } = require('./lib/db'));
+  ({ requireUser } = require('./lib/session'));
+  ({ send, fail, readJson, guard } = require('./lib/http'));
+  ({ ensureTable, logEvent, LOGIN_KINDS, TX_KINDS } = require('./lib/activitylog'));
+  for (const [n, f] of Object.entries({ getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent })) {
+    if (typeof f !== 'function') throw new Error('fungsi "' + n + '" tidak ditemukan (file di folder api/lib kemungkinan masih versi lama)');
+  }
+  if (!Array.isArray(LOGIN_KINDS) || !Array.isArray(TX_KINDS)) throw new Error('api/lib/activitylog.js masih versi lama');
+} catch (e) { loadErr = e; console.error('activity load error:', e); }
+
+const short = (e) => String((e && e.message) || e).split('\n')[0].slice(0, 160);
 
 const MAX_BATCH = 50;
 // kata yang bisa diketik untuk mencari jenis peristiwa (mis. "hapus", "login", "gagal")
@@ -22,6 +33,11 @@ function eventTime(at) {
 }
 
 module.exports = async (req, res) => {
+  if (loadErr) {
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({ code: 'load-failed', message: 'Gagal memuat modul server: ' + short(loadErr) }));
+  }
   if (!guard(req, res, ['GET', 'POST'])) return;
   try {
     const user = await requireUser(req, res);
@@ -87,6 +103,6 @@ module.exports = async (req, res) => {
     return send(res, 200, { logs, hasMore });
   } catch (e) {
     console.error('activity error:', e);
-    return fail(res, 500, 'server-error', 'Server bermasalah, coba lagi');
+    return fail(res, 500, 'server-error', 'Server bermasalah: ' + short(e));
   }
 };
