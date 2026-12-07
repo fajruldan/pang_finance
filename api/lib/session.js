@@ -1,75 +1,71 @@
-// Sesi = cookie bertanda tangan HMAC (HttpOnly, SameSite=Lax). Tidak ada data sensitif di dalamnya.
-const crypto = require('crypto');
-const { getSql } = require('./db');
-const { fail } = require('./http');
+const { getSql } = require('./lib/db');
+const { requireUser } = require('./lib/session');
+const { send, fail, readJson, guard } = require('./lib/http');
+const { ensureTable, logEvent, clip, LOGIN_KINDS, TX_KINDS } = require('./lib/activitylog');
 
-const COOKIE = 'xdape_sess';
-const TTL_SECONDS = 60 * 60 * 24 * 30; // 30 hari
+const MAX_BATCH = 50;
+const DAY = 86400000;
 
-function secret() {
-  const s = process.env.SESSION_SECRET;
-  if (!s || s.length < 32) throw new Error('SESSION_SECRET belum diatur (minimal 32 karakter)');
-  return s;
+const isoDate = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : null);
+// waktu kejadian dari perangkat (transaksi yang dicatat saat offline): tidak boleh di masa depan / lebih dari 60 hari lalu
+function eventTime(at) {
+  const t = Date.parse(at);
+  const now = Date.now();
+  if (!isFinite(t) || t > now + 5 * 60000 || t < now - 60 * DAY) return new Date(now).toISOString();
+  return new Date(t).toISOString();
 }
 
-const hmac = (body) => crypto.createHmac('sha256', secret()).update(body).digest('base64url');
+module.exports = async (req, res) => {
+  if (!guard(req, res, ['GET', 'POST'])) return;
+  try {
+    const user = await requireUser(req, res);
+    if (!user) return;
+    const sql = getSql();
+    await ensureTable(sql);
 
-function sign(payload) {
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  return body + '.' + hmac(body);
-}
+    if (req.method === 'POST') {
+      const body = await readJson(req);
+      const events = body && Array.isArray(body.events) ? body.events.slice(0, MAX_BATCH) : null;
+      if (!events) return fail(res, 400, 'bad-request', 'Data tidak valid');
+      let saved = 0;
+      for (const e of events) {
+        if (!e || !TX_KINDS.includes(e.kind) || !e.ckey) continue;       // klien hanya boleh mencatat transaksi
+        const amount = Number(e.amount);
+        const ok = await logEvent(req, {
+          userId: user.id, username: user.username, kind: e.kind,
+          txType: e.txType === 'income' ? 'income' : e.txType === 'expense' ? 'expense' : null,
+          amount: isFinite(amount) ? amount : null,
+          cat: e.cat, desc: e.desc, date: isoDate(e.date), txId: e.txId, note: e.note,
+          ckey: e.ckey, at: eventTime(e.at)
+        });
+        if (ok) saved++;
+      }
+      return send(res, 200, { ok: true, saved, received: events.length });
+    }
 
-function verify(token) {
-  if (!token || typeof token !== 'string') return null;
-  const [body, sig] = token.split('.');
-  if (!body || !sig) return null;
-  const a = Buffer.from(sig), b = Buffer.from(hmac(body));
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  let p;
-  try { p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch (e) { return null; }
-  if (!p || !p.uid || !p.exp || p.exp < Math.floor(Date.now() / 1000)) return null;
-  return p;
-}
-
-function getCookie(req, name) {
-  const raw = String(req.headers.cookie || '');
-  for (const part of raw.split(';')) {
-    const i = part.indexOf('=');
-    if (i > -1 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+    // GET ?filter=all|login|tx &limit=50 &before=<id>
+    const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+    const limit = Math.min(Math.max(parseInt(q.limit, 10) || 50, 1), 200);
+    const before = parseInt(q.before, 10) || null;
+    const filter = q.filter === 'login' ? LOGIN_KINDS : q.filter === 'tx' ? TX_KINDS : null;
+    const uid = String(user.id);
+    const rows = await sql`
+      SELECT id, username, kind, tx_type, amount, cat, descr, to_char(tx_date, 'YYYY-MM-DD') AS tx_date, note, device, ip, created_at
+      FROM activity_log
+      WHERE user_id = ${uid}
+        AND (${before}::bigint IS NULL OR id < ${before}::bigint)
+        AND (${filter}::text[] IS NULL OR kind = ANY(${filter}::text[]))
+      ORDER BY id DESC
+      LIMIT ${limit + 1}`;
+    const hasMore = rows.length > limit;
+    const logs = rows.slice(0, limit).map((r) => ({
+      id: Number(r.id), kind: r.kind, by: r.username, txType: r.tx_type,
+      amount: r.amount == null ? null : Number(r.amount), cat: r.cat, desc: r.descr, date: r.tx_date,
+      note: r.note, device: r.device, ip: r.ip, at: new Date(r.created_at).toISOString()
+    }));
+    return send(res, 200, { logs, hasMore });
+  } catch (e) {
+    console.error('activity error:', e);
+    return fail(res, 500, 'server-error', 'Server bermasalah, coba lagi');
   }
-  return null;
-}
-
-function isSecure(req) {
-  return String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https' || process.env.VERCEL === '1';
-}
-
-function cookieString(req, value, maxAge) {
-  return `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` + (isSecure(req) ? '; Secure' : '');
-}
-
-function startSession(req, res, user) {
-  const token = sign({ uid: user.id, tv: user.token_version, exp: Math.floor(Date.now() / 1000) + TTL_SECONDS });
-  res.setHeader('Set-Cookie', cookieString(req, token, TTL_SECONDS));
-}
-
-function endSession(req, res) {
-  res.setHeader('Set-Cookie', cookieString(req, '', 0));
-}
-
-// Ambil user dari sesi. Kalau tidak valid: kirim 401 dan kembalikan null.
-async function requireUser(req, res) {
-  const payload = verify(getCookie(req, COOKIE));
-  if (!payload) { fail(res, 401, 'unauthenticated', 'Belum login'); return null; }
-  const sql = getSql();
-  const rows = await sql`SELECT id, username, doc, token_version, password_hash FROM app_users WHERE id = ${payload.uid}`;
-  const u = rows[0];
-  if (!u || u.token_version !== payload.tv) {
-    endSession(req, res);
-    fail(res, 401, 'unauthenticated', 'Sesi sudah tidak berlaku');
-    return null;
-  }
-  return u;
-}
-
-module.exports = { startSession, endSession, requireUser };
+};
