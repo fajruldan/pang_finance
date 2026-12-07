@@ -149,21 +149,19 @@ body::before {
 #pin-screen.visible .pin-logo    { opacity: 1; transform: translateY(0); transition-delay: .12s; }
 #pin-screen.visible .pin-title   { opacity: 1; transform: translateY(0); transition-delay: .22s; }
 #pin-screen.visible .login-form  { opacity: 1; transform: translateY(0); transition-delay: .32s; }
+/* setelah logout: halaman login langsung tampil, tanpa jeda berurutan */
+#pin-screen.quick { transition-duration: .22s; }
+#pin-screen.quick .pin-logo, #pin-screen.quick .pin-title, #pin-screen.quick .login-form { transition-duration: .22s !important; transition-delay: 0s !important; }
 
 .login-btn.loading {
   pointer-events: none;
   opacity: .9;
-  position: relative;
-  color: transparent;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
 }
-.login-btn.loading::after {
-  content: '';
-  position: absolute;
-  width: 18px; height: 18px;
-  top: 50%; left: 50%;
-  margin: -9px 0 0 -9px;
-  border: 2px solid rgba(0,0,0,.25);
-  border-top-color: var(--bg);
+.login-btn .btn-spin {
+  width: 16px; height: 16px; flex-shrink: 0;
+  border: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
   border-radius: 50%;
   animation: btn-spin .7s linear infinite;
 }
@@ -1827,10 +1825,15 @@ div[data-more] { border-top: 1px solid var(--border); }
       handleAuthChange(d.user);
       return d.user;
     };
-    window._authLogout = async () => {
-      try { await api('logout', 'POST', {}); } catch (e) {}
+    // Halaman login tampil SEGERA; permintaan logout ke server berjalan di latar belakang.
+    // Kalau gagal karena offline, ditandai dan diulang saat aplikasi dibuka lagi.
+    const LOGOUT_PENDING = 'xdape_logout_pending';
+    window._authLogout = () => {
       cacheUser(null);
+      try { localStorage.setItem(LOGOUT_PENDING, '1'); } catch (e) {}
       handleAuthChange(null);
+      api('logout', 'POST', {}).then(() => { try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {} })
+        .catch(e => { if (!(e && e.code === 'network-error')) { try { localStorage.removeItem(LOGOUT_PENDING); } catch (x) {} } });
     };
     // ganti username dan/atau password dalam satu permintaan
     window._authChangeAccount = async ({ username, newPassword }) => {
@@ -1903,16 +1906,8 @@ div[data-more] { border-top: 1px solid var(--border); }
         // Auto-login (refresh halaman) — langsung tampilkan app tanpa welcome screen
         showAppNow();
       } else {
-        // Login manual — tampilkan welcome + checkmark, baru fade ke app
-        const username = user.username || '';
-        showAuthTransition({ text: `Selamat datang, ${username}`, success: true });
-
-        // Setelah ~1.4s, fade out transition + reveal app
-        setTimeout(() => {
-          showAppNow();
-          // overlay fade out bareng app fade in (agak sedikit telat biar smooth)
-          setTimeout(() => hideAuthTransition(), 100);
-        }, 1000);
+        // Login manual: langsung masuk. Tombol Masuk tetap menampilkan "Memuat…" sampai app muncul.
+        showAppNow();
       }
     }
 
@@ -1940,6 +1935,7 @@ div[data-more] { border-top: 1px solid var(--border); }
 
           // PENTING: reset inline display:none yang mungkin dipasang masukApp()
           pin.style.display = '';
+          pin.classList.toggle('quick', !isInitial);
           // Tampilkan pin-screen dengan staggered entrance
           requestAnimationFrame(() => {
             void pin.offsetWidth;
@@ -1962,6 +1958,11 @@ div[data-more] { border-top: 1px solid var(--border); }
     // Saat halaman dibuka: cek sesi di server. Kalau server/jaringan bermasalah, pakai sesi terakhir
     // supaya app tetap bisa dipakai (data tersimpan di perangkat); kalau sesi ditolak (401) -> halaman login.
     async function start() {
+      if (localStorage.getItem(LOGOUT_PENDING)) {          // logout terakhir belum sampai ke server
+        try { await api('logout', 'POST', {}); localStorage.removeItem(LOGOUT_PENDING); }
+        catch (e) { if (!(e && e.code === 'network-error')) localStorage.removeItem(LOGOUT_PENDING); }
+        if (localStorage.getItem(LOGOUT_PENDING)) { cacheUser(null); handleAuthChange(null); return; }   // masih offline: tetap di halaman login
+      }
       const cached = cachedUser();
       if (cached) {
         // Sudah pernah login di perangkat ini: buka app langsung, sesi dicek di latar belakang.
@@ -2340,13 +2341,8 @@ div[data-more] { border-top: 1px solid var(--border); }
 
         <div class="settings-section">
           <div class="settings-head">Database</div>
-          <div class="card-sm" style="margin-bottom:10px;">
-            <label class="form-label">Data utama tersimpan di database</label>
-            <div class="gs-note" id="db-status-text" style="margin-top:6px;">Memeriksa…</div>
-            <div class="gs-note">Transaksi, tabungan, anggaran, dan transaksi rutin tersimpan otomatis di database dan bisa dibuka dari perangkat mana pun.</div>
-          </div>
           <div class="settings-item" onclick="manualSync()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg></span><div><div class="s-item-text">Sinkronkan Sekarang</div><div class="s-item-sub">Kirim &amp; ambil perubahan terbaru</div></div></div>
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg></span><div><div class="s-item-text">Sinkronkan Sekarang</div><div class="s-item-sub" id="db-status-text">Kirim &amp; ambil perubahan terbaru</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
           <div class="settings-item" onclick="dbRestore()">
@@ -2374,14 +2370,6 @@ div[data-more] { border-top: 1px solid var(--border); }
           </div>
           <div class="settings-item" onclick="backupToSheets()">
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-cloud-upload"/></svg></span><div><div class="s-item-text">Backup Sekarang</div><div class="s-item-sub" id="backup-sub">Belum pernah backup</div></div></div>
-            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
-          </div>
-          <div class="settings-item" onclick="testConnection()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-flask-conical"/></svg></span><div><div class="s-item-text">Test Koneksi</div><div class="s-item-sub">Cek koneksi ke Google Sheets</div></div></div>
-            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
-          </div>
-          <div class="settings-item" onclick="formatSheet()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg></span><div><div class="s-item-text">Rapikan Tampilan Sheet</div><div class="s-item-sub">Format tabel, lebar kolom, warna baris</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
           <div class="settings-item" onclick="loadFromSheets()">
