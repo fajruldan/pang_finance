@@ -3,8 +3,10 @@ const ico = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-
 
 
 // ─── PERFORMA ──────────────────────────────────────────────────────────────
-// Chart.js: batasi ketajaman kanvas (HP 3x tidak perlu 3x) dan pendekkan animasi di layar kecil
-if (window.Chart && Chart.defaults) {
+// Chart.js: pendekkan animasi di layar kecil (dipasang begitu library selesai dimuat, lihat ensureChart)
+function applyChartDefaults() {
+  if (!window.Chart || !Chart.defaults || Chart._xdTuned) return;
+  Chart._xdTuned = true;
   // (pembatas devicePixelRatio dihapus: selisih DPR asli vs DPR terbatas membuat Chart.js
   //  menghitung ulang kanvas saat layar berubah ukuran -> chart bisa tampil mengecil)
   if (Chart.defaults.animation && window.matchMedia && matchMedia('(max-width: 899.98px)').matches) Chart.defaults.animation.duration = 350;
@@ -22,10 +24,31 @@ function loadScriptOnce(url) {
     document.head.appendChild(s);
   });
 }
+// Chart.js dimuat TIDAK memblokir aplikasi: aplikasi langsung tampil, grafik muncul begitu library siap.
+// Utama: chart.umd.js di domain sendiri (lebih cepat, tanpa DNS/TLS ke pihak lain); cadangan: CDN.
+const CHART_CDN = 'https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js';
+function onChartReady() {
+  applyChartDefaults();
+  try {
+    if (typeof initCharts === 'function' && typeof mainChart !== 'undefined' && !mainChart) initCharts();
+    if (typeof applyChartTheme === 'function') applyChartTheme();
+    if (typeof renderAll === 'function') renderAll();
+    if (typeof isScreenActive === 'function' && isScreenActive('recap') && typeof initDonutChart === 'function') { initDonutChart(); if (typeof renderRecap === 'function') renderRecap(); }
+  } catch (e) { console.warn('onChartReady:', e); }
+}
+function ensureChart() {
+  if (window.Chart) { applyChartDefaults(); return Promise.resolve(); }
+  const ok = () => { if (!window.Chart) throw new Error('Chart.js tidak valid'); };
+  return loadScriptOnce('chart.umd.js').then(ok)
+    .catch(() => loadScriptOnce(CHART_CDN).then(ok))
+    .then(onChartReady)
+    .catch(() => console.warn('Chart.js gagal dimuat'));
+}
 async function ensureExcelJS() {
   if(window.ExcelJS) return;
   await loadScriptOnce('https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js');
 }
+ensureChart();
 
 // Daftar panjang dirender bertahap (40 baris dulu, sisanya saat digulir mendekati bawah).
 // Ringkasan/total tetap dihitung dari SEMUA data; hanya pembuatan baris di layar yang dibatasi.
