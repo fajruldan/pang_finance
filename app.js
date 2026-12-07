@@ -288,7 +288,7 @@ const CATS = {
     ['🍔','Makanan','#f87171'], ['☕','Minuman','#fb923c'], ['🛵','Transport','#facc15'],
     ['🛒','Belanja','#2dd4bf'], ['💊','Kesehatan','#34d399'], ['💈','Perawatan Diri','#c084fc'],
     ['🎮','Hiburan','#f472b6'], ['📱','Digital & Subscription','#38bdf8'], ['📚','Pendidikan','#fbbf24'],
-    ['🏠','Rumah','#4ade80'], ['💡','Tagihan & Utilitas','#a3e635'], ['🔧','Perawatan Kendaraan','#94a3b8'],
+    ['🏠','Rumah','#4ade80'], ['💡','Tagihan & Utilitas','#a3e635'],
     ['💰','Keuangan / Finansial','#6366f1'], ['✈️','Perjalanan & Liburan','#22d3ee'], ['👨‍👩‍👧','Keluarga','#fb7185'],
     ['💸','Lainnya','#e879f9']
   ],
@@ -307,9 +307,11 @@ const CATS = {
 const catVal = c => c[0] + ' ' + c[1];
 const CAT_HEX = {};
 Object.values(CATS).forEach(g => g.forEach(c => { CAT_HEX[catVal(c)] = c[2]; }));
+CAT_HEX['🔧 Perawatan Kendaraan'] = '#94a3b8';   // nama lama: transaksi lama tetap berwarna
 const CAT_HEX_XL = {};
 Object.keys(CAT_HEX).forEach(k => { CAT_HEX_XL[k] = CAT_HEX[k].slice(1).toUpperCase(); });
-const VEHICLE_CAT = 'Perawatan Kendaraan';
+const VEHICLE_CAT = 'Transport';            // kolom servis (ganti oli + KM) muncul saat kategori ini dipilih
+const VEHICLE_CAT_OLD = 'Perawatan Kendaraan'; // nama lama, supaya catatan lama tetap terbaca
 const VEHICLE_SERVICES = ['Ganti Oli','Servis Rutin','Ganti Ban','Ganti Aki','Rem','Rantai / V-Belt','Cuci','Pajak / STNK','Lainnya'];
 const INV_KEY = 'mm_invest_on';
 let investOn = false;
@@ -339,7 +341,7 @@ function fillCatSelect(id, keep) {
 const CAT_KEYWORDS = {
   'Makanan':'makan nasi lauk warung resto restoran bakso sarapan mie ayam jajan snack',
   'Minuman':'kopi teh es jus susu boba minum air galon',
-  'Transport':'bensin bbm pertalite ojek grab gojek parkir tol angkot bus kereta transportasi',
+  'Transport':'bensin bbm pertalite ojek grab gojek parkir tol angkot bus kereta transportasi oli ganti oli servis service ban aki rem bengkel motor mobil kendaraan cuci',
   'Belanja':'belanja baju sepatu tas online shopee tokopedia market indomaret alfamart',
   'Kesehatan':'obat dokter apotek rs rumah sakit klinik vitamin bpjs',
   'Perawatan Diri':'salon cukur barber skincare sabun shampo kosmetik spa',
@@ -348,7 +350,6 @@ const CAT_KEYWORDS = {
   'Pendidikan':'sekolah spp kursus buku kuliah les seminar',
   'Rumah':'sewa kontrakan kos kost perabot furniture renovasi tempat tinggal',
   'Tagihan & Utilitas':'listrik air pln pdam wifi indihome gas token tagihan',
-  'Perawatan Kendaraan':'oli servis ganti oli ban aki rem bengkel motor mobil kendaraan cuci',
   'Keuangan / Finansial':'cicilan pajak admin bunga bank asuransi denda finansial',
   'Perjalanan & Liburan':'tiket hotel wisata liburan travel pesawat penginapan',
   'Keluarga':'anak istri suami orang tua ortu adik kakak keluarga',
@@ -468,7 +469,7 @@ function toggleInvest(el) {
 
 // ── Perawatan kendaraan: jenis servis + kilometer ──
 const fmtKm = n => Number(n).toLocaleString('id-ID') + ' km';
-function isVehicleCat(cat) { return String(cat || '').includes(VEHICLE_CAT); }
+function isVehicleCat(cat) { const c = String(cat || ''); return c.includes(VEHICLE_CAT) || c.includes(VEHICLE_CAT_OLD); }
 function fmtKmInput(el) {
   const n = parseInt(el.value.replace(/\D/g, '')) || 0;
   el.value = n > 0 ? n.toLocaleString('id-ID') : '';
@@ -477,11 +478,11 @@ function fmtKmInput(el) {
 }
 function getVehicleFields(cat) {
   if (!isVehicleCat(cat)) return {};
-  const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
   const svc = document.getElementById('tx-svc')?.value || '';
-  const o = {};
+  if (!svc) return {};                       // bensin, parkir, dll: tidak ada catatan servis
+  const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
+  const o = { svc };
   if (km > 0) o.km = km;
-  if (svc) o.svc = svc;
   return o;
 }
 function onTxCatChange() {
@@ -493,7 +494,7 @@ function onTxCatChange() {
 function resetVehicleFields(tx) {
   const km = document.getElementById('tx-km'), svc = document.getElementById('tx-svc');
   if (km) { km.value = tx && tx.km ? Number(tx.km).toLocaleString('id-ID') : ''; km.dataset.raw = tx && tx.km ? tx.km : 0; }
-  if (svc) svc.value = (tx && tx.svc) || VEHICLE_SERVICES[0];
+  if (svc) svc.value = (tx && tx.svc) || '';
   onTxCatChange();
 }
 // Servis jenis yang sama sebelumnya (lebih awal dari transaksi yang sedang diedit)
@@ -506,55 +507,15 @@ function updateKmHint() {
   const el = document.getElementById('tx-km-hint');
   if (!el) return;
   const svc = document.getElementById('tx-svc')?.value || '';
-  const km = parseInt(document.getElementById('tx-km')?.dataset.raw) || 0;
+  const kmEl = document.getElementById('tx-km');
+  if (kmEl) kmEl.style.display = svc ? '' : 'none';
+  if (!svc) { el.textContent = ''; return; }
+  const km = parseInt(kmEl?.dataset.raw) || 0;
   const last = lastServiceOf(svc, editingTxId);
   if (!last) { el.textContent = 'Belum ada catatan ' + svc.toLowerCase() + ' sebelumnya.'; return; }
   let s = svc + ' terakhir di ' + fmtKm(last.km) + (last.date ? ' (' + fmtTanggal(last.date) + ')' : '');
   if (km > 0) s += km >= last.km ? ' · selisih +' + fmtKm(km - last.km) : ' · ⚠️ lebih kecil dari catatan sebelumnya';
   el.textContent = s;
-}
-function openServiceTx(svc) {
-  openModal();
-  const sel = document.getElementById('tx-cat');
-  const opt = sel && [...sel.options].find(o => o.value.includes(VEHICLE_CAT));
-  if (opt) sel.value = opt.value;
-  const sv = document.getElementById('tx-svc');
-  if (sv && svc) sv.value = svc;
-  onTxCatChange();
-  const d = document.getElementById('tx-desc');
-  if (d && !d.value && svc) d.value = svc;
-  document.getElementById('tx-vehicle')?.scrollIntoView({ block: 'nearest' });
-}
-function renderServiceHistory() {
-  const box = document.getElementById('svc-history');
-  if (!box) return;
-  const list = state.transactions.filter(t => t && t.km > 0 && isVehicleCat(t.cat))
-    .sort((a, b) => b.km - a.km || (b.date || '').localeCompare(a.date || ''));
-  const head = '<div class="svc-head"><div class="svc-title">🔧 Servis Kendaraan</div>' +
-    '<button type="button" class="svc-add" onclick="openServiceTx(\'Ganti Oli\')">＋ Catat Ganti Oli</button></div>';
-  if (!list.length) {
-    box.style.display = '';
-    box.innerHTML = head + '<div class="svc-empty">Belum ada catatan servis. Tekan <b>＋ Catat Ganti Oli</b>, isi biaya, lalu isi kolom <b>kilometer saat servis</b>. Setelah itu KM terakhir tiap jenis servis tampil di sini.</div>';
-    return;
-  }
-  // ringkasan: KM terakhir tiap jenis servis
-  const lastBy = {};
-  list.forEach(t => { const k = t.svc || 'Servis'; if (!lastBy[k] || t.km > lastBy[k].km) lastBy[k] = t; });
-  const maxKm = list[0].km;
-  const chips = Object.keys(lastBy).sort((x, y) => lastBy[y].km - lastBy[x].km).map(k => {
-    const t = lastBy[k], since = maxKm - t.km;
-    return '<div class="svc-chip"><span class="svc-chip-n">' + _esc(k) + '</span><b>' + fmtKm(t.km) + '</b>' +
-      '<span class="svc-chip-d">' + (t.date ? fmtTanggal(t.date) : '') + (since > 0 ? ' · ' + fmtKm(since) + ' lalu' : '') + '</span></div>';
-  }).join('');
-  const rows = list.slice(0, 30).map(t => {
-    const prev = list.find(x => x !== t && (x.svc || '') === (t.svc || '') && x.km < t.km);
-    const delta = prev ? '+' + fmtKm(t.km - prev.km) + ' dari ' + (t.svc || 'servis').toLowerCase() + ' sebelumnya' : 'Catatan pertama';
-    return '<div class="svc-row"><div class="svc-km">' + fmtKm(t.km) + '</div><div class="svc-main"><b>' + _esc(t.svc || 'Servis') +
-      '</b><span>' + (t.date ? fmtTanggal(t.date) : '') + ' · ' + _esc(t.desc || '') + '</span><span class="svc-delta">' + delta + '</span></div></div>';
-  }).join('');
-  box.style.display = '';
-  box.innerHTML = head + '<div class="svc-chips">' + chips + '</div>' +
-    '<details><summary>Semua catatan <span>' + list.length + '</span></summary>' + rows + '</details>';
 }
 
 
@@ -1444,7 +1405,6 @@ function renderHistory() {
   if(historyDateTo   && !skipAutoRange) txs = txs.filter(t => t.date <= historyDateTo);
   if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q));
 
-  renderServiceHistory();
   const sumEl = document.getElementById('history-summary');
   if(sumEl) {
     const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
