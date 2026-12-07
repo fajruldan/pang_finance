@@ -673,7 +673,11 @@ async function loadActivity(reset) {
     if (d.logs.length) actBefore = d.logs[d.logs.length - 1].id;
     more.style.display = d.hasMore ? '' : 'none';
   } catch(e) {
-    if (reset) box.innerHTML = '<div class="act-empty">' + _esc(e.code === 'network-error' ? 'Tidak ada koneksi internet' : (e.message || 'Gagal memuat')) + '</div>';
+    let msg = e.code === 'network-error' ? 'Tidak ada koneksi internet' : (e.message || 'Gagal memuat');
+    // balasan tanpa JSON = bukan dari kode kita, melainkan dari Vercel (file belum ada / gagal dimuat)
+    if (e.noBody && e.status === 404) msg = 'Server log belum ditemukan (404). Pastikan file api/activity.js sudah ada di GitHub, lalu tunggu deploy Vercel selesai.';
+    else if (e.noBody && e.status >= 500) msg = 'Server log gagal dimuat (' + e.status + '). Biasanya ada file yang belum diunggah: api/lib/activitylog.js, atau api/activity.js masih versi lama. Cek Vercel → Deployments → Logs.';
+    if (reset) box.innerHTML = '<div class="act-empty">' + _esc(msg) + '</div>';
     else showToast('Gagal memuat');
   } finally { actLoading = false; }
 }
