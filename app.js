@@ -86,7 +86,7 @@ function recapRowHtml(t) {
     +'<td style="font-size:16px;font-weight:600;text-align:right;padding:12px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>';
 }
 
-// ─── DATA AKUN DI NEON: URL GOOGLE APPS SCRIPT + OPENAI API KEY ─────────────
+// ─── DATA AKUN DI NEON: OPENAI API KEY ─────────────────────────────────────
 
 // Helper: auto-focus hanya di desktop. Di mobile skip biar keyboard gak muncul otomatis
 function autoFocus(el) {
@@ -99,18 +99,18 @@ function autoFocus(el) {
 }
 
 // Sumber utama = database (lewat /api/user-doc). Salinan di perangkat dipakai kalau sedang offline.
-// Login di perangkat baru -> otomatis terisi dari database. Diinput ulang hanya kalau URL/key memang diganti.
-const GS_URL_KEY = 'mm_gs_url';
-const SYNC_FIELDS = ['gasUrl', 'openaiKey'];
+// Login di perangkat baru -> otomatis terisi dari database.
+const SYNC_FIELDS = ['openaiKey'];
+try { localStorage.removeItem('mm_gs_url'); } catch (e) {}   // sisa fitur Google Sheets (sudah dihapus)
 
 const localField = {
   get(f) {
-    return localStorage.getItem(f === 'gasUrl' ? GS_URL_KEY : userStorageKey('xdape_openai_key')) || '';
+    return localStorage.getItem(userStorageKey('xdape_openai_key')) || '';
   },
   set(f, v) {
-    const k = f === 'gasUrl' ? GS_URL_KEY : userStorageKey('xdape_openai_key');
+    const k = userStorageKey('xdape_openai_key');
     if (v) localStorage.setItem(k, v); else localStorage.removeItem(k);
-    if (f === 'openaiKey') window._openaiKey = v || '';
+    window._openaiKey = v || '';
   }
 };
 
@@ -160,84 +160,6 @@ async function syncUserSecrets() {
       await setUserField(f, local);
     }
   }
-}
-
-async function getUserGsUrl() {
-  const doc = await getUserDoc();
-  if (doc && doc.gasUrl) return doc.gasUrl;
-  return localField.get('gasUrl');
-}
-
-async function saveUserGsUrl(url) {
-  localField.set('gasUrl', url);
-  const ok = await setUserField('gasUrl', url);
-  setPending('gasUrl', !ok);
-  return ok;
-}
-
-// ─── GS URL DISPLAY / EDIT (✅ PERBAIKAN) ────────────────────────────────
-function initGsUrlDisplay(url) {
-  const textEl = document.getElementById('gs-url-text');
-  if (textEl) {
-    // Tampilkan status, bukan URL mentah
-    textEl.textContent = url ? '✓ URL sudah diatur' : 'Belum diatur';
-  }
-}
-
-function editGsUrl() {
-  const displayEl = document.getElementById('gs-url-display');
-  const editEl    = document.getElementById('gs-url-edit');
-  const inputEl   = document.getElementById('gs-url');
-  if (!displayEl || !editEl || !inputEl) return;
-
-  displayEl.style.display = 'none';
-  editEl.style.display    = 'block';
-
-  // Input dikosongkan — tidak menampilkan URL lama
-  inputEl.value = '';
-  inputEl.placeholder = 'Masukkan URL baru (kosongkan jika tidak ingin mengubah)';
-
-  setTimeout(() => autoFocus(inputEl), 100);
-}
-
-async function confirmGsUrl() {
-  const inputEl = document.getElementById('gs-url');
-  if (!inputEl) return;
-  const url = inputEl.value.trim();
-
-  // Ambil URL lama untuk referensi
-  const oldUrl = await getUserGsUrl();
-
-  // Jika input kosong → pertahankan URL lama, jangan hapus
-  if (!url) {
-    initGsUrlDisplay(oldUrl);
-
-    document.getElementById('gs-url-display').style.display = 'flex';
-    document.getElementById('gs-url-edit').style.display     = 'none';
-
-    showToast('URL tidak diubah');
-    return;
-  }
-
-  // Validasi URL
-  if (!url.startsWith('https://script.google.com')) {
-    showToast('URL harus dari script.google.com');
-    return;
-  }
-
-  // Simpan URL baru
-  await saveUserGsUrl(url);
-  initGsUrlDisplay(url);
-
-  document.getElementById('gs-url-display').style.display = 'flex';
-  document.getElementById('gs-url-edit').style.display     = 'none';
-
-  showToast('✓ URL Google Sheets disimpan');
-}
-
-function cancelGsUrl() {
-  document.getElementById('gs-url-display').style.display = 'flex';
-  document.getElementById('gs-url-edit').style.display     = 'none';
 }
 
 // ─── DATE HELPERS ──────────────────────────────────────────────────────────
@@ -633,12 +555,11 @@ const load = () => {
 // lalu dikirim otomatis begitu online lagi. Login/logout dicatat langsung oleh server.
 // ─── DATABASE (Neon) = DATA UTAMA ────────────────────────────────────────────────
 // Transaksi + tabungan/anggaran/transaksi rutin disimpan di Neon (lewat /api/data). Aplikasi tetap menyimpan
-// salinan di perangkat (cepat & bisa offline) dan mengirim perubahan otomatis. Google Sheets TIDAK ikut
-// sinkron otomatis: Sheets hanya dipakai saat Anda menekan "Backup Sekarang" (lihat backupToSheets).
+// salinan di perangkat (cepat & bisa offline) dan mengirim perubahan otomatis.
 const DB_KEY = 'xdape_dbsync';
 const DB_META = ['goals', 'budgets', 'recurring'];
 let _dbState = null, _dbP = Promise.resolve(), _dbTimer = null, _dbIntervalSet = false;
-const dbStatus = { state: 'idle', err: '', warn: '' };
+const dbStatus = { state: 'idle', err: '', warn: '', stuck: 0 };
 
 function dbSt() {
   if (!_dbState) {
@@ -648,7 +569,7 @@ function dbSt() {
   }
   return _dbState;
 }
-const dbReset = () => { _dbState = null; dbStatus.state = 'idle'; dbStatus.err = ''; dbStatus.warn = ''; };
+const dbReset = () => { _dbState = null; dbStatus.state = 'idle'; dbStatus.err = ''; dbStatus.warn = ''; dbStatus.stuck = 0; };
 function dbSaveSt() { try { localStorage.setItem(userStorageKey(DB_KEY), JSON.stringify(_dbState)); } catch (e) {} }
 // dua hash 32-bit digabung: cukup untuk mengenali perubahan data
 function dbHash(str) {
@@ -715,6 +636,22 @@ function dbDiff() {
   const del = [];
   for (const id in txh) if (!seen.has(id)) del.push(id);
   return { put, del, norm };
+}
+
+// Setelah refresh: hitung ulang tanda "sudah terkirim" dari catatan sinkron terakhir. Tanda yang tersimpan di
+// perangkat bisa ketinggalan, sehingga data yang sudah ada di database tampak masih pending.
+function dbMarkSynced() {
+  const txh = dbSt().txh;
+  if (!txh) return;
+  for (const t of state.transactions) {
+    if (t) t.synced = txh[dbPayload(t).id] === dbTxHash(t);
+  }
+}
+// Angka "Pending" hanya ditampilkan kalau memang ada masalah (offline, sinkron gagal, atau data tidak bisa dikirim),
+// bukan selama 1-2 detik pengiriman normal.
+function visiblePending() {
+  const n = state.transactions.filter(t => t && !t.synced).length;
+  return (!navigator.onLine || dbStatus.state === 'error') ? n : Math.min(n, dbStatus.stuck);
 }
 
 // ── Tarik perubahan dari server (bertahap: hanya yang berubah sejak sinkron terakhir) ──
@@ -815,6 +752,7 @@ async function dbRun(mode) {
     sent = await dbFlush();
     st.last = new Date().toISOString(); dbSaveSt();
     dbStatus.state = 'ok'; dbStatus.err = '';
+    dbStatus.stuck = state.transactions.filter(t => t && !dbValid(dbPayload(t))).length;
   } catch (e) {
     if (e && e.message === 'logout') { dbStatus.state = 'idle'; return; }
     dbStatus.state = 'error';
@@ -867,11 +805,9 @@ async function dbRestore() {
   return _dbP;
 }
 
-const BK_KEY = 'xdape_lastbackup';
-function lastBackup() { try { return JSON.parse(localStorage.getItem(userStorageKey(BK_KEY)) || 'null'); } catch (e) { return null; } }
 const _fmtWaktu = iso => { try { return new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace('.', ':'); } catch (e) { return ''; } };
 function renderDbStatus() {
-  const st = dbSt(), pending = state.transactions.filter(t => t && t.synced === false).length;
+  const st = dbSt(), pending = visiblePending();
   const el = document.getElementById('db-status-text');
   if (el) {
     let s;
@@ -882,42 +818,6 @@ function renderDbStatus() {
     if (dbStatus.warn) s += ' · ⚠️ ' + dbStatus.warn;
     el.textContent = s;
   }
-  const b = document.getElementById('backup-sub'), lb = lastBackup();
-  if (b) b.textContent = lb ? 'Backup terakhir: ' + _fmtWaktu(lb.at) + ' · ' + Number(lb.n).toLocaleString('id-ID') + ' transaksi' : 'Belum pernah backup';
-}
-
-// ── Backup ke Google Sheets: hanya saat tombol ditekan. Isi sheet diganti dengan salinan data dari database ──
-let _backingUp = false;
-async function backupToSheets() {
-  if (_backingUp) return;
-  const url = await getUserGsUrl();
-  if (!url) { showToast('Isi dulu URL Google Apps Script di Pengaturan'); return; }
-  if (!navigator.onLine) { showToast('Tidak ada koneksi internet'); return; }
-  _backingUp = true;
-  const post = async body => {
-    const r = await fetch(url, { method: 'POST', mode: 'cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (j && j.status === 'error') throw new Error(/tidak dikenal/i.test(j.pesan || '') ? 'Script belum diperbarui. Pasang Code.gs terbaru lalu deploy ulang.' : (j.pesan || 'ditolak oleh script'));
-    return j;
-  };
-  try {
-    await dbSync('flush');                                           // pastikan database sudah yang terbaru dulu
-    const txs = state.transactions.filter(Boolean).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || ''));
-    const CH = 400;
-    for (let i = 0; i === 0 || i < txs.length; i += CH) {
-      showToast('⏳ Backup ' + Math.min(i + CH, txs.length).toLocaleString('id-ID') + ' / ' + txs.length.toLocaleString('id-ID') + ' transaksi...');
-      const j = await post({ action: 'backup_transactions', reset: i === 0, transactions: txs.slice(i, i + CH).map(t => ({ id: String(t.id), type: t.type, desc: t.desc || '', cat: t.cat || '', amount: Number(t.amount) || 0, date: t.date, time: t.time || '', km: t.km || '', svc: t.svc || '' })) });
-      if (j && j.status !== 'ok') throw new Error('Script belum diperbarui. Pasang Code.gs terbaru lalu deploy ulang.');
-    }
-    await post({ action: 'save_all_goals', goals: state.goals });
-    await post({ action: 'save_all_budgets', budgets: state.budgets });
-    await post({ action: 'save_all_recurring', recurring: state.recurring.map(r => ({ ...r })) });
-    try { localStorage.setItem(userStorageKey(BK_KEY), JSON.stringify({ at: new Date().toISOString(), n: txs.length })); } catch (e) {}
-    renderDbStatus();
-    showToast('✓ Backup selesai: ' + txs.length.toLocaleString('id-ID') + ' transaksi ke Google Sheets');
-  } catch (e) {
-    showToast('Backup gagal: ' + ((e && e.message) || 'coba lagi'));
-  } finally { _backingUp = false; }
 }
 
 
@@ -1306,6 +1206,7 @@ let currentChartPeriod = 'week';
 async function bootApp() {
   dbStart();
   load();
+  dbMarkSynced();
   applyHistoryMonthDefault();   // Riwayat langsung menampilkan bulan ini (tgl 1 s/d akhir bulan)
   applyScreenEarly();   // langsung tampilkan tab terakhir, tanpa kedip ke Beranda
   const savedHide = localStorage.getItem(userStorageKey(HK));
@@ -1315,18 +1216,12 @@ async function bootApp() {
 
   // PERF: tampilkan dulu dari data di perangkat. Dulu di sini ada `await` ke server (Neon bisa "tidur" ±1 detik),
   // sehingga layar kosong sampai jaringan menjawab.
-  const localGs = localField.get('gasUrl');
-  const el = document.getElementById('gs-url');
-  if(el) el.value = localGs;
-  initGsUrlDisplay(localGs);
-
   updateUserInfo();
   window._chartsWanted = true;
   initCharts();
   renderAll();
   renderRecurring();
   checkBudgetAlerts();
-  setupScriptTemplate();
   checkOffline();
   updateSyncUI();
   updateNotifToggleUI();
@@ -1346,16 +1241,12 @@ async function bootApp() {
     window.addEventListener('offline', ()=>  checkOffline());
   }
 
-  // Di latar: samakan URL/key dengan database, lalu muat dari Sheets & jalankan transaksi rutin
+  // Di latar: ambil data dari database, jalankan transaksi rutin, samakan API key
   setTimeout(async () => {
-    try { await syncUserSecrets(); } catch(e) {}
-    const gsUrl = await getUserGsUrl();
-    const el2 = document.getElementById('gs-url');
-    if(el2) el2.value = gsUrl;
-    initGsUrlDisplay(gsUrl);
-    loadOpenAIKey();
-    await dbSync('full');            // data utama dari database (Neon), bukan dari Sheets
+    const keys = syncUserSecrets().then(loadOpenAIKey).catch(() => {});
+    await dbSync('full');            // data utama dari database (Neon)
     await processRecurring();
+    await keys;
   }, 300);
 }
 
@@ -1674,7 +1565,7 @@ function renderBalance() {
   }
 
   const pendingCount = document.getElementById('pending-count');
-  if(pendingCount) pendingCount.textContent = state.transactions.filter(t=>t && !t.synced).length;
+  if(pendingCount) pendingCount.textContent = visiblePending();
 
   applyBalVis();
 }
@@ -2112,8 +2003,6 @@ async function confirmEditBudget(i) {
   document.getElementById('budget-dialog').remove();
   save();
   renderBudgets();
-  showToast('Budget diperbarui — menyinkron...');
-  await syncBudgetsToSheets();
   showToast('✓ Budget tersimpan');
 }
 
@@ -2177,7 +2066,7 @@ function deleteGoal(i) {
   </div>`;
   document.body.appendChild(div);
 }
-function confirmDeleteGoal(i) { state.goals.splice(i,1); save(); document.getElementById('del-dialog')?.remove(); renderGoals(); syncGoalsToSheets(); showToast('Tabungan dihapus'); }
+function confirmDeleteGoal(i) { state.goals.splice(i,1); save(); document.getElementById('del-dialog')?.remove(); renderGoals(); showToast('Tabungan dihapus'); }
 function depositGoal(i)  { openGoalMoneyDialog(i, true); }
 function withdrawGoal(i) { openGoalMoneyDialog(i, false); }
 
@@ -2208,7 +2097,7 @@ function confirmGoalMoney(i, isDeposit) {
   if(isDeposit) state.goals[i].current = (Number(state.goals[i].current)||0) + n;
   else state.goals[i].current = (Number(state.goals[i].current)||0) - n;
   document.getElementById('money-dialog').remove();
-  save(); renderGoals(); syncGoalsToSheets();
+  save(); renderGoals();
   showToast((isDeposit?'Setor ':'Tarik ')+fmt(n)+(isDeposit?' ke ':' dari ')+(g.name||''));
 }
 
@@ -2277,7 +2166,6 @@ async function saveNewBudget() {
   save();
   document.getElementById('add-budget-overlay').classList.remove('open');
   renderBudgets();
-  await syncBudgetsToSheets();
   showToast(`Budget "${name}" ditambahkan`);
 }
 
@@ -2303,7 +2191,6 @@ async function confirmDeleteBudget(i) {
   save();
   document.getElementById('del-dialog')?.remove();
   renderBudgets();
-  await syncBudgetsToSheets();
   showToast('Kategori budget dihapus');
 }
 
@@ -2382,7 +2269,7 @@ function saveGoal() {
     : deadlineRaw;
   state.goals.push({name,icon:goalEmoji,target,current,deadline:deadlineDisplay,deadlineDate:deadlineRaw,color:'#888'});
   save(); document.getElementById('goal-overlay').classList.remove('open');
-  renderGoals(); syncGoalsToSheets();
+  renderGoals();
   showToast('Tabungan "'+name+'" ditambahkan');
 }
 
@@ -2536,8 +2423,7 @@ async function commitTxDrafts() {
   renderAll();   // total & saldo dihitung ulang otomatis
   stayOnScreen(keepScreen);
   const n=created.length;
-  showToast((n>1 ? n+' transaksi disimpan' : 'Disimpan')+(navigator.onLine?' — menyinkron...':' — sync saat online'));
-  if(navigator.onLine) { for(const tx of created) await syncSingleTx(tx); }
+  showToast((n>1 ? n+' transaksi disimpan' : 'Disimpan')+(navigator.onLine?'':' — terkirim saat online'));
 }
 
 async function saveTx() {
@@ -2574,7 +2460,6 @@ async function saveTx() {
       renderAll();
       stayOnScreen(keepScreen);
       showToast('Transaksi diperbarui');
-      if(navigator.onLine) await syncSingleTx(updated, true);
     }
     return;
   }
@@ -2584,66 +2469,13 @@ async function saveTx() {
   return commitTxDrafts();
 }
 
-// ─── ✅ PERBAIKAN: SYNC FUNCTIONS (CORS + BATCH) ──────────────────────────
-
-
-// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
-async function syncSingleTx() {}
-
+// ─── SINKRON DATABASE ──────────────────────────────────────────────────────
 // Tombol sinkron di atas / Pengaturan: sinkron dengan database
 async function manualSync() {
   if (!navigator.onLine) { showToast('Tidak ada koneksi'); return; }
   showToast('⏳ Sinkron dengan database...');
   await dbSync('full');
   showToast(dbStatus.state === 'error' ? '⚠️ Sinkron gagal: ' + dbStatus.err : '✓ Tersinkron dengan database');
-}
-
-function markSynced(id, skipSave){const tx=state.transactions.find(t=>t && t.id===id);if(tx){tx.synced=true;if(!skipSave)save();}}
-async function autoSync(){ await dbSync('full'); }
-
-function dedupTransaksi(txs) {
-  if(!txs) return [];
-  const seen=new Set();
-  return txs.filter(t=>{
-    if(!t) return false;
-    const key=t.id||(t.desc+'_'+t.date+'_'+t.amount);
-    if(seen.has(key))return false;
-    seen.add(key);return true;
-  });
-}
-
-// Impor dari Google Sheets: hanya MENAMBAH transaksi yang belum ada di aplikasi (untuk memindahkan data lama).
-// Tidak menimpa dan tidak menghapus apa pun. Data utama tetap di database.
-async function loadFromSheets() {
-  const url = await getUserGsUrl();
-  if (!url) { showToast('Isi dulu URL Google Apps Script di Pengaturan'); return; }
-  if (!navigator.onLine) { showToast('Tidak ada koneksi internet'); return; }
-  showToast('☁️ Membaca Google Sheets...');
-  try {
-    const response = await fetch(url + '?action=get_all');
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const data = await response.json();
-    let added = 0;
-    if (Array.isArray(data.transactions)) {
-      const have = new Set(state.transactions.filter(Boolean).map(t => String(t.id)));
-      const add = [];
-      data.transactions.forEach(t => {
-        if (!t || !t.id || have.has(String(t.id))) return;
-        const m = String(t.time || '').match(/\d{2}:\d{2}/);
-        const km = Number(t.km) || 0;
-        add.push({ ...t, date: sanitizeDate(t.date), time: m ? m[0] : '', amount: Number(t.amount) || 0, synced: false,
-          ...(km ? { km } : {}), ...(t.svc ? { svc: t.svc } : {}) });
-      });
-      added = add.length;
-      if (added) state.transactions = dbSortTx(dedupTransaksi([...state.transactions, ...add]));
-    }
-    if (Array.isArray(data.goals) && data.goals.length && !state.goals.length) state.goals = data.goals;
-    if (Array.isArray(data.recurring) && data.recurring.length && !state.recurring.length) state.recurring = data.recurring;
-    save(); renderAll(); syncPeriodPill();
-    showToast(added ? '✓ ' + added.toLocaleString('id-ID') + ' transaksi ditambahkan dari Sheets' : 'Tidak ada transaksi baru di Sheets');
-  } catch (e) {
-    showToast('Gagal membaca Sheets: ' + e.message);
-  }
 }
 
 function sanitizeDate(raw) {
@@ -2668,59 +2500,18 @@ function sanitizeDate(raw) {
   return todayStr();
 }
 
-// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
-async function syncGoalsToSheets() {}
-
-// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
-async function syncBudgetsToSheets() {}
-
-// ✅ testConnection (CORS)
-async function testConnection() {
-  const url=await getUserGsUrl();
-  if(!url){showToast('Belum ada URL');return;}
-  showToast('Mengecek koneksi...');
-  try {
-    const response=await fetch(url+'?action=get_transactions');
-    if(response.ok) {
-      const data = await response.json();
-      showToast('✓ Koneksi berhasil! ' + (data.transactions?.length || 0) + ' transaksi di server');
-    } else {
-      showToast('Gagal: status '+response.status);
-    }
-  } catch(e){showToast('Gagal: '+e.message);}
-}
-
-// ✅ formatSheet (CORS)
-async function formatSheet() {
-  const url=await getUserGsUrl();
-  if(!url){showToast('URL Sheets belum diatur');return;}
-  showToast('Memformat sheet...');
-  try {
-    await fetch(url,{
-      method:'POST',
-      mode:'cors',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body:JSON.stringify({action:'format_sheet'})
-    });
-    showToast('✓ Sheet berhasil dirapikan!');
-  } catch(e){showToast('Gagal: '+e.message);}
-}
-
 function updateSyncUI(status) {
   document.getElementById('mob-sync-icon')?.classList.toggle('spinning', status === 'syncing');
   const pending=state.transactions.filter(t=>t && !t.synced).length;
+  const shown=visiblePending();
   const dot=document.getElementById('sidebar-sync-dot');
   const label=document.getElementById('sidebar-sync-label');
   if(!navigator.onLine){dot?.setAttribute('class','sync-dot offline');if(label)label.textContent='Offline';}
   else if(status==='syncing'){dot?.setAttribute('class','sync-dot syncing');if(label)label.textContent='Sinkronisasi...';}
   else if(status==='error'){dot?.setAttribute('class','sync-dot offline');if(label)label.textContent='Gagal sinkron';}
-  else{dot?.setAttribute('class','sync-dot');if(label)label.textContent=pending>0?`${pending} pending`:'Tersinkron';}
-  const banner=document.getElementById('sync-banner');
-  if(banner){banner.classList.toggle('hidden',!(pending>0&&navigator.onLine));document.getElementById('sync-banner-txt').textContent=`${pending} data belum tersinkron ke Google Sheet.`;}
-  const pl=document.getElementById('pending-sync-label');
-  if(pl) pl.textContent=pending>0?`${pending} data belum tersinkron`:'Semua data sudah tersinkron';
+  else{dot?.setAttribute('class','sync-dot');if(label)label.textContent=shown>0?`${shown} pending`:pending>0?'Menyimpan...':'Tersinkron';}
   const pendingCountEl = document.getElementById('pending-count');
-  if(pendingCountEl) pendingCountEl.textContent=pending;
+  if(pendingCountEl) pendingCountEl.textContent=shown;
   if(typeof renderDbStatus==='function') renderDbStatus();
 }
 
@@ -3714,7 +3505,6 @@ async function clearData() {
   const total   = state.transactions.filter(t => t).length;
   const pending = state.transactions.filter(t => t && !t.synced).length;
   if(!total) { showToast('Tidak ada transaksi untuk dihapus'); return; }
-  const hasSheets = !!(await getUserGsUrl());
   const pause = () => new Promise(r => setTimeout(r, 350));   // jeda singkat antar langkah
 
   // Langkah 1: apa yang akan dihapus
@@ -3728,7 +3518,7 @@ async function clearData() {
   // Langkah 2: akibatnya (tombol dipindah posisinya)
   const risk = pending
     ? '⚠️ ' + pending + ' transaksi BELUM terkirim ke database dan akan hilang selamanya.'
-    : 'Transaksi ini juga akan terhapus dari database, jadi hilang di semua perangkat.' + (hasSheets ? '\nBackup di Google Sheets tidak ikut terhapus.' : '\n⚠️ Belum ada backup Google Sheets.');
+    : 'Transaksi ini juga akan terhapus dari database, jadi hilang di semua perangkat.' + '\nSimpan salinan dulu lewat Export kalau masih diperlukan.';
   if(!await askConfirm({
     title: 'Yakin?',
     message: risk,
@@ -3749,12 +3539,6 @@ async function clearData() {
   showToast('✓ ' + total + ' transaksi dihapus');
   dbSync('flush').finally(() => { window._dbAllowWipe = false; });
 }
-
-// ─── SCRIPT TEMPLATE ───────────────────────────────────────────────────────
-const SCRIPT = `// Paste di Google Apps Script
-function doPost(e) { /* ... lihat dokumentasi */ }`;
-function setupScriptTemplate(){const el=document.getElementById('script-template');if(el)el.textContent=SCRIPT;}
-function copyScript(){navigator.clipboard.writeText(SCRIPT).then(()=>showToast('Script disalin')).catch(()=>showToast('Gagal menyalin'));}
 
 // ══════════════════════════════════════════════════════════════
 // ─── RECURRING TRANSACTION ────────────────────────────────────
@@ -3892,7 +3676,6 @@ function saveRecurring() {
       editingRecurId = null;
       renderRecurring();
       showToast(`✓ "${desc}" diperbarui`);
-      syncRecurringToSheets();
     }
     return;
   }
@@ -3911,7 +3694,6 @@ function saveRecurring() {
   save();
   document.getElementById('recur-overlay').classList.remove('open');
   renderRecurring();
-  syncRecurringToSheets();
 
   const freqText = freq === 'custom'
     ? `setiap ${interval} bulan`
@@ -3942,7 +3724,6 @@ function confirmDeleteRecurring(i) {
   document.getElementById('del-dialog')?.remove();
   renderRecurring();
   showToast('Transaksi rutin dihapus');
-  syncRecurringToSheets();
 }
 
 function toggleRecurring(i) {
@@ -3950,7 +3731,6 @@ function toggleRecurring(i) {
   state.recurring[i].active = !state.recurring[i].active;
   save();
   renderRecurring();
-  syncRecurringToSheets();
 }
 
 function renderRecurring() {
@@ -4012,15 +3792,6 @@ async function runRecurringNow(i) {
   renderAll();
   renderRecurring();
   showToast(`✓ "${r.desc}" ditambahkan`);
-
-  if(navigator.onLine) {
-    const url = await getUserGsUrl();
-    if(url) {
-      await syncSingleTx(tx);
-    } else {
-      showToast('Tersimpan lokal — atur URL GAS di Pengaturan');
-    }
-  }
 }
 
 async function processRecurring() {
@@ -4030,7 +3801,6 @@ async function processRecurring() {
   const todayDay  = todayDate.getDate();
   const todayDow  = todayDate.getDay();
   let added = 0;
-  const newTxs = [];
 
   state.recurring.forEach((r, i) => {
     if(!r.active) return;
@@ -4080,7 +3850,6 @@ async function processRecurring() {
       };
       state.transactions.unshift(tx);
       state.recurring[i].lastRun = today;
-      newTxs.push(tx);
       logActivity('tx_add', tx, 'Dari transaksi terjadwal');
       added++;
     }
@@ -4090,17 +3859,6 @@ async function processRecurring() {
     save();
     renderAll();
     showToast(`🔁 ${added} terjadwal ditambahkan`);
-
-    if(navigator.onLine) {
-      const url = await getUserGsUrl();
-      if(url) {
-        for(const tx of newTxs) {
-          await syncSingleTx(tx);
-        }
-      } else {
-        showToast('🔁 Transaksi rutin disimpan lokal — sync saat online');
-      }
-    }
   }
 }
 
@@ -4403,7 +4161,6 @@ async function saveScanTx() {
   document.getElementById('scan-overlay').classList.remove('open');
   renderAll();
   showToast('✓ Transaksi dari scan disimpan');
-  if (navigator.onLine) await syncSingleTx(tx);
 }
 
 function closeScanModal() {
@@ -4416,9 +4173,6 @@ function closeScanModal() {
   document.getElementById('scan-file-camera').value = '';
   document.getElementById('scan-file-gallery').value = '';
 }
-
-// Sheets tidak lagi sinkron otomatis (data utama di database). Backup manual: backupToSheets().
-async function syncRecurringToSheets() {}
 
 // ─── TOAST ─────────────────────────────────────────────────────────────────
 let _t;
