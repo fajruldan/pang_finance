@@ -622,14 +622,6 @@ body.modal-open .fab {
 }
 .toggle.on::after { transform: translateX(18px); background: var(--bg); }
 
-.gs-input {
-  width: 100%; background: var(--raised); border: 1px solid var(--border);
-  border-radius: var(--r); padding: 11px 13px;
-  color: var(--text); font-size: 16px; font-family: var(--font-num);
-  outline: none; transition: border .15s; margin-top: 8px;
-}
-.gs-input:focus { border-color: var(--border-2); }
-.gs-note { font-size: 16px; color: var(--text); opacity: 0.65; margin-top: 8px; line-height: 1.7; }
 code { font-family: var(--font-num); background: var(--raised); padding: 1px 5px; border-radius: 4px; font-size: 11px; color: var(--sub); }
 
 pre.script-block {
@@ -749,41 +741,8 @@ pre.script-block {
 .sync-dot.syncing { background: var(--sub); animation: pulse .8s infinite; }
 @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
 
-.sync-banner { display: flex; align-items: center; gap: 8px; background: rgba(251,191,36,.05); border: 1px solid rgba(251,191,36,.12); border-radius: var(--r); padding: 9px 13px; margin-bottom: 14px; font-size: 13px; cursor: pointer; color: var(--amber); }
-.sync-banner.hidden { display: none; }
 
 /* ─── SYNC PROGRESS (TAMBAHAN) ───────── */
-#sync-progress {
-  display: none;
-  margin-top: 8px;
-  padding: 10px 14px;
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--r);
-  font-size: 14px;
-  color: var(--text);
-}
-#sync-progress-bar {
-  width: 100%;
-  height: 4px;
-  background: var(--border);
-  border-radius: 2px;
-  margin-top: 6px;
-  overflow: hidden;
-}
-#sync-progress-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--green);
-  border-radius: 2px;
-  transition: width 0.3s ease;
-}
-#sync-progress-text {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  color: var(--muted);
-}
 
 /* ─── MODAL ──────────────────────────── */
 .overlay {
@@ -1038,32 +997,6 @@ select.form-input option { background: var(--raised); }
 .calc-eq:hover { opacity: .9; }
 
 /* ─── GS URL DISPLAY ─── */
-.gs-url-display {
-  display: flex; justify-content: space-between; align-items: center;
-  background: var(--raised); border: 1px solid var(--border);
-  border-radius: var(--r); padding: 12px 14px;
-  cursor: pointer; transition: border .15s;
-  margin-bottom: 8px;
-}
-.gs-url-display:hover { border-color: var(--sub); }
-#gs-url-text {
-  font-size: 12px; color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 80%;
-}
-.gs-edit-btn { font-size: 15px; color: var(--sub); white-space: nowrap; }
-.gs-save-btn {
-  flex: 1; background: var(--sub); color: var(--bg);
-  border: none; border-radius: var(--r); padding: 10px;
-  font-family: var(--font); font-size: 17px; cursor: pointer;
-}
-.gs-save-btn:hover { opacity: .85; }
-.gs-cancel-btn {
-  flex: 1; background: var(--surface); color: var(--text);
-  border: 1px solid var(--border); border-radius: var(--r); padding: 10px;
-  font-family: var(--font); font-size: 17px; cursor: pointer;
-}
-.gs-cancel-btn:hover { border-color: var(--red); color: var(--red); }
 
 
 /* ── Tombol hapus transaksi ── */
@@ -1614,14 +1547,12 @@ body > div[style*="z-index:999"] > div, body > div[style*="z-index: 999"] > div 
   .offline-bar { display: none; margin: calc(var(--topbar-h) + var(--safe-t) + 8px) 16px 0; padding: 10px 14px; border-radius: var(--rad-md); font-size: 13.5px; font-weight: 500; }
   .offline-bar.show { display: flex; align-items: center; gap: 8px; }
 }
-.sync-banner { align-items: center; gap: 8px; }
-.sync-banner .ico { font-size: 17px; }
 
 /* ─── 8. ELEMEN PENDUKUNG ──────────────────────────────────────────────── */
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 44px 24px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
 .empty-ico { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--raised); color: var(--sub); font-size: 28px; }
 .btn-ico { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.gs-btn-row .ico, .btn-ico .ico { font-size: 1.1em; }
+.btn-ico .ico { font-size: 1.1em; }
 .upload-ico { display: grid; place-items: center; font-size: 30px; margin-bottom: 8px; color: var(--sub); }
 .zone-label { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -1842,7 +1773,7 @@ div[data-more] { border-top: 1px solid var(--border); }
       return d;
     };
 
-    // data per-user di database (URL Google Sheets dan OpenAI API key)
+    // data per-user di database (OpenAI API key)
     window._authApi = api;   // dipakai app.js untuk log aktivitas
     window._userGetDoc = async () => (await api('user-doc')).doc;
     window._userSetDoc = async (data) => (await api('user-doc', 'PUT', { data })).doc;
@@ -2079,19 +2010,6 @@ div[data-more] { border-top: 1px solid var(--border); }
     <!-- HOME -->
     <div class="screen active" id="screen-home">
       <div class="page">
-        <div class="sync-banner hidden" id="sync-banner" onclick="manualSync()">
-          <svg class="ico" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span id="sync-banner-txt">Ada data yang belum tersinkron.</span>
-        </div>
-
-        <!-- ─── TAMBAHAN PROGRESS SYNC ─── -->
-        <div id="sync-progress">
-          <div id="sync-progress-text">
-            <span id="sync-progress-label">Menyinkron...</span>
-            <span id="sync-progress-count">0/0</span>
-          </div>
-          <div id="sync-progress-bar"><div id="sync-progress-fill" style="width:0%;"></div></div>
-        </div>
-
         <!-- Budget Alert Bar -->
         <div id="budget-alert-bar"></div>
 
@@ -2355,33 +2273,6 @@ div[data-more] { border-top: 1px solid var(--border); }
           </div>
           <div class="settings-item" onclick="dbRestore()">
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-cloud-download"/></svg></span><div><div class="s-item-text">Pulihkan dari Database</div><div class="s-item-sub">Ganti isi perangkat ini dengan isi database</div></div></div>
-            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
-          </div>
-        </div>
-
-        <div class="settings-section">
-          <div class="settings-head">Backup Google Sheets</div>
-          <div class="card-sm" style="margin-bottom:10px;">
-            <label class="form-label">URL Google Apps Script</label>
-            <div id="gs-url-display" class="gs-url-display" onclick="editGsUrl()">
-              <span id="gs-url-text">Belum diatur</span>
-              <span class="gs-edit-btn btn-ico"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>Edit</span>
-            </div>
-            <div id="gs-url-edit" style="display:none;">
-              <input class="gs-input" id="gs-url" placeholder="https://script.google.com/macros/s/.../exec"/>
-              <div style="display:flex;gap:8px;margin-top:8px;">
-                <button class="gs-save-btn btn-ico" onclick="confirmGsUrl()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Simpan</button>
-                <button class="gs-cancel-btn btn-ico" onclick="cancelGsUrl()"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>Batal</button>
-              </div>
-            </div>
-            <div class="gs-note">Google Sheets hanya untuk backup: tidak dipakai sebagai data utama dan tidak sinkron otomatis. Deploy script sebagai Web App, lalu paste URL di sini.</div>
-          </div>
-          <div class="settings-item" onclick="backupToSheets()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-cloud-upload"/></svg></span><div><div class="s-item-text">Backup Sekarang</div><div class="s-item-sub" id="backup-sub">Belum pernah backup</div></div></div>
-            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
-          </div>
-          <div class="settings-item" onclick="loadFromSheets()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-cloud-download"/></svg></span><div><div class="s-item-text">Impor dari Sheets</div><div class="s-item-sub">Tambahkan data lama yang belum ada (tidak menimpa)</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
         </div>
