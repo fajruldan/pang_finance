@@ -2522,12 +2522,203 @@ function checkOffline() {
 }
 
 // ─── EXPORT PDF ────────────────────────────────────────────────────────────
+// File PDF dibuat langsung (bukan lewat dialog cetak). Ukuran halaman A5: masih terbaca di layar HP
+// dan tetap pas kalau dicetak. Grafik digambar langsung di PDF (tajam walau dizoom).
+const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
+let _pdfBusy = false;
+
+async function ensureJsPDF() {
+  if(window.jspdf?.jsPDF) return;
+  await loadScriptOnce(JSPDF_CDN);
+}
+
 function openExportPDF() {
   const overlay = document.getElementById('pdf-overlay');
   if(overlay) overlay.classList.add('open');
+  ensureJsPDF().catch(() => {});   // siapkan library selagi dialog dibuka
 }
 
-function exportPDF() {
+// Font bawaan PDF tidak mengenal emoji: dibuang supaya tidak jadi karakter acak
+const pdfText = s => String(s == null ? '' : s)
+  .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, '-').replace(/…/g, '...').replace(/→/g, '->')
+  .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRecap, inclTx }) {
+  const { jsPDF } = window.jspdf;
+  const W = 420, H = 595, M = 24, CW = W - M * 2, BOTTOM = H - 30;   // A5
+  const doc = new jsPDF({ unit: 'pt', format: [W, H], compress: true });
+  const C = { ink:'#111827', sub:'#4b5563', line:'#e5e7eb', soft:'#f8f9fb', navy:'#1a1a2e', green:'#15803d', red:'#b91c1c', blue:'#1d4ed8', barIn:'#22c55e', barOut:'#ef4444' };
+  const FALLBACK = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
+  let y = M;
+
+  const font = (size, color = C.ink, bold = false) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(color); };
+  const text = (t, x, yy, align) => doc.text(t, x, yy, align ? { align } : undefined);
+  const box = (x, yy, w, h, color, r = 0) => { doc.setFillColor(color); if(r) doc.roundedRect(x, yy, w, h, r, r, 'F'); else doc.rect(x, yy, w, h, 'F'); };
+  const need = h => { if(y + h > BOTTOM) { doc.addPage(); y = M; return true; } return false; };
+  const sum = (list, type) => list.reduce((s, t) => s + (t.type === type ? Number(t.amount) || 0 : 0), 0);
+  const money = n => (n < 0 ? '-' : '') + fmt(n);
+  const catName = c => pdfText(c) || 'Lainnya';
+  const heading = (title, keep) => {
+    need(24 + keep);
+    font(11.5, C.navy, true); text(title, M, y + 10);
+    box(M, y + 15, CW, 1, C.navy);
+    y += 24;
+  };
+
+  const inc = sum(txs, 'income'), exp = sum(txs, 'expense'), bal = inc - exp;
+
+  // ── Kepala laporan ──
+  font(18, C.navy, true); text('x-dape', M, y + 14);
+  font(9, C.sub); text('Laporan Keuangan' + (pdfText(username) ? '  ·  ' + pdfText(username).slice(0, 30) : ''), M, y + 28);
+  font(11, C.ink, true); text(periodLabel, W - M, y + 14, 'right');
+  font(9, C.sub); text(rangeLabel, W - M, y + 28, 'right');
+  box(M, y + 36, CW, 2, C.navy);
+  y += 48;
+
+  // Grafik batang pemasukan vs pengeluaran: per hari (rentang pendek) atau per bulan
+  const barChart = () => {
+    const from = new Date(range.from + 'T00:00:00'), to = new Date(range.to + 'T00:00:00');
+    const daily = (to - from) / 86400000 <= 31;
+    let keys = [], labels = [], cut = false;
+    if(daily) {
+      for(const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) { keys.push(localDateStr(d)); labels.push(String(d.getDate())); }
+    } else {
+      for(const d = new Date(from.getFullYear(), from.getMonth(), 1); d <= to; d.setMonth(d.getMonth() + 1)) {
+        keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+        labels.push(BULAN_PENDEK[d.getMonth() + 1] + ' ' + String(d.getFullYear()).slice(2));
+      }
+      cut = keys.length > 13;                                  // maksimal 13 bulan ("1 Tahun" menyentuh 13 bulan kalender)
+      keys = keys.slice(-13); labels = labels.slice(-13);
+    }
+    const val = type => keys.map(k => sum(txs.filter(t => String(t.date).startsWith(k)), type));
+    const vi = val('income'), ve = val('expense'), max = Math.max(1, ...vi, ...ve);
+
+    heading(daily ? 'Arus Kas Harian' : 'Arus Kas Bulanan' + (cut ? ' (13 bulan terakhir)' : ''), 136);
+    box(M, y, 7, 7, C.barIn, 1.5);       font(8.5, C.sub); text('Pemasukan', M + 11, y + 6.5);
+    box(M + 70, y, 7, 7, C.barOut, 1.5); text('Pengeluaran', M + 81, y + 6.5);
+    y += 16;
+    const left = M + 42, cw = CW - 42, ch = 100, base = y + ch;
+    for(let i = 0; i <= 4; i++) {
+      const yy = base - ch * i / 4;
+      box(left, yy, cw, 0.5, C.line);
+      font(7.5, C.sub); text(i ? pdfText(fmtShort(Math.round(max * i / 4))) : '0', left - 5, yy + 2.5, 'right');
+    }
+    const slot = cw / keys.length, bw = Math.min(20, slot * 0.34);
+    const every = Math.ceil(keys.length / 16);
+    keys.forEach((k, i) => {
+      const cx = left + slot * (i + 0.5);
+      const hi = ch * vi[i] / max, he = ch * ve[i] / max;
+      if(hi > 0) box(cx - bw - 0.5, base - hi, bw, hi, C.barIn);
+      if(he > 0) box(cx + 0.5, base - he, bw, he, C.barOut);
+      if(i % every === 0) { font(7.5, C.sub); text(labels[i], cx, base + 10, 'center'); }
+    });
+    y = base + 22;
+  };
+
+  // Donat kategori pengeluaran
+  const donut = (cx, cy, R, r, parts, total) => {
+    let a = -Math.PI / 2;
+    parts.forEach(([amt, color]) => {
+      const sweep = amt / total * Math.PI * 2, n = Math.max(2, Math.ceil(sweep * 24));
+      const pts = [];
+      for(let i = 0; i <= n; i++) pts.push([cx + R * Math.cos(a + sweep * i / n), cy + R * Math.sin(a + sweep * i / n)]);
+      for(let i = n; i >= 0; i--) pts.push([cx + r * Math.cos(a + sweep * i / n), cy + r * Math.sin(a + sweep * i / n)]);
+      doc.setFillColor(color);
+      doc.lines(pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]), pts[0][0], pts[0][1], [1, 1], 'F', true);
+      a += sweep;
+    });
+  };
+
+  if(inclRecap) {
+    // ── Kartu ringkasan ──
+    const cw = (CW - 12) / 3;
+    [['Pemasukan', inc, C.green, '#ecfdf3'], ['Pengeluaran', exp, C.red, '#fef2f2'], ['Selisih', bal, bal >= 0 ? C.blue : C.red, '#eff6ff']]
+      .forEach(([label, v, color, bg], i) => {
+        const x = M + i * (cw + 6), value = money(v);
+        box(x, y, cw, 40, bg, 5);
+        font(8.5, C.sub); text(label, x + 8, y + 14);
+        font(13, color, true);
+        const w = doc.getTextWidth(value);
+        if(w > cw - 14) doc.setFontSize(13 * (cw - 14) / w);
+        text(value, x + 8, y + 31);
+      });
+    y += 52;
+    font(8.5, C.sub);
+    text(txs.length + ' transaksi' + (inc > 0 ? '  ·  Rate tabungan ' + Math.round(bal / inc * 100) + '%' : ''), M, y);
+    y += 14;
+
+    barChart();
+
+    const catMap = {};
+    txs.filter(t => t.type === 'expense').forEach(t => { const k = t.cat || 'Lainnya'; catMap[k] = (catMap[k] || 0) + (Number(t.amount) || 0); });
+    const cats = Object.entries(catMap).sort((a, b) => b[1] - a[1])
+      .map(([cat, amt], i) => ({ cat, amt, color: CAT_HEX[cat] || FALLBACK[i % FALLBACK.length] }));
+    if(cats.length && exp > 0) {
+      const R = 56, rowH = 15;
+      heading('Pengeluaran per Kategori', Math.min(Math.max(cats.length * rowH, R * 2), 200) + 4);
+      const top = y, page = doc.getNumberOfPages();
+      donut(M + R, top + R + 2, R, R * 0.62, cats.map(c => [c.amt, c.color]), exp);
+      font(7.5, C.sub); text('Total', M + R, top + R - 2, 'center');
+      font(9.5, C.ink, true); text(pdfText(fmtShort(exp)), M + R, top + R + 10, 'center');
+      const x = M + R * 2 + 16;
+      cats.forEach(c => {
+        need(rowH);
+        box(x, y + 3, 7, 7, c.color, 1.5);
+        font(9);
+        text(doc.splitTextToSize(catName(c.cat), 108)[0], x + 12, y + 9.5);
+        font(9, C.ink, true); text(money(c.amt), W - M - 28, y + 9.5, 'right');
+        font(8.5, C.sub); text(c.amt / exp < 0.01 ? '<1%' : Math.round(c.amt / exp * 100) + '%', W - M, y + 9.5, 'right');
+        y += rowH;
+      });
+      if(doc.getNumberOfPages() === page) y = Math.max(y, top + R * 2 + 4);
+      y += 14;
+    }
+  }
+
+  // ── Daftar transaksi ──
+  if(inclTx) {
+    const col = { date: M + 5, desc: M + 62, cat: M + 207, end: W - M - 5 };
+    const tableHead = () => {
+      box(M, y, CW, 18, C.navy);
+      font(8.5, '#ffffff', true);
+      text('Tanggal', col.date, y + 12); text('Keterangan', col.desc, y + 12); text('Kategori', col.cat, y + 12);
+      text('Jumlah', col.end, y + 12, 'right');
+      y += 18;
+    };
+    heading('Daftar Transaksi (' + txs.length + ')', 120);
+    tableHead();
+    const sorted = txs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')));
+    sorted.forEach((t, i) => {
+      const isInc = t.type === 'income';
+      font(9.5);
+      const desc = doc.splitTextToSize(pdfText(t.desc) || 'Tanpa keterangan', 138);
+      const extra = [pdfText(t.svc), t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join('  ·  ');
+      font(8.5);
+      const cat = doc.splitTextToSize(catName(t.cat), 70);
+      const h = Math.max(desc.length * 11.5 + (extra ? 10 : 0), cat.length * 10.5) + 8;
+      if(need(h)) tableHead();
+      if(i % 2) box(M, y, CW, h, C.soft);
+      font(8.5, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, y + 12);
+      font(9.5); text(desc, col.desc, y + 12);
+      if(extra) { font(8, C.sub); text(extra, col.desc, y + 12 + desc.length * 11.5 - 1); }
+      font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), col.end, y + 12, 'right');
+      box(M, y + h - 0.5, CW, 0.5, C.line);
+      y += h;
+    });
+  }
+
+  const pages = doc.getNumberOfPages();
+  for(let p = 1; p <= pages; p++) {
+    doc.setPage(p);
+    font(8, '#6b7280');
+    text('x-dape  ·  dibuat ' + pdfText(fmtTanggal(todayStr())), M, H - 14);
+    text(p + ' / ' + pages, W - M, H - 14, 'right');
+  }
+  return doc;
+}
+
+async function exportPDF() {
+  if(_pdfBusy) return;
   const inclTx    = document.getElementById('pdf-opt-tx')?.checked;
   const inclRecap = document.getElementById('pdf-opt-recap')?.checked;
   const period    = document.getElementById('pdf-period')?.value || 'all';
@@ -2535,422 +2726,29 @@ function exportPDF() {
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
   const txs = filterByPeriod(state.transactions, period).filter(t => t);
-  const periodLabel = exportPeriodLabel(period);
+  if(!txs.length) { showToast('Tidak ada transaksi pada periode ini'); return; }
 
-  const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const bal = inc - exp;
-  const savRate = inc > 0 ? Math.round(bal/inc*100) : 0;
-
-  const catMap = {};
-  txs.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
-  const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
-
-  const CAT_COLORS_PDF = CAT_HEX;
-  const FCOLS = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
-
-  function buildDonut(cats, total) {
-    if(!cats.length || total <= 0) return '';
-    const R=72, cx=90, cy=90, sw=32, circ=2*Math.PI*R;
-    let slices='', offset=0;
-    cats.forEach(([cat,amt],i) => {
-      const pct=amt/total, dash=pct*circ;
-      const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
-      slices+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${color}" stroke-width="${sw}"
-        stroke-dasharray="${dash.toFixed(2)} ${(circ-dash).toFixed(2)}"
-        stroke-dashoffset="${(-(offset/total)*circ).toFixed(2)}"
-        transform="rotate(-90 ${cx} ${cy})"/>`;
-      offset+=amt;
-    });
-    return `<svg width="180" height="180" viewBox="0 0 180 180">
-      <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#f3f4f6" stroke-width="${sw}"/>
-      ${slices}
-      <text x="${cx}" y="${cy-8}" text-anchor="middle" font-size="9" fill="#9ca3af" font-family="Arial">Total</text>
-      <text x="${cx}" y="${cy+9}" text-anchor="middle" font-size="11" font-weight="bold" fill="#111827" font-family="Arial">${fmtShort(total)}</text>
-    </svg>`;
-  }
-
-  function buildBarChart(txs, period) {
-    const W=520, H=160, pL=58, pB=30, pT=16, pR=10;
-    const cW=W-pL-pR, cH=H-pB-pT;
-    let labels=[], incD=[], expD=[];
-    const now=new Date();
-
-    if(period==='week') {
-      for(let i=6;i>=0;i--) {
-        const d=new Date(now); d.setDate(d.getDate()-i);
-        const ds=localDateStr(d);
-        labels.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'\n'+d.getDate());
-        const dx=txs.filter(t=>t.date===ds);
-        incD.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
-        expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
-      }
-    } else if(period==='3month'||period==='1year') {
-      // per bulan, berurutan sesuai kalender (bukan Jan–Des)
-      const r = getDateRange(period);
-      const from=new Date(r.from+'T00:00:00'), to=new Date(r.to+'T00:00:00');
-      const mn=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-      const idx={};
-      for(let d=new Date(from.getFullYear(),from.getMonth(),1); d<=to; d.setMonth(d.getMonth()+1)) {
-        idx[d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')] = labels.length;
-        labels.push(mn[d.getMonth()] + ((d.getMonth()===0 || !labels.length) ? ' '+String(d.getFullYear()).slice(2) : ''));
-        incD.push(0); expD.push(0);
-      }
-      txs.forEach(t=>{
-        const i=idx[String(t.date).slice(0,7)]; if(i===undefined) return;
-        if(t.type==='income') incD[i]+=(Number(t.amount)||0); else expD[i]+=(Number(t.amount)||0);
-      });
-    } else if(period==='month'||period==='prev'||period==='1month'||period==='2week') {
-      const r = getDateRange(period);
-      if(!r || !r.from || !r.to) return buildBarChart(txs, 'week');
-      const from=new Date(r.from+'T00:00:00'), to=new Date(r.to+'T00:00:00');
-      if(isNaN(from.getTime()) || isNaN(to.getTime())) return buildBarChart(txs, 'week');
-      for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
-        const ds=localDateStr(d);
-        labels.push(d.getDate()+'');
-        const dx=txs.filter(t=>t.date===ds);
-        incD.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
-        expD.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
-      }
-    } else {
-      const months=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
-      labels=months; incD=new Array(12).fill(0); expD=new Array(12).fill(0);
-      txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1;
-        if(t.type==='income') incD[m]+=(Number(t.amount)||0); else expD[m]+=(Number(t.amount)||0); });
-    }
-
-    const maxVal=Math.max(...incD,...expD,1);
-    const n=labels.length;
-    const slotW=cW/n;
-    const bw=Math.max(3, Math.min(16, slotW*0.3));
-    const gap=bw*0.4;
-    let bars='',xLbl='',yGrid='';
-
-    for(let s=0;s<=4;s++) {
-      const y=pT+cH*(1-s/4), v=maxVal*(s/4);
-      yGrid+=`<line x1="${pL}" y1="${y.toFixed(1)}" x2="${W-pR}" y2="${y.toFixed(1)}" stroke="#f0f0f0" stroke-width="0.8"/>`;
-      yGrid+=`<text x="${pL-5}" y="${(y+3.5).toFixed(1)}" text-anchor="end" font-size="8" fill="#9ca3af" font-family="Arial">${fmtShort(v)}</text>`;
-    }
-    labels.forEach((lbl,i)=>{
-      const x=pL+(i+0.5)*slotW;
-      const iH=Math.max(0,(incD[i]/maxVal)*cH);
-      const eH=Math.max(0,(expD[i]/maxVal)*cH);
-      if(iH>0) bars+=`<rect x="${(x-bw-gap/2).toFixed(1)}" y="${(pT+cH-iH).toFixed(1)}" width="${bw}" height="${iH.toFixed(1)}" fill="#4ade80" rx="2"/>`;
-      if(eH>0) bars+=`<rect x="${(x+gap/2).toFixed(1)}" y="${(pT+cH-eH).toFixed(1)}" width="${bw}" height="${eH.toFixed(1)}" fill="#f87171" rx="2"/>`;
-      if(n<=31 || i%Math.ceil(n/20)===0)
-        xLbl+=`<text x="${x.toFixed(1)}" y="${H-pB+12}" text-anchor="middle" font-size="7.5" fill="#9ca3af" font-family="Arial">${lbl}</text>`;
-    });
-    return `<svg width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-      ${yGrid}
-      <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#d1d5db" stroke-width="1"/>
-      <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#d1d5db" stroke-width="1"/>
-      ${bars}${xLbl}
-      <rect x="${pL}" y="3" width="9" height="7" fill="#4ade80" rx="1.5"/>
-      <text x="${pL+12}" y="10" font-size="8.5" fill="#4b5563" font-family="Arial">Pemasukan</text>
-      <rect x="${pL+72}" y="3" width="9" height="7" fill="#f87171" rx="1.5"/>
-      <text x="${pL+84}" y="10" font-size="8.5" fill="#4b5563" font-family="Arial">Pengeluaran</text>
-    </svg>`;
-  }
-
-  const tglPrint = new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  const username = window._userName || 'x-dape';
-
-  const sorted = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
-
-  let html = `<!DOCTYPE html>
-<html lang="id"><head>
-<meta charset="UTF-8"/>
-<title>x-dape — Laporan ${periodLabel}</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box;}
-html{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-body{
-  font-family:Arial,Helvetica,sans-serif;
-  font-size:11px;color:#111827;
-  background:#fff;
-  padding:28px 32px;
-  max-width:800px;
-  margin:0 auto;
-}
-.print-bar{
-  position:fixed;bottom:0;left:0;right:0;
-  background:#1a1a2e;color:#fff;
-  padding:12px 24px;
-  display:flex;align-items:center;justify-content:space-between;
-  gap:12px;font-family:Arial,sans-serif;font-size:13px;
-  z-index:9999;box-shadow:0 -4px 24px rgba(0,0,0,.3);
-}
-.print-bar strong{font-size:14px;}
-.print-bar .hint{color:#9ca3af;font-size:11px;margin-left:10px;}
-.print-bar .btn-print{
-  background:#fff;color:#1a1a2e;border:none;
-  padding:9px 20px;border-radius:8px;
-  font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;
-}
-.print-bar .btn-print:hover{background:#e5e7eb;}
-.print-bar .btn-close{
-  background:transparent;color:#6b7280;border:none;
-  padding:8px 10px;font-size:18px;cursor:pointer;line-height:1;
-}
-.print-bar .btn-close:hover{color:#fff;}
-@media print{
-  .print-bar{display:none !important;}
-  body{padding:0 !important;max-width:100% !important;}
-}
-.doc-header{
-  display:flex;justify-content:space-between;align-items:flex-start;
-  border-bottom:2.5px solid #1a1a2e;
-  padding-bottom:14px;margin-bottom:20px;
-}
-.doc-title{font-size:20px;font-weight:700;color:#1a1a2e;letter-spacing:-0.3px;}
-.doc-sub{font-size:10px;color:#6b7280;margin-top:3px;}
-.doc-meta{text-align:right;}
-.doc-meta .period-badge{
-  display:inline-block;background:#1a1a2e;color:#fff;
-  font-size:9px;font-weight:600;letter-spacing:.6px;
-  padding:3px 10px;border-radius:100px;text-transform:uppercase;
-  margin-bottom:4px;
-}
-.doc-meta .print-date{font-size:9px;color:#9ca3af;}
-.section{margin-bottom:22px;}
-.section-title{
-  font-size:10px;font-weight:700;text-transform:uppercase;
-  letter-spacing:0.8px;color:#6b7280;
-  margin-bottom:10px;padding-bottom:6px;
-  border-bottom:1px solid #e5e7eb;
-  display:flex;align-items:center;gap:6px;
-}
-.section-title span{font-size:13px;}
-.summary-grid{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
-  margin-bottom:6px;
-}
-.sum-box{
-  border:1px solid #e5e7eb;border-radius:8px;
-  padding:10px 12px;background:#fafafa;
-}
-.sum-box .lbl{font-size:9px;color:#9ca3af;text-transform:uppercase;letter-spacing:.5px;}
-.sum-box .val{font-size:15px;font-weight:700;margin-top:3px;line-height:1.2;}
-.sum-box .val.inc{color:#15803d;}
-.sum-box .val.exp{color:#dc2626;}
-.sum-box .val.bal-pos{color:#1d4ed8;}
-.sum-box .val.bal-neg{color:#dc2626;}
-.sum-box .val.neu{color:#374151;}
-.sum-box .sub-note{font-size:8.5px;color:#9ca3af;margin-top:2px;}
-.charts-row{display:flex;gap:20px;align-items:flex-start;margin-bottom:4px;}
-.chart-donut-wrap{flex-shrink:0;}
-.chart-bar-wrap{flex:1;min-width:0;}
-.chart-bar-wrap svg{width:100%;height:auto;}
-.chart-label{font-size:9px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;}
-.cat-table{width:100%;border-collapse:collapse;margin-top:2px;}
-.cat-table th{
-  font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
-  color:#fff;background:#1a1a2e;
-  padding:6px 8px;text-align:left;
-}
-.cat-table th.r{text-align:right;}
-.cat-table td{padding:6px 8px;border-bottom:1px solid #f3f4f6;vertical-align:middle;}
-.cat-table tr:nth-child(even) td{background:#f9fafb;}
-.cat-table .cat-bar-bg{
-  height:5px;background:#f3f4f6;border-radius:3px;width:100%;
-  min-width:60px;overflow:hidden;
-}
-.cat-bar-fill{height:100%;border-radius:3px;}
-.tx-table{width:100%;border-collapse:collapse;}
-.tx-table th{
-  font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;
-  color:#fff;background:#1a1a2e;
-  padding:7px 8px;text-align:left;
-}
-.tx-table th.r{text-align:right;}
-.tx-table td{
-  padding:6px 8px;border-bottom:1px solid #f3f4f6;
-  vertical-align:middle;font-size:10.5px;
-}
-.tx-table tr:nth-child(even) td{background:#f9fafb;}
-.tx-table tr:last-child td{border-bottom:none;}
-.badge{
-  display:inline-block;padding:2px 8px;border-radius:100px;
-  font-size:9px;font-weight:600;white-space:nowrap;
-}
-.badge-in{background:#dcfce7;color:#15803d;}
-.badge-out{background:#fee2e2;color:#dc2626;}
-.amount-in{color:#15803d;font-weight:700;text-align:right;}
-.amount-out{color:#dc2626;font-weight:700;text-align:right;}
-.td-r{text-align:right;}
-.td-c{text-align:center;}
-.doc-footer{
-  margin-top:20px;padding-top:10px;
-  border-top:1px solid #e5e7eb;
-  display:flex;justify-content:space-between;
-  font-size:9px;color:#9ca3af;
-  page-break-inside:avoid;
-  page-break-before:avoid;
-}
-@page{
-  size:A4;
-  margin:14mm 16mm;
-}
-@media print{
-  .section{page-break-inside:avoid;}
-  .section.tx-section{page-break-inside:auto;}
-  .tx-table tr{page-break-inside:avoid;}
-  .doc-footer{
-    page-break-before:avoid !important;
-    page-break-inside:avoid !important;
-  }
-  @page{orphans:4;widows:4;}
-}
-</style>
-</head><body>
-
-<div class="print-bar">
-  <div>
-    <strong>x-dape — Laporan ${periodLabel}</strong>
-    <span class="hint">Pilih "Simpan sebagai PDF" di dialog cetak</span>
-  </div>
-  <div style="display:flex;gap:8px;align-items:center;">
-    <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
-    <button class="btn-close" onclick="window.close()" title="Tutup">✕</button>
-  </div>
-</div>
-
-<div style="padding-bottom:68px;">
-
-<div class="doc-header">
-  <div>
-    <div class="doc-title">x-dape</div>
-    <div class="doc-sub">Laporan Keuangan &nbsp;·&nbsp; ${username}</div>
-  </div>
-  <div class="doc-meta">
-    <div class="period-badge">${periodLabel}</div>
-    <div class="print-date">${tglPrint}</div>
-  </div>
-</div>`;
-
-  if(inclRecap) {
-    html += `<div class="section">
-  <div class="section-title"><span>📊</span> Ringkasan Keuangan</div>
-  <div class="summary-grid">
-    <div class="sum-box">
-      <div class="lbl">Pemasukan</div>
-      <div class="val inc">${fmt(inc)}</div>
-      <div class="sub-note">${txs.filter(t=>t.type==='income').length} transaksi</div>
-    </div>
-    <div class="sum-box">
-      <div class="lbl">Pengeluaran</div>
-      <div class="val exp">${fmt(exp)}</div>
-      <div class="sub-note">${txs.filter(t=>t.type==='expense').length} transaksi</div>
-    </div>
-    <div class="sum-box">
-      <div class="lbl">Selisih</div>
-      <div class="val ${bal>=0?'bal-pos':'bal-neg'}">${fmt(bal)}</div>
-      <div class="sub-note">Rate tabungan ${savRate}%</div>
-    </div>
-    <div class="sum-box">
-      <div class="lbl">Total Transaksi</div>
-      <div class="val neu">${txs.length}</div>
-      <div class="sub-note">entri tercatat</div>
-    </div>
-  </div>
-</div>`;
-
-    if(cats.length) {
-      html += `<div class="section">
-  <div class="section-title"><span>🍩</span> Pengeluaran per Kategori</div>
-  <div class="charts-row">
-    <div class="chart-donut-wrap">
-      <div class="chart-label">Proporsi</div>
-      ${buildDonut(cats, exp)}
-    </div>
-    <div style="flex:1;min-width:0;">
-      <div class="chart-label">Tren Arus Kas</div>
-      <div class="chart-bar-wrap">${buildBarChart(txs, period)}</div>
-    </div>
-  </div>
-  <table class="cat-table" style="margin-top:12px;">
-    <thead><tr>
-      <th style="width:24px;"></th>
-      <th>Kategori</th>
-      <th class="r">Jumlah</th>
-      <th class="r" style="width:50px;">%</th>
-      <th style="width:120px;">Proporsi</th>
-    </tr></thead>
-    <tbody>`;
-      cats.forEach(([cat,amt],i)=>{
-        const pct=exp>0?Math.round(amt/exp*100):0;
-        const color=CAT_COLORS_PDF[cat]||FCOLS[i%FCOLS.length];
-        const emoji=cat.match(/^\S+/)?.[0]||'';
-        const name=cat.replace(/^\S+\s*/,'');
-        html+=`<tr>
-          <td style="text-align:center;"><div style="width:10px;height:10px;border-radius:3px;background:${color};margin:0 auto;"></div></td>
-          <td>${emoji} ${name}</td>
-          <td class="td-r" style="color:${color};font-weight:700;">${fmt(amt)}</td>
-          <td class="td-r" style="color:${color};font-weight:600;">${pct}%</td>
-          <td><div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%;background:${color};"></div></div></td>
-        </tr>`;
-      });
-      html+=`</tbody></table>
-</div>`;
-    }
-  }
-
-  if(inclTx) {
-    html+=`<div class="section tx-section">
-  <div class="section-title"><span>📋</span> Daftar Transaksi (${sorted.length})</div>
-  <table class="tx-table">
-    <thead><tr>
-      <th style="width:80px;">Tanggal</th>
-      <th>Keterangan</th>
-      <th style="width:100px;">Kategori</th>
-      <th class="td-c" style="width:76px;">Tipe</th>
-      <th class="r" style="width:100px;">Jumlah</th>
-    </tr></thead>
-    <tbody>`;
-    sorted.forEach(t=>{
-      const isInc=t.type==='income';
-      html+=`<tr>
-        <td style="color:#6b7280;white-space:nowrap;">${fmtTanggal(t.date)}</td>
-        <td>${t.icon||''} ${t.desc||'-'}</td>
-        <td style="color:#6b7280;font-size:10px;">${t.cat||'-'}</td>
-        <td class="td-c"><span class="badge ${isInc?'badge-in':'badge-out'}">${isInc?'Masuk':'Keluar'}</span></td>
-        <td class="${isInc?'amount-in':'amount-out'}">${isInc?'+':'-'} ${fmt(t.amount)}</td>
-      </tr>`;
-    });
-    html+=`</tbody></table>
-  <div class="doc-footer">
-    <span>x-dape — Aplikasi Keuangan Pribadi</span>
-    <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
-  </div>
-</div>`;
-  } else {
-    html+=`<div class="doc-footer">
-  <span>x-dape — Aplikasi Keuangan Pribadi</span>
-  <span>Digenerate: ${new Date().toLocaleString('id-ID')}</span>
-</div>`;
-  }
-
-  html+=`\n</div>\n</body></html>`;
-
+  _pdfBusy = true;
+  showToast('⏳ Membuat PDF...');
   try {
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href   = url;
-    a.target = '_blank';
-    a.rel    = 'noopener';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    showToast('📄 Laporan dibuka — klik Cetak / Simpan PDF');
+    try { await ensureJsPDF(); } catch(e) { showToast('Gagal memuat library PDF — cek koneksi internet'); return; }
+    const dates = txs.map(t => String(t.date)).sort();
+    const range = getDateRange(period) || { from: dates[0], to: dates[dates.length - 1] };
+    const doc = buildReportPDF({
+      txs, range, inclRecap, inclTx,
+      periodLabel: exportPeriodLabel(period),
+      rangeLabel: pdfText(fmtTanggal(range.from) + ' - ' + fmtTanggal(range.to)),
+      username: window._userName || ''
+    });
+    doc.save('xdape-laporan-' + exportPeriodLabel(period, 'file') + '-' + todayStr() + '.pdf');
+    document.getElementById('pdf-overlay')?.classList.remove('open');
+    showToast('✓ PDF diunduh — buka dari notifikasi atau folder Download');
   } catch(err) {
-    showToast('Gagal membuat laporan: ' + err.message);
+    showToast('Gagal membuat PDF: ' + err.message);
     console.error('exportPDF error:', err);
+  } finally {
+    _pdfBusy = false;
   }
-
-  const overlay = document.getElementById('pdf-overlay');
-  if(overlay) overlay.classList.remove('open');
 }
 
 function exportCSV() {
