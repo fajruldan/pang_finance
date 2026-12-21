@@ -1,10 +1,13 @@
-const { endSession, peekSession } = require('./lib/session');
+const { endSession, peekSession, revokeSession } = require('./lib/session');
 const { getSql } = require('./lib/db');
 const { logEvent } = require('./lib/activitylog');
 const { send, guard } = require('./lib/http');
 
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;
+  try {
+    await revokeSession(req);
+  } catch (e) { console.error('logout revoke error:', e && e.message); }
   try {
     const s = peekSession(req);
     if (s) {
