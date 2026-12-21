@@ -1,12 +1,3 @@
-// Data utama aplikasi di Neon: transaksi + (tabungan, anggaran, transaksi rutin).
-// Google Sheets TIDAK dipakai di sini: Sheets hanya untuk backup manual dari aplikasi.
-//
-//   GET  /api/data?after=<rev>&limit=500   -> perubahan sejak <rev> (transaksi baru/diubah/dihapus), bertahap
-//   POST /api/data  {put:[tx...], del:[id...], meta:{goals,budgets,recurring}}
-//
-// "rev" = nomor urut perubahan (naik terus). Perangkat menyimpan rev terakhir yang sudah diterima,
-// jadi sinkron berikutnya hanya mengambil yang berubah (cepat, berapa pun jumlah transaksinya).
-// Transaksi yang dihapus disimpan sebagai penanda (deleted=true) supaya perangkat lain ikut menghapus.
 const { getSql } = require('./lib/db');
 const { requireUser } = require('./lib/session');
 const { send, fail, readJson, guard } = require('./lib/http');
@@ -175,6 +166,6 @@ module.exports = async (req, res) => {
     return send(res, 200, out);
   } catch (e) {
     console.error('data error:', e);
-    return fail(res, 500, 'server-error', 'Server bermasalah: ' + String((e && e.message) || e).split('\n')[0].slice(0, 160));
+    return fail(res, 500, 'server-error', 'Server bermasalah, coba lagi');
   }
 };
