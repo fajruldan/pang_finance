@@ -2,6 +2,12 @@
 const ico = (name, cls) => '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
 
 
+// ─── KEAMANAN: semua data yang ditempel ke HTML WAJIB lewat _esc (anti XSS) ──
+const _esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+// nilai yang dipakai sebagai argumen di onclick="fungsi(...)"
+const _jsArg = v => _esc(JSON.stringify(String(v)));
+
+
 // ─── PERFORMA ──────────────────────────────────────────────────────────────
 // Chart.js: pendekkan animasi di layar kecil (dipasang begitu library selesai dimuat, lihat ensureChart)
 function applyChartDefaults() {
@@ -14,11 +20,17 @@ function applyChartDefaults() {
 
 // Library besar dimuat HANYA saat dibutuhkan (dulu ~2 MB dimuat setiap membuka aplikasi)
 const _libLoading = {};
+const CDN_SRI = {
+  'https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.js': 'sha384-lm7tNiW/3uF4tLujoEeoR94zIODe3hCWqRtW0UgxpQE3QslzOhlD22UqQk1tSBhB',
+  'https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js': 'sha384-P7KKlGD3Ng66Ds7oTliLzTnol6DbK+k7PafNYXIBDQ4b5eFWtmqctplDVOxslglR',
+  'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3'
+};
 function loadScriptOnce(url) {
   if(_libLoading[url]) return _libLoading[url];
   return _libLoading[url] = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = url; s.async = true;
+    if (CDN_SRI[url]) { s.integrity = CDN_SRI[url]; s.crossOrigin = 'anonymous'; }   // file CDN diubah = ditolak browser
     s.onload = resolve;
     s.onerror = () => { delete _libLoading[url]; reject(new Error('gagal memuat ' + url)); };
     document.head.appendChild(s);
@@ -46,6 +58,8 @@ function ensureChart() {
 }
 async function ensureExcelJS() {
   if(window.ExcelJS) return;
+  // tanpa baris ini ExcelJS mencoba menjalankan teks sebagai kode (dilarang CSP)
+  if(!('regeneratorRuntime' in window)) window.regeneratorRuntime = undefined;
   await loadScriptOnce('https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js');
 }
 ensureChart();
@@ -80,9 +94,9 @@ function chunkedMore(container) {
   }
 }
 function recapRowHtml(t) {
-  return '<tr><td style="color:var(--muted);font-size:15px;padding:12px 8px;white-space:nowrap;">'+fmtTanggal(t.date)+'</td>'
-    +'<td style="font-size:16px;font-weight:500;padding:12px 8px;">'+(t.icon||'')+'&nbsp;'+(t.desc||'-')+'</td>'
-    +'<td style="font-size:15px;color:var(--muted);padding:12px 8px;">'+(t.cat||'-')+'</td>'
+  return '<tr><td style="color:var(--muted);font-size:15px;padding:12px 8px;white-space:nowrap;">'+_esc(fmtTanggal(t.date))+'</td>'
+    +'<td style="font-size:16px;font-weight:500;padding:12px 8px;">'+_esc(t.icon||'')+'&nbsp;'+_esc(t.desc||'-')+'</td>'
+    +'<td style="font-size:15px;color:var(--muted);padding:12px 8px;">'+_esc(t.cat||'-')+'</td>'
     +'<td style="font-size:16px;font-weight:600;text-align:right;padding:12px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>';
 }
 
@@ -251,7 +265,6 @@ const DIGITAL_GROUPS = [
 const INV_KEY = 'mm_invest_on';
 let investOn = false;
 
-const _esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 function catOptionsHTML(current) {
   const group = (label, list) => '<optgroup label="' + label + '">' +
     list.map(c => '<option value="' + _esc(catVal(c)) + '">' + _esc(catVal(c)) + '</option>').join('') + '</optgroup>';
@@ -880,12 +893,12 @@ function actRowHTML(l) {
     const amt = l.amount == null || l.amount === 0 && !l.txType ? '' :
       '<div class="act-amt ' + (inc ? 'in' : 'out') + (l.kind === 'tx_delete' ? ' del' : '') + '">' + (inc ? '+' : '−') + fmt(l.amount) + '</div>';
     return '<div class="act-row"><div class="act-main"><div class="act-top"><span class="act-title">' + _esc(l.desc || 'Transaksi') + '</span>' + amt + '</div>' +
-      '<div class="act-sub">' + _esc(l.cat || '') + (l.date ? ' · tgl transaksi ' + fmtTanggal(l.date) : '') + '</div>' +
+      '<div class="act-sub">' + _esc(l.cat || '') + (l.date ? ' · tgl transaksi ' + _esc(fmtTanggal(l.date)) : '') + '</div>' +
       (l.note ? '<div class="act-note">' + _esc(l.note) + '</div>' : '') +
-      '<div class="act-meta"><span class="act-chip ' + l.kind + '">' + chip + '</span> oleh ' + who + ' · ' + when + (dev ? '<br>' + dev : '') + '</div></div></div>';
+      '<div class="act-meta"><span class="act-chip ' + _esc(l.kind) + '">' + chip + '</span> oleh ' + who + ' · ' + when + (dev ? '<br>' + dev : '') + '</div></div></div>';
   }
   const meta = { login: ['🔐', 'Login berhasil', ''], login_gagal: ['⚠️', 'Login gagal (password salah)', 'bad'],
-                 terkunci: ['🔒', 'Akun dikunci sementara', 'bad'], logout: ['🚪', 'Logout', ''] }[l.kind] || ['•', l.kind, ''];
+                 terkunci: ['🔒', 'Akun dikunci sementara', 'bad'], logout: ['🚪', 'Logout', ''] }[l.kind] || ['•', _esc(l.kind), ''];
   return '<div class="act-row"><div class="act-main"><div class="act-top"><span class="act-title ' + meta[2] + '">' + meta[0] + ' ' + meta[1] + '</span></div>' +
     (l.note ? '<div class="act-note">' + _esc(l.note) + '</div>' : '') +
     '<div class="act-meta">' + who + ' · ' + when + (dev ? '<br>' + dev : '') + '</div></div></div>';
@@ -932,6 +945,7 @@ async function loadActivity(reset) {
 // ─── AUTH ──────────────────────────────────────────────────────────────────
 function openChangeAccount() {
   document.getElementById('acc-user').value    = window._userName || '';
+  document.getElementById('acc-current').value = '';
   document.getElementById('acc-new').value     = '';
   document.getElementById('acc-confirm').value = '';
   document.getElementById('acc-error').textContent = '';
@@ -942,6 +956,7 @@ function openChangeAccount() {
 async function saveChangeAccount() {
   const current  = window._userName || '';
   const username = (document.getElementById('acc-user').value || '').trim().toLowerCase();
+  const curPass  = document.getElementById('acc-current').value;
   const newPass  = document.getElementById('acc-new').value;
   const confirm  = document.getElementById('acc-confirm').value;
   const errEl    = document.getElementById('acc-error');
@@ -950,12 +965,14 @@ async function saveChangeAccount() {
   const nameChanged = username !== current;
   const passChanged = newPass !== '';
   if(nameChanged && !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) { errEl.textContent = 'Username 3–32 karakter: huruf kecil, angka, titik, strip, atau garis bawah'; return; }
-  if(passChanged && newPass.length < 6)  { errEl.textContent = 'Password baru minimal 6 karakter'; return; }
+  if(passChanged && newPass.length < 10) { errEl.textContent = 'Password baru minimal 10 karakter'; return; }
   if(passChanged && newPass !== confirm) { errEl.textContent = 'Konfirmasi password tidak cocok'; return; }
   if(!nameChanged && !passChanged)       { errEl.textContent = 'Tidak ada yang diubah'; return; }
+  if(!curPass)                           { errEl.textContent = 'Isi password saat ini'; return; }
 
   try {
     const d = await window._authChangeAccount({
+      currentPassword: curPass,
       username: nameChanged ? username : undefined,
       newPassword: passChanged ? newPass : undefined
     });
@@ -1013,6 +1030,10 @@ async function doLogin() {
 function doLogout() {
   document.querySelectorAll('.overlay.open, .modal.open').forEach(el => el.classList.remove('open'));
   if (typeof closeDrawer === 'function') closeDrawer();
+  // API key tersimpan di server dan diambil lagi saat login; salinan di perangkat dibuang
+  // (kecuali belum sempat terkirim karena offline)
+  if (!getPending().includes('openaiKey')) localField.set('openaiKey', '');
+  _userDoc = null; _userDocFor = null;
   window._userId = null;            // hentikan sinkron database untuk akun ini sebelum isi layar dikosongkan
 
   state = {
@@ -1578,17 +1599,17 @@ function txCard(t) {
   const date = t.date ? fmtTanggal(t.date) : '-';
   const cat = t.cat || 'Lainnya';
 
-  return `<div class="tx-item" id="tx-${t.id}" onclick="openEditTx('${t.id}')">
-    <div class="tx-ico">${icon}</div>
+  return `<div class="tx-item" id="tx-${_esc(t.id)}" onclick="openEditTx(${_jsArg(t.id)})">
+    <div class="tx-ico">${_esc(icon)}</div>
     <div class="tx-meta">
-      <div class="tx-name">${desc}</div>
-      <div class="tx-sub">${date} · ${cat}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${[t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · ')}</div>` : ''}
+      <div class="tx-name">${_esc(desc)}</div>
+      <div class="tx-sub">${_esc(date)} · ${_esc(cat)}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${_esc([t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · '))}</div>` : ''}
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
       <div class="tx-sync${t.synced?' ok':''}"></div>
     </div>
-    <button class="icon-btn sm danger tx-del" onclick="event.stopPropagation();deleteTx('${t.id}')" title="Hapus" aria-label="Hapus transaksi">${ico('trash-2')}</button>
+    <button class="icon-btn sm danger tx-del" onclick="event.stopPropagation();deleteTx(${_jsArg(t.id)})" title="Hapus" aria-label="Hapus transaksi">${ico('trash-2')}</button>
   </div>`;
 }
 
@@ -1603,11 +1624,11 @@ function deleteTx(id) {
   div.innerHTML = `
     <div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.6);">
       <div style="text-align:center;font-size:17px;font-weight:700;color:var(--text);margin-bottom:6px;">Hapus Transaksi?</div>
-      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${tx.desc || ''} · ${fmt(tx.amount)}</div>
+      <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(tx.desc || '')} · ${fmt(tx.amount)}</div>
       <div style="display:flex;gap:10px;">
         <button onclick="document.getElementById('del-dialog').remove()"
           style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
-        <button onclick="confirmDeleteTx('${id}')"
+        <button onclick="confirmDeleteTx(${_jsArg(id)})"
           style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
       </div>
     </div>`;
@@ -1956,7 +1977,7 @@ function renderBudgets() {
     const warn = pct >= 80;
     return `<div class="budget-item">
       <div class="budget-row">
-        <div class="budget-name"><span class="budget-ico">${b.icon}</span><span>${b.name}</span></div>
+        <div class="budget-name"><span class="budget-ico">${_esc(b.icon)}</span><span>${_esc(b.name)}</span></div>
         <div class="budget-actions">
           <button class="icon-btn sm" onclick="editBudgetLimit(${i})" title="Edit limit" aria-label="Edit limit">${ico('pencil')}</button>
           <button class="icon-btn sm danger" onclick="deleteBudget(${i})" title="Hapus" aria-label="Hapus budget">${ico('trash-2')}</button>
@@ -1966,7 +1987,7 @@ function renderBudgets() {
         <div class="budget-pct" style="color:${warn?'var(--red)':'var(--text)'}">${pct}%</div>
         <div class="budget-nums">${fmt(spent)} dari ${fmt(b.limit)}</div>
       </div>
-      <div class="budget-track"><div class="budget-fill" style="width:${pct}%;background:${warn?'var(--red)':b.color}"></div></div>
+      <div class="budget-track"><div class="budget-fill" style="width:${pct}%;background:${warn?'var(--red)':_esc(b.color)}"></div></div>
     </div>`;
   }).join('');
 
@@ -1979,7 +2000,7 @@ function editBudgetLimit(i) {
   const div = document.createElement('div'); div.id = 'budget-dialog';
   div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
-    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:4px;">${b.icon} ${b.name}</div>
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:4px;">${_esc(b.icon)} ${_esc(b.name)}</div>
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:16px;">Ubah batas budget bulanan</div>
     <input id="budget-limit-inp" type="text" inputmode="numeric" placeholder="0"
       style="width:100%;box-sizing:border-box;background:var(--raised);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:24px;font-weight:700;color:var(--text);text-align:right;outline:none;"
@@ -2023,10 +2044,10 @@ function renderGoals() {
     return `<div class="card goal-card">
       <div class="goal-row">
         <div class="goal-info">
-          <span class="goal-emoji">${g.icon || '💰'}</span>
+          <span class="goal-emoji">${_esc(g.icon || '💰')}</span>
           <div style="min-width:0;">
-            <div class="goal-name">${g.name || 'Goal'}</div>
-            <div class="goal-dead">${pct < 100 ? ico('calendar') + (g.deadline || '-') : ico('trophy') + 'Tercapai!'}</div>
+            <div class="goal-name">${_esc(g.name || 'Goal')}</div>
+            <div class="goal-dead">${pct < 100 ? ico('calendar') + _esc(g.deadline || '-') : ico('trophy') + 'Tercapai!'}</div>
           </div>
         </div>
         <div class="goal-side">
@@ -2058,7 +2079,7 @@ function deleteGoal(i) {
   div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Tabungan?</div>
-    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${g.icon || ''} ${g.name || ''}</div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(g.icon || '')} ${_esc(g.name || '')}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
       <button onclick="confirmDeleteGoal(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
@@ -2079,7 +2100,7 @@ function openGoalMoneyDialog(i, isDeposit) {
   div.style.cssText='position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML=`<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:4px;">${label}</div>
-    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:16px;">${g.name || ''}</div>
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:16px;">${_esc(g.name || '')}</div>
     <input id="money-inp" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)"
       style="width:100%;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:24px;font-weight:700;color:${color};text-align:right;outline:none;"/>
     <div style="display:flex;gap:10px;margin-top:16px;">
@@ -2123,8 +2144,8 @@ function checkBudgetAlerts() {
     const border = isOver ? 'rgba(248,113,113,0.25)' : 'rgba(251,191,36,0.2)';
     const color = isOver ? 'var(--red)' : 'var(--amber)';
     const msg = isOver
-      ? `${a.icon} <b>${a.name}</b> — budget <b>melebihi batas</b> (${a.pct}%)`
-      : `${a.icon} <b>${a.name}</b> — budget hampir habis (${a.pct}%)`;
+      ? `${_esc(a.icon)} <b>${_esc(a.name)}</b> — budget <b>melebihi batas</b> (${a.pct}%)`
+      : `${_esc(a.icon)} <b>${_esc(a.name)}</b> — budget hampir habis (${a.pct}%)`;
     return `<div class="budget-alert-item" style="background:${bg};border:1px solid ${border};color:${color};" onclick="goScreen('budget')">${msg}</div>`;
   }).join('');
 }
@@ -2177,7 +2198,7 @@ function deleteBudget(i) {
   div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Kategori Budget?</div>
-    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${b.icon} ${b.name}</div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(b.icon)} ${_esc(b.name)}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
       <button onclick="confirmDeleteBudget(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
@@ -3507,7 +3528,7 @@ function deleteRecurring(i) {
   div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
     <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Terjadwal?</div>
-    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${item.icon} ${item.desc}</div>
+    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(item.icon)} ${_esc(item.desc)}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
       <button onclick="confirmDeleteRecurring(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
@@ -3548,15 +3569,15 @@ function renderRecurring() {
     const isInc = r.type === 'income';
     return `<div class="recur-card" style="opacity:${r.active?1:0.55};" onclick="openEditRecur(${i})">
       <div class="recur-top">
-        <div class="recur-ico">${r.icon}</div>
+        <div class="recur-ico">${_esc(r.icon)}</div>
         <div class="recur-main">
-          <div class="recur-name">${r.desc}</div>
-          <div class="recur-meta">${freqLabel}${dayLabel?' · '+dayLabel:''} · ${r.cat||'-'}</div>
+          <div class="recur-name">${_esc(r.desc)}</div>
+          <div class="recur-meta">${_esc(freqLabel)}${dayLabel?' · '+_esc(dayLabel):''} · ${_esc(r.cat||'-')}</div>
         </div>
         <div class="recur-amt" style="color:${isInc?'var(--green)':'var(--red)'};">${isInc?'+':'-'} ${fmt(r.amount)}</div>
       </div>
       <div class="recur-bar" onclick="event.stopPropagation()">
-        <span class="recur-last">${r.lastRun ? ico('check') + 'Terakhir: ' + fmtTanggal(r.lastRun) : ico('hourglass') + 'Belum berjalan'}</span>
+        <span class="recur-last">${r.lastRun ? ico('check') + 'Terakhir: ' + _esc(fmtTanggal(r.lastRun)) : ico('hourglass') + 'Belum berjalan'}</span>
         <button class="icon-btn sm" onclick="runRecurringNow(${i})" title="Jalankan sekarang" aria-label="Jalankan sekarang">${ico('play')}</button>
         <button class="icon-btn sm danger" onclick="deleteRecurring(${i})" title="Hapus" aria-label="Hapus">${ico('trash-2')}</button>
         <button class="switch" role="switch" aria-checked="${r.active?'true':'false'}" aria-label="Aktif" onclick="toggleRecurring(${i})"></button>
