@@ -1553,7 +1553,9 @@ function fixMainChartSize() {
   requestAnimationFrame(() => {
     if(!mainChart || !mainChart.canvas) return;
     const box = mainChart.canvas.parentNode;
-    if(box && box.clientWidth > 0) { mainChart.resize(); mainChart.update('none'); }
+    // Ukuran diberikan langsung dari clientWidth/Height: tidak terpengaruh animasi zoom (transform: scale) pada #app.
+    // resize() tanpa angka membaca ukuran yang sudah ter-zoom, sehingga grafik melebar keluar kartu atau mengecil.
+    if(box && box.clientWidth > 0) { mainChart.resize(box.clientWidth, box.clientHeight); mainChart.update('none'); }
   });
 }
 
@@ -1730,6 +1732,8 @@ function initCharts() {
       }
     }
   });
+
+  fixMainChartSize();   // grafik bisa dibuat saat animasi masuk masih berjalan: ukur ulang
 
   trendChart = new Chart(document.getElementById('trend-chart').getContext('2d'), {
     type:'line',
