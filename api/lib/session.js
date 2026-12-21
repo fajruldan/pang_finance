@@ -1,10 +1,24 @@
-// Sesi = cookie bertanda tangan HMAC (HttpOnly, SameSite=Lax). Tidak ada data sensitif di dalamnya.
+// Sesi = cookie bertanda tangan HMAC (HttpOnly, SameSite=Strict). Tidak ada data sensitif di dalamnya.
 const crypto = require('crypto');
 const { getSql } = require('./db');
 const { fail } = require('./http');
 
 const COOKIE = 'xdape_sess';
-const TTL_SECONDS = 60 * 60 * 24 * 30; // 30 hari
+const TTL_SECONDS = 60 * 60 * 24 * 30;          // berakhir setelah 30 hari tidak dipakai
+const MAX_SECONDS = 60 * 60 * 24 * 90;          // wajib login ulang setelah 90 hari
+const nowSec = () => Math.floor(Date.now() / 1000);
+
+// Sesi yang sudah logout disimpan di sini, sehingga cookie curian tidak bisa dipakai lagi.
+let _ready = null;
+function ensureRevoked(sql) {
+  if (!_ready) {
+    _ready = (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS revoked_sessions (sid TEXT PRIMARY KEY, expires_at TIMESTAMPTZ NOT NULL)`;
+      await sql`DELETE FROM revoked_sessions WHERE expires_at < now()`;
+    })().catch((e) => { _ready = null; throw e; });
+  }
+  return _ready;
+}
 
 function secret() {
   const s = process.env.SESSION_SECRET;
@@ -21,13 +35,13 @@ function sign(payload) {
 
 function verify(token) {
   if (!token || typeof token !== 'string') return null;
-  const [body, sig] = token.split('.');
-  if (!body || !sig) return null;
+  const [body, sig, extra] = token.split('.');
+  if (!body || !sig || extra !== undefined) return null;
   const a = Buffer.from(sig), b = Buffer.from(hmac(body));
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   let p;
   try { p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch (e) { return null; }
-  if (!p || !p.uid || !p.exp || p.exp < Math.floor(Date.now() / 1000)) return null;
+  if (!p || !p.uid || !p.exp || !p.sid || !p.iat || p.exp < nowSec() || p.iat + MAX_SECONDS < nowSec()) return null;
   return p;
 }
 
@@ -35,7 +49,9 @@ function getCookie(req, name) {
   const raw = String(req.headers.cookie || '');
   for (const part of raw.split(';')) {
     const i = part.indexOf('=');
-    if (i > -1 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+    if (i > -1 && part.slice(0, i).trim() === name) {
+      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch (e) { return null; }
+    }
   }
   return null;
 }
@@ -45,12 +61,25 @@ function isSecure(req) {
 }
 
 function cookieString(req, value, maxAge) {
-  return `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}` + (isSecure(req) ? '; Secure' : '');
+  return `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}` + (isSecure(req) ? '; Secure' : '');
 }
 
-function startSession(req, res, user) {
-  const token = sign({ uid: user.id, tv: user.token_version, exp: Math.floor(Date.now() / 1000) + TTL_SECONDS });
-  res.setHeader('Set-Cookie', cookieString(req, token, TTL_SECONDS));
+// prev = isi sesi lama: perpanjangan memakai sid & waktu login yang sama
+function startSession(req, res, user, prev) {
+  const iat = prev ? prev.iat : nowSec();
+  const sid = prev ? prev.sid : crypto.randomBytes(18).toString('base64url');
+  const exp = Math.min(nowSec() + TTL_SECONDS, iat + MAX_SECONDS);
+  const token = sign({ uid: user.id, tv: user.token_version, sid, iat, exp });
+  res.setHeader('Set-Cookie', cookieString(req, token, exp - nowSec()));
+}
+
+async function revokeSession(req) {
+  const p = verify(getCookie(req, COOKIE));
+  if (!p) return;
+  const sql = getSql();
+  await ensureRevoked(sql);
+  await sql`INSERT INTO revoked_sessions (sid, expires_at) VALUES (${p.sid}, to_timestamp(${p.iat + MAX_SECONDS}))
+            ON CONFLICT (sid) DO NOTHING`;
 }
 
 function endSession(req, res) {
@@ -62,13 +91,16 @@ async function requireUser(req, res) {
   const payload = verify(getCookie(req, COOKIE));
   if (!payload) { fail(res, 401, 'unauthenticated', 'Belum login'); return null; }
   const sql = getSql();
-  const rows = await sql`SELECT id, username, doc, token_version, password_hash FROM app_users WHERE id = ${payload.uid}`;
+  await ensureRevoked(sql);
+  const gone = await sql`SELECT 1 FROM revoked_sessions WHERE sid = ${payload.sid}`;
+  const rows = gone.length ? [] : await sql`SELECT id, username, doc, token_version, password_hash FROM app_users WHERE id = ${payload.uid}`;
   const u = rows[0];
   if (!u || u.token_version !== payload.tv) {
     endSession(req, res);
     fail(res, 401, 'unauthenticated', 'Sesi sudah tidak berlaku');
     return null;
   }
+  u.sess = payload;
   return u;
 }
 
@@ -78,4 +110,4 @@ function peekSession(req) {
   return p ? { id: p.uid } : null;
 }
 
-module.exports = { startSession, endSession, requireUser, peekSession };
+module.exports = { startSession, endSession, requireUser, peekSession, revokeSession };
