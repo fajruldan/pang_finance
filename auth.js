@@ -1,0 +1,245 @@
+  (() => {
+    const USER_CACHE = 'xdape_user';
+    // data lokal per-user yang ikut dipindahkan dari akun lama
+    const LOCAL_BASES = ['mm_pro_v2', 'mm_hide_bal', 'xdape_notif_sent', 'xdape_openai_key'];
+
+    async function api(path, method, body) {
+      let res;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 20000);
+      try {
+        res = await fetch('/api/' + path, {
+          method: method || 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: ctl.signal,
+          headers: body ? { 'Content-Type': 'application/json' } : undefined,
+          body: body ? JSON.stringify(body) : undefined
+        });
+      } catch (e) {
+        const err = new Error('Tidak ada koneksi internet');
+        err.code = 'network-error';
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        const err = new Error((data && data.message) || 'Terjadi kesalahan (kode ' + res.status + ')');
+        err.code = (data && data.code) || 'server-error';
+        err.status = res.status;
+        err.noBody = !data;
+        // sesi berakhir (mis. password diganti di perangkat lain) -> kembali ke halaman login
+        if (res.status === 401 && window._userId && path !== 'login' && path !== 'me') { cacheUser(null); handleAuthChange(null); }
+        throw err;
+      }
+      return data;
+    }
+
+    function cacheUser(u) {
+      try { u ? localStorage.setItem(USER_CACHE, JSON.stringify(u)) : localStorage.removeItem(USER_CACHE); } catch (e) {}
+    }
+    function cachedUser() {
+      try { return JSON.parse(localStorage.getItem(USER_CACHE) || 'null'); } catch (e) { return null; }
+    }
+
+    // Data lokal lama tersimpan dengan key <nama>_<id akun lama>. Kalau akun baru belum punya data
+    // dan hanya ada SATU akun lama di perangkat ini, salin datanya (yang lama tidak dihapus).
+    function migrateLegacyLocal(uid) {
+      try {
+        const main = 'mm_pro_v2_';
+        if (localStorage.getItem(main + uid) !== null) return;
+        const legacy = new Set();
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(main)) continue;
+          const suffix = k.slice(main.length);
+          if (suffix && suffix !== uid && suffix !== 'default') legacy.add(suffix);
+        }
+        if (legacy.size !== 1) return;
+        const old = Array.from(legacy)[0];
+        LOCAL_BASES.forEach(base => {
+          const v = localStorage.getItem(base + '_' + old);
+          if (v !== null && localStorage.getItem(base + '_' + uid) === null) localStorage.setItem(base + '_' + uid, v);
+        });
+      } catch (e) {}
+    }
+
+    window._authLogin = async (username, password) => {
+      const d = await api('login', 'POST', { username, password });
+      cacheUser(d.user);
+      handleAuthChange(d.user);
+      return d.user;
+    };
+    // Halaman login tampil SEGERA; permintaan logout ke server berjalan di latar belakang.
+    // Kalau gagal karena offline, ditandai dan diulang saat aplikasi dibuka lagi.
+    const LOGOUT_PENDING = 'xdape_logout_pending';
+    window._authLogout = () => {
+      cacheUser(null);
+      try { localStorage.setItem(LOGOUT_PENDING, '1'); } catch (e) {}
+      handleAuthChange(null);
+      api('logout', 'POST', {}).then(() => { try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {} })
+        .catch(e => { if (!(e && e.code === 'network-error')) { try { localStorage.removeItem(LOGOUT_PENDING); } catch (x) {} } });
+    };
+    // ganti username dan/atau password dalam satu permintaan
+    window._authChangeAccount = async ({ currentPassword, username, newPassword }) => {
+      const d = await api('change-password', 'POST', { currentPassword, username, newPassword });
+      if (d && d.user) { window._userName = d.user.username; cacheUser(d.user); }
+      return d;
+    };
+
+    // data per-user di database (OpenAI API key)
+    window._authApi = api;   // dipakai app.js untuk log aktivitas
+    window._userGetDoc = async () => (await api('user-doc')).doc;
+    window._userSetDoc = async (data) => (await api('user-doc', 'PUT', { data })).doc;
+
+    // ── Helper: tampilkan auth transition overlay ──
+    function showAuthTransition({ text = '', success = false, warning = false } = {}) {
+      const el = document.getElementById('auth-transition');
+      const txt = document.getElementById('auth-trans-text');
+      txt.textContent = text;
+      el.classList.toggle('success', success);
+      el.classList.toggle('warning', warning);
+      void el.offsetWidth;   // supaya animasi mulai dari awal tiap kali muncul
+      el.classList.add('show');
+    }
+    function hideAuthTransition() {
+      document.getElementById('auth-transition').classList.remove('show', 'success', 'warning');
+    }
+    // expose ke app.js (buat doLogout)
+    window._showAuthTransition = showAuthTransition;
+    window._hideAuthTransition = hideAuthTransition;
+
+    function masukApp(user, opts = {}) {
+      // WAJIB set _userId dulu sebelum bootApp
+      window._userId   = user.id;
+      window._userName = user.username;
+      const pin = document.getElementById('pin-screen');
+      const app = document.getElementById('app');
+      const isFirstLoad = opts.firstLoad === true;
+
+      // Fade out pin-screen
+      pin.classList.remove('visible');
+
+      // Reset inline style kalau ada sisa dari sebelumnya
+      app.style.display = '';
+
+      const showAppNow = () => {
+        // Pastikan #app visible & jalankan zoom-in animation
+        app.classList.remove('zooming-out');
+        app.classList.add('visible');
+        // restart zoom-in
+        app.classList.remove('zooming-in');
+        void app.offsetWidth;
+        app.classList.add('zooming-in');
+
+        // Sembunyikan pin-screen sepenuhnya setelah animasi
+        setTimeout(() => {
+          if (!pin.classList.contains('visible')) pin.style.display = 'none';
+        }, 600);
+
+        if (!window._appBooted) {
+          window._appBooted = true;
+          if (typeof bootApp === 'function') {
+            bootApp();
+          } else {
+            window.addEventListener('load', () => { if(typeof bootApp === 'function') bootApp(); });
+          }
+        }
+      };
+
+      if (isFirstLoad) {
+        // Auto-login (refresh halaman) — langsung tampilkan app tanpa welcome screen
+        showAppNow();
+      } else {
+        // Login manual — tampilkan welcome + checkmark, baru fade ke app
+        const username = user.username || '';
+        showAuthTransition({ text: `Selamat datang, ${username}`, success: true });
+
+        // Tunggu animasi centang selesai (±1 detik) + jeda sebentar, baru masuk ke app
+        setTimeout(() => {
+          showAppNow();
+          // overlay fade out bareng app fade in (agak sedikit telat biar smooth)
+          setTimeout(() => hideAuthTransition(), 100);
+        }, 1700);
+      }
+    }
+
+    function handleAuthChange(user) {
+      const loading = document.getElementById('loading-screen');
+      const isInitial = !window._authInitialized;
+      window._authInitialized = true;
+
+      setTimeout(() => {
+        loading.classList.add('hide');
+        setTimeout(() => loading.style.display = 'none', 400);
+
+        if (user) {
+          localStorage.setItem('xdape_session', '1');
+          // initial load = auto-login (tanpa welcome screen yg mengganggu refresh)
+          migrateLegacyLocal(user.id);
+          masukApp(user, { firstLoad: isInitial });
+        } else {
+          localStorage.removeItem('xdape_session');
+          window._appBooted = false;
+          window._userId    = null;
+          window._userName  = null;
+          const pin = document.getElementById('pin-screen');
+          const app = document.getElementById('app');
+
+          // PENTING: reset inline display:none yang mungkin dipasang masukApp()
+          pin.style.display = '';
+          pin.classList.toggle('quick', !isInitial);
+          // Tampilkan pin-screen dengan staggered entrance
+          requestAnimationFrame(() => {
+            void pin.offsetWidth;
+            pin.classList.add('visible');
+          });
+          // Setelah staggered selesai, hide app sepenuhnya
+          setTimeout(() => {
+            app.classList.remove('visible', 'zooming-in', 'zooming-out');
+          }, 700);
+
+          setTimeout(() => {
+            const el = document.getElementById('login-user');
+            const isMobile = window.innerWidth < 900 || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            if(el && !isMobile) el.focus();
+          }, 800);
+        }
+      }, isInitial ? 250 : 0);   // dulu selalu 2 detik
+    }
+
+    // Saat halaman dibuka: cek sesi di server. Kalau server/jaringan bermasalah, pakai sesi terakhir
+    // supaya app tetap bisa dipakai (data tersimpan di perangkat); kalau sesi ditolak (401) -> halaman login.
+    async function start() {
+      if (localStorage.getItem(LOGOUT_PENDING)) {          // logout terakhir belum sampai ke server
+        try { await api('logout', 'POST', {}); localStorage.removeItem(LOGOUT_PENDING); }
+        catch (e) { if (!(e && e.code === 'network-error')) localStorage.removeItem(LOGOUT_PENDING); }
+        if (localStorage.getItem(LOGOUT_PENDING)) { cacheUser(null); handleAuthChange(null); return; }   // masih offline: tetap di halaman login
+      }
+      const cached = cachedUser();
+      if (cached) {
+        // Sudah pernah login di perangkat ini: buka app langsung, sesi dicek di latar belakang.
+        handleAuthChange(cached);
+        try {
+          const d = await api('me');
+          cacheUser(d.user);
+        } catch (e) {
+          if (e.status === 401) { cacheUser(null); handleAuthChange(null); }   // sesi ditolak -> halaman login
+          // jaringan/server bermasalah: tetap pakai sesi terakhir (mode offline)
+        }
+        return;
+      }
+      let user = null;
+      try {
+        const d = await api('me');
+        user = d.user;
+        cacheUser(user);
+      } catch (e) {
+        if (e.status === 401) cacheUser(null);
+      }
+      handleAuthChange(user);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
