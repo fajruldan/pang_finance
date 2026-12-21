@@ -23,6 +23,24 @@ async function readJson(req) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch (e) { return null; }
 }
 
+// IP klien. Di Vercel kedua header ini diisi platform, bukan oleh pengunjung.
+function clientIp(req) {
+  const h = req.headers || {};
+  const ip = String(h['x-real-ip'] || String(h['x-forwarded-for'] || '').split(',')[0]).trim();
+  return (ip || (req.socket && req.socket.remoteAddress) || 'unknown').slice(0, 64);
+}
+
+// Permintaan yang dikirim dari situs lain ditolak.
+function sameOrigin(req) {
+  if (req.headers['sec-fetch-site'] === 'cross-site') return false;
+  const origin = req.headers.origin;
+  if (!origin) return true;                 // klien non-browser: tetap wajib lolos sesi
+  try {
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    return new URL(origin).host === host;
+  } catch (e) { return false; }
+}
+
 // Hanya terima JSON (menutup celah form lintas-situs) dan method yang diizinkan.
 function guard(req, res, methods) {
   if (!methods.includes(req.method)) {
@@ -31,13 +49,18 @@ function guard(req, res, methods) {
     return false;
   }
   if (req.method !== 'GET') {
-    const ct = String(req.headers['content-type'] || '');
-    if (!ct.includes('application/json')) {
+    // harus PERSIS application/json: "text/plain;application/json" bisa dikirim lintas-situs tanpa preflight
+    const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (ct !== 'application/json') {
       fail(res, 415, 'bad-request', 'Content-Type harus application/json');
+      return false;
+    }
+    if (!sameOrigin(req)) {
+      fail(res, 403, 'forbidden', 'Permintaan dari situs lain ditolak');
       return false;
     }
   }
   return true;
 }
 
-module.exports = { send, fail, readJson, guard };
+module.exports = { send, fail, readJson, guard, clientIp };
