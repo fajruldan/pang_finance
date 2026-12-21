@@ -1,11 +1,20 @@
-const { getSql } = require('./lib/db');
+const { getSql, hit, unhit, clearHits } = require('./lib/db');
 const { verifyPassword, verifyDummy } = require('./lib/password');
 const { startSession } = require('./lib/session');
-const { send, fail, readJson, guard } = require('./lib/http');
+const { send, fail, readJson, guard, clientIp } = require('./lib/http');
 const { logEvent } = require('./lib/activitylog');
 
-const MAX_ATTEMPTS = 5;          // salah password berturut-turut
-const LOCK_MINUTES = 15;         // lama dikunci
+// Batas percobaan per 15 menit. Dibuat bertingkat supaya penyerang tidak bisa mengunci akun Anda
+// hanya dengan 5 kali salah password dari komputernya sendiri.
+const WINDOW_MINUTES = 15;
+const MAX_PER_IP = 30;            // dari satu IP, akun apa pun
+const MAX_PER_IP_USER = 5;        // dari satu IP ke satu akun
+const MAX_PER_USER = 50;          // gabungan semua IP ke satu akun (serangan tersebar)
+
+const tooMany = (res) => {
+  res.setHeader('Retry-After', String(WINDOW_MINUTES * 60));
+  return fail(res, 429, 'too-many-requests', 'Terlalu banyak percobaan, coba lagi nanti');
+};
 
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;
@@ -17,6 +26,15 @@ module.exports = async (req, res) => {
       return fail(res, 400, 'bad-request', 'Isi username dan password');
     }
 
+    // Hitung dulu, baru periksa password. Berlaku sama untuk username yang ada maupun tidak.
+    const ip = clientIp(req);
+    const kIp = ['ip', ip], kPair = ['pair', ip, username], kUser = ['user', username];
+    if (await hit(kIp, WINDOW_MINUTES) > MAX_PER_IP) return tooMany(res);
+    const pairHits = await hit(kPair, WINDOW_MINUTES);
+    if (pairHits > MAX_PER_IP_USER) return tooMany(res);
+    const userHits = await hit(kUser, WINDOW_MINUTES);
+    if (userHits > MAX_PER_USER) return tooMany(res);
+
     const sql = getSql();
     const rows = await sql`
       SELECT id, username, password_hash, token_version,
@@ -24,31 +42,21 @@ module.exports = async (req, res) => {
       FROM app_users WHERE username = ${username}`;
     const user = rows[0];
 
-    if (!user) {
-      await verifyDummy(password);
-      return fail(res, 401, 'invalid-credentials', 'Username atau password salah');
-    }
-    if (user.locked) {
-      return fail(res, 429, 'too-many-requests', 'Terlalu banyak percobaan, coba lagi nanti');
-    }
+    const ok = user ? await verifyPassword(password, user.password_hash) : await verifyDummy(password);
+    const limitReached = pairHits >= MAX_PER_IP_USER || userHits >= MAX_PER_USER;
 
-    const ok = await verifyPassword(password, user.password_hash);
-    if (!ok) {
-      const r = await sql`
-        UPDATE app_users SET
-          failed_attempts = CASE WHEN failed_attempts + 1 >= ${MAX_ATTEMPTS} THEN 0 ELSE failed_attempts + 1 END,
-          locked_until    = CASE WHEN failed_attempts + 1 >= ${MAX_ATTEMPTS}
-                                 THEN now() + make_interval(mins => ${LOCK_MINUTES}) ELSE locked_until END
-        WHERE id = ${user.id}
-        RETURNING (locked_until IS NOT NULL AND locked_until > now()) AS locked`;
-      const nowLocked = !!(r[0] && r[0].locked);
-      // percobaan saat akun sudah terkunci tidak dicatat lagi (supaya log tidak bisa dibanjiri)
-      await logEvent(req, { userId: user.id, username: user.username, kind: nowLocked ? 'terkunci' : 'login_gagal',
-                            note: nowLocked ? 'Akun dikunci ' + LOCK_MINUTES + ' menit' : null });
-      if (nowLocked) return fail(res, 429, 'too-many-requests', 'Terlalu banyak percobaan, coba lagi nanti');
+    if (!ok || user.locked) {             // locked_until: kunci manual oleh admin
+      if (user) {
+        await logEvent(req, { userId: user.id, username: user.username, kind: limitReached ? 'terkunci' : 'login_gagal',
+                              note: limitReached ? 'Percobaan diblokir ' + WINDOW_MINUTES + ' menit' : null });
+      }
+      if (limitReached) return tooMany(res);
       return fail(res, 401, 'invalid-credentials', 'Username atau password salah');
     }
 
+    await clearHits(kPair);
+    await unhit(kIp);
+    await unhit(kUser);
     await sql`UPDATE app_users SET failed_attempts = 0, locked_until = NULL WHERE id = ${user.id}`;
     startSession(req, res, user);
     await logEvent(req, { userId: user.id, username: user.username, kind: 'login' });
