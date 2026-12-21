@@ -12,8 +12,6 @@ try {
   if (!Array.isArray(LOGIN_KINDS) || !Array.isArray(TX_KINDS)) throw new Error('api/lib/activitylog.js masih versi lama');
 } catch (e) { loadErr = e; console.error('activity load error:', e); }
 
-const short = (e) => String((e && e.message) || e).split('\n')[0].slice(0, 160);
-
 const MAX_BATCH = 50;
 // kata yang bisa diketik untuk mencari jenis peristiwa (mis. "hapus", "login", "gagal")
 const KIND_WORDS = {
@@ -36,7 +34,7 @@ module.exports = async (req, res) => {
   if (loadErr) {
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    return res.end(JSON.stringify({ code: 'load-failed', message: 'Gagal memuat modul server: ' + short(loadErr) }));
+    return res.end(JSON.stringify({ code: 'load-failed', message: 'Gagal memuat modul server (lihat log Vercel)' }));
   }
   if (!guard(req, res, ['GET', 'POST'])) return;
   try {
@@ -104,6 +102,6 @@ module.exports = async (req, res) => {
     return send(res, 200, { logs, hasMore });
   } catch (e) {
     console.error('activity error:', e);
-    return fail(res, 500, 'server-error', 'Server bermasalah: ' + short(e));
+    return fail(res, 500, 'server-error', 'Server bermasalah, coba lagi');
   }
 };
