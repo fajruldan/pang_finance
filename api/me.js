@@ -6,7 +6,7 @@ module.exports = async (req, res) => {
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    startSession(req, res, user); // perpanjang sesi 30 hari setiap kali app dibuka
+    startSession(req, res, user, user.sess); // perpanjang sesi (paling lama 90 hari sejak login)
     return send(res, 200, { user: { id: user.id, username: user.username } });
   } catch (e) {
     console.error('me error:', e);
