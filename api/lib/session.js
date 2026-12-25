@@ -4,7 +4,8 @@ const { getSql } = require('./db');
 const { fail } = require('./http');
 
 const COOKIE = 'xdape_sess';
-const TTL_SECONDS = 60 * 60 * 24 * 30;          // berakhir setelah 30 hari tidak dipakai
+const TTL_SECONDS = 60 * 60 * 24 * 7;           // logout otomatis setelah 7 hari tidak dipakai (samakan dengan IDLE_MS di auth.js)
+const OLD_TTL_SECONDS = 60 * 60 * 24 * 30;      // cookie yang dibuat sebelum aturan 7 hari
 const MAX_SECONDS = 60 * 60 * 24 * 90;          // wajib login ulang setelah 90 hari
 const nowSec = () => Math.floor(Date.now() / 1000);
 
@@ -42,6 +43,8 @@ function verify(token) {
   let p;
   try { p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch (e) { return null; }
   if (!p || !p.uid || !p.exp || !p.sid || !p.iat || p.exp < nowSec() || p.iat + MAX_SECONDS < nowSec()) return null;
+  // la = terakhir dipakai. Cookie lama belum punya la: dihitung dari masa berlakunya, supaya aturan 7 hari langsung berlaku.
+  if ((p.la || p.exp - OLD_TTL_SECONDS) + TTL_SECONDS < nowSec()) return null;
   return p;
 }
 
@@ -69,7 +72,7 @@ function startSession(req, res, user, prev) {
   const iat = prev ? prev.iat : nowSec();
   const sid = prev ? prev.sid : crypto.randomBytes(18).toString('base64url');
   const exp = Math.min(nowSec() + TTL_SECONDS, iat + MAX_SECONDS);
-  const token = sign({ uid: user.id, tv: user.token_version, sid, iat, exp });
+  const token = sign({ uid: user.id, tv: user.token_version, sid, iat, la: nowSec(), exp });
   res.setHeader('Set-Cookie', cookieString(req, token, exp - nowSec()));
 }
 
