@@ -2547,14 +2547,23 @@ function checkOffline() {
 }
 
 // ─── EXPORT PDF ────────────────────────────────────────────────────────────
-// File PDF dibuat langsung (bukan lewat dialog cetak). Ukuran halaman A5: masih terbaca di layar HP
-// dan tetap pas kalau dicetak. Grafik digambar langsung di PDF (tajam walau dizoom).
+// File PDF dibuat langsung (bukan lewat dialog cetak). Tata letak mengikuti perangkat yang mengunduh:
+//   HP      = A5 tegak, huruf terbaca di layar kecil tanpa zoom
+//   Desktop = A4 mendatar, grafik lebar & tabel satu baris per transaksi (tablet ikut desktop)
+// Grafik digambar langsung di PDF (tajam walau dizoom).
 const JSPDF_CDN = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
 let _pdfBusy = false;
 
 async function ensureJsPDF() {
   if(window.jspdf?.jsPDF) return;
   await loadScriptOnce(JSPDF_CDN);
+}
+
+// Yang dicek perangkatnya, bukan lebar jendela: jendela browser laptop yang dikecilkan tetap dapat versi desktop,
+// dan HP dalam mode "Situs desktop" tetap dapat versi HP.
+function isPhoneDevice() {
+  if(navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent)) return true;
+  return !!window.matchMedia?.('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 }
 
 function openExportPDF() {
@@ -2568,10 +2577,11 @@ const pdfText = s => String(s == null ? '' : s)
   .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—−]/g, '-').replace(/…/g, '...').replace(/→/g, '->')
   .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ').replace(/\s+/g, ' ').trim();
 
-function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRecap, inclTx }) {
+function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRecap, inclTx, desktop = false }) {
   const { jsPDF } = window.jspdf;
-  const W = 420, H = 595, M = 24, CW = W - M * 2, BOTTOM = H - 30;   // A5
-  const doc = new jsPDF({ unit: 'pt', format: [W, H], compress: true });
+  const [W, H, M] = desktop ? [842, 595, 36] : [420, 595, 24];       // A4 mendatar : A5 tegak
+  const CW = W - M * 2, BOTTOM = H - 30;
+  const doc = new jsPDF({ unit: 'pt', format: [W, H], orientation: desktop ? 'landscape' : 'portrait', compress: true });
   const C = { ink:'#111827', sub:'#4b5563', line:'#e5e7eb', soft:'#f8f9fb', navy:'#1a1a2e', green:'#15803d', red:'#b91c1c', blue:'#1d4ed8', barIn:'#22c55e', barOut:'#ef4444' };
   const FALLBACK = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
   let y = M;
@@ -2618,18 +2628,20 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
     const val = type => keys.map(k => sum(txs.filter(t => String(t.date).startsWith(k)), type));
     const vi = val('income'), ve = val('expense'), max = Math.max(1, ...vi, ...ve);
 
-    heading(daily ? 'Arus Kas Harian' : 'Arus Kas Bulanan' + (cut ? ' (13 bulan terakhir)' : ''), 136);
-    box(M, y, 7, 7, C.barIn, 1.5);       font(8.5, C.sub); text('Pemasukan', M + 11, y + 6.5);
-    box(M + 70, y, 7, 7, C.barOut, 1.5); text('Pengeluaran', M + 81, y + 6.5);
-    y += 16;
-    const left = M + 42, cw = CW - 42, ch = 100, base = y + ch;
+    const ch = desktop ? 145 : 100;
+    heading(daily ? 'Arus Kas Harian' : 'Arus Kas Bulanan' + (cut ? ' (13 bulan terakhir)' : ''), ch + 36);
+    const lx = desktop ? W - M - 130 : M, ly = desktop ? y - 20 : y;   // desktop: legenda sejajar judul, di kanan
+    box(lx, ly, 7, 7, C.barIn, 1.5);       font(8.5, C.sub); text('Pemasukan', lx + 11, ly + 6.5);
+    box(lx + 70, ly, 7, 7, C.barOut, 1.5); text('Pengeluaran', lx + 81, ly + 6.5);
+    y += desktop ? 6 : 16;
+    const left = M + 42, cw = CW - 42, base = y + ch;
     for(let i = 0; i <= 4; i++) {
       const yy = base - ch * i / 4;
       box(left, yy, cw, 0.5, C.line);
       font(7.5, C.sub); text(i ? pdfText(fmtShort(Math.round(max * i / 4))) : '0', left - 5, yy + 2.5, 'right');
     }
     const slot = cw / keys.length, bw = Math.min(20, slot * 0.34);
-    const every = Math.ceil(keys.length / 16);
+    const every = Math.ceil(keys.length / (desktop ? 32 : 16));
     keys.forEach((k, i) => {
       const cx = left + slot * (i + 0.5);
       const hi = ch * vi[i] / max, he = ch * ve[i] / max;
@@ -2678,7 +2690,27 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
     txs.filter(t => t.type === 'expense').forEach(t => { const k = t.cat || 'Lainnya'; catMap[k] = (catMap[k] || 0) + (Number(t.amount) || 0); });
     const cats = Object.entries(catMap).sort((a, b) => b[1] - a[1])
       .map(([cat, amt], i) => ({ cat, amt, color: CAT_HEX[cat] || FALLBACK[i % FALLBACK.length] }));
-    if(cats.length && exp > 0) {
+    if(cats.length && exp > 0 && desktop) {
+      // Desktop: donat di kiri, daftar kategori dua kolom di kanannya, muat satu halaman dengan grafik
+      const R = 74, blockH = R * 2;
+      heading('Pengeluaran per Kategori', blockH + 6);
+      const top = y + 4;
+      donut(M + R, top + R, R, R * 0.62, cats.map(c => [c.amt, c.color]), exp);
+      font(8.5, C.sub); text('Total', M + R, top + R - 3, 'center');
+      font(12, C.ink, true); text(pdfText(fmtShort(exp)), M + R, top + R + 11, 'center');
+      const cols = cats.length > 5 ? 2 : 1, rows = Math.ceil(cats.length / cols);
+      const rowH = Math.min(24, blockH / rows), gap = 36, x0 = M + R * 2 + 36;
+      const colW = (W - M - x0 - gap) / 2, y0 = top + (blockH - rows * rowH) / 2;
+      cats.forEach((c, i) => {
+        const x = x0 + Math.floor(i / rows) * (colW + gap), end = x + colW, mid = y0 + (i % rows) * rowH + rowH / 2;
+        box(x, mid - 4, 8, 8, c.color, 1.5);
+        font(10); text(doc.splitTextToSize(catName(c.cat), 128)[0], x + 14, mid + 3.5);
+        font(10, C.ink, true); text(money(c.amt), end - 32, mid + 3.5, 'right');
+        font(9, C.sub); text(c.amt / exp < 0.01 ? '<1%' : Math.round(c.amt / exp * 100) + '%', end, mid + 3.5, 'right');
+        if((i + 1) % rows && i < cats.length - 1) box(x, mid + rowH / 2 - 0.25, colW, 0.5, C.line);
+      });
+      y = top + blockH + 14;
+    } else if(cats.length && exp > 0) {
       const R = 56, rowH = 15;
       heading('Pengeluaran per Kategori', Math.min(Math.max(cats.length * rowH, R * 2), 200) + 4);
       const top = y, page = doc.getNumberOfPages();
@@ -2700,8 +2732,46 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
     }
   }
 
-  // ── Daftar transaksi ──
-  if(inclTx) {
+  // Lebih baru dulu
+  const newestFirst = () => txs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')));
+  const extraOf = t => [pdfText(t.svc), t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join('  ·  ');
+
+  // ── Daftar transaksi: desktop (kolom lengkap, pemasukan & pengeluaran terpisah) ──
+  if(inclTx && desktop) {
+    const col = { date: M + 8, desc: M + 76, cat: M + 364, extra: M + 488, inc: W - M - 98, end: W - M - 8 };
+    const tableHead = () => {
+      box(M, y, CW, 20, C.navy);
+      font(9, '#ffffff', true);
+      text('Tanggal', col.date, y + 13.5); text('Keterangan', col.desc, y + 13.5); text('Kategori', col.cat, y + 13.5); text('Rincian', col.extra, y + 13.5);
+      text('Pemasukan', col.inc, y + 13.5, 'right'); text('Pengeluaran', col.end, y + 13.5, 'right');
+      y += 20;
+    };
+    heading('Daftar Transaksi (' + txs.length + ')', 120);
+    tableHead();
+    newestFirst().forEach((t, i) => {
+      const isInc = t.type === 'income';
+      font(9.5); const desc = doc.splitTextToSize(pdfText(t.desc) || 'Tanpa keterangan', 280);
+      font(9);
+      const cat = doc.splitTextToSize(catName(t.cat), 118), extra = doc.splitTextToSize(extraOf(t), 108);
+      const h = Math.max(desc.length, cat.length, extra.length) * 11.5 + 6;
+      if(need(h)) tableHead();
+      if(i % 2) box(M, y, CW, h, C.soft);
+      font(9, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, y + 12); text(extra, col.extra, y + 12);
+      font(9.5); text(desc, col.desc, y + 12);
+      font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), isInc ? col.inc : col.end, y + 12, 'right');
+      box(M, y + h - 0.5, CW, 0.5, C.line);
+      y += h;
+    });
+    if(need(22)) tableHead();
+    box(M, y, CW, 1, C.navy);
+    font(9.5, C.ink, true); text('Total', col.date, y + 15);
+    font(9.5, C.green, true); text(money(inc), col.inc, y + 15, 'right');
+    font(9.5, C.red, true); text(money(exp), col.end, y + 15, 'right');
+    y += 22;
+  }
+
+  // ── Daftar transaksi: HP ──
+  if(inclTx && !desktop) {
     const col = { date: M + 5, desc: M + 62, cat: M + 207, end: W - M - 5 };
     const tableHead = () => {
       box(M, y, CW, 18, C.navy);
@@ -2712,12 +2782,11 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
     };
     heading('Daftar Transaksi (' + txs.length + ')', 120);
     tableHead();
-    const sorted = txs.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.time || '').localeCompare(String(a.time || '')));
-    sorted.forEach((t, i) => {
+    newestFirst().forEach((t, i) => {
       const isInc = t.type === 'income';
       font(9.5);
       const desc = doc.splitTextToSize(pdfText(t.desc) || 'Tanpa keterangan', 138);
-      const extra = [pdfText(t.svc), t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join('  ·  ');
+      const extra = extraOf(t);
       font(8.5);
       const cat = doc.splitTextToSize(catName(t.cat), 70);
       const h = Math.max(desc.length * 11.5 + (extra ? 10 : 0), cat.length * 10.5) + 8;
@@ -2761,6 +2830,7 @@ async function exportPDF() {
     const range = getDateRange(period) || { from: dates[0], to: dates[dates.length - 1] };
     const doc = buildReportPDF({
       txs, range, inclRecap, inclTx,
+      desktop: !isPhoneDevice(),
       periodLabel: exportPeriodLabel(period),
       rangeLabel: pdfText(fmtTanggal(range.from) + ' - ' + fmtTanggal(range.to)),
       username: window._userName || ''
