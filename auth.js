@@ -1,4 +1,4 @@
-  (() => {
+(() => {
     const USER_CACHE = 'xdape_user';
     // data lokal per-user yang ikut dipindahkan dari akun lama
     const LOCAL_BASES = ['mm_pro_v2', 'mm_hide_bal', 'xdape_notif_sent', 'xdape_openai_key'];
@@ -65,6 +65,57 @@
         });
       } catch (e) {}
     }
+
+    // ── Logout otomatis kalau 7 hari tidak dipakai ──
+    // "Dipakai" = halaman dibuka, disentuh, diklik, digulir, atau diketik. Sinkron otomatis di latar tidak dihitung,
+    // jadi tab yang ditinggal terbuka tetap ikut keluar. Server menerapkan batas yang sama lewat cookie (api/lib/session.js).
+    const IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+    const RENEW_MS = 60 * 60 * 1000;                       // selama dipakai, sesi di server diperpanjang tiap ±1 jam
+    const LAST_ACTIVE = 'xdape_last_active';
+    let _lastTouch = 0, _renewAt = 0;
+
+    function idleExpired() {
+      try {
+        const last = Number(localStorage.getItem(LAST_ACTIVE));
+        return last > 0 && Date.now() - last > IDLE_MS;
+      } catch (e) { return false; }
+    }
+    function touchActive() {
+      _lastTouch = Date.now();
+      try { localStorage.setItem(LAST_ACTIVE, String(_lastTouch)); } catch (e) {}
+    }
+    function idleNotice() {
+      const el = document.getElementById('login-error');
+      if (el) el.textContent = 'Anda keluar otomatis karena 7 hari tidak dipakai. Silakan masuk lagi.';
+    }
+    // true = sudah kedaluwarsa dan sedang dikeluarkan
+    function checkIdle() {
+      if (!window._userId || !idleExpired()) return false;
+      if (typeof doLogout === 'function') doLogout(); else window._authLogout();
+      idleNotice();
+      return true;
+    }
+    async function renewSession() {
+      _renewAt = Date.now() + 60000;                       // kalau gagal, coba lagi paling cepat 1 menit kemudian
+      try {
+        const d = await api('me');
+        _renewAt = Date.now() + RENEW_MS;
+        if (window._userId) cacheUser(d.user);
+      } catch (e) {
+        if (e.status === 401 && window._userId) { cacheUser(null); handleAuthChange(null); }
+      }
+    }
+    function onActivity() {
+      if (!window._userId) return;
+      const now = Date.now();
+      if (now - _lastTouch < 60000) return;                // cukup dicatat sekali per menit
+      if (checkIdle()) return;                             // dicek DULU, baru dicatat sebagai pemakaian
+      touchActive();
+      if (now >= _renewAt && navigator.onLine) renewSession();
+    }
+    ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(ev => window.addEventListener(ev, onActivity, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) onActivity(); });
+    setInterval(checkIdle, 60000);
 
     window._authLogin = async (username, password) => {
       const d = await api('login', 'POST', { username, password });
@@ -176,6 +227,8 @@
         setTimeout(() => loading.style.display = 'none', 400);
 
         if (user) {
+          touchActive();
+          _renewAt = Date.now() + RENEW_MS;                // baru saja login / dicek ke server
           localStorage.setItem('xdape_session', '1');
           // initial load = auto-login (tanpa welcome screen yg mengganggu refresh)
           migrateLegacyLocal(user.id);
@@ -219,6 +272,16 @@
         if (localStorage.getItem(LOGOUT_PENDING)) { cacheUser(null); handleAuthChange(null); return; }   // masih offline: tetap di halaman login
       }
       const cached = cachedUser();
+      if (cached && idleExpired()) {                       // 7 hari tidak dibuka: jangan tampilkan data sama sekali
+        try {                                              // sama seperti logout biasa: salinan API key di perangkat dibuang
+          window._userId = cached.id;
+          if (!getPending().includes('openaiKey')) localField.set('openaiKey', '');
+        } catch (e) {}
+        window._userId = null;
+        window._authLogout();
+        idleNotice();
+        return;
+      }
       if (cached) {
         // Sudah pernah login di perangkat ini: buka app langsung, sesi dicek di latar belakang.
         handleAuthChange(cached);
