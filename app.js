@@ -2582,7 +2582,7 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
   const [W, H, M] = desktop ? [842, 595, 36] : [420, 595, 24];       // A4 mendatar : A5 tegak
   const CW = W - M * 2, BOTTOM = H - 30;
   const doc = new jsPDF({ unit: 'pt', format: [W, H], orientation: desktop ? 'landscape' : 'portrait', compress: true });
-  const C = { ink:'#111827', sub:'#4b5563', line:'#e5e7eb', soft:'#f8f9fb', navy:'#1a1a2e', green:'#15803d', red:'#b91c1c', blue:'#1d4ed8', barIn:'#22c55e', barOut:'#ef4444' };
+  const C = { ink:'#111827', sub:'#4b5563', line:'#e5e7eb', rule:'#a3abb8', soft:'#f8f9fb', navy:'#1a1a2e', green:'#15803d', red:'#b91c1c', blue:'#1d4ed8', barIn:'#22c55e', barOut:'#ef4444' };
   const FALLBACK = ['#f87171','#fb923c','#facc15','#34d399','#f472b6','#38bdf8','#6366f1','#a78bfa','#e879f9'];
   let y = M;
 
@@ -2754,13 +2754,16 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
       font(9);
       const cat = doc.splitTextToSize(catName(t.cat), 118), extra = doc.splitTextToSize(extraOf(t), 108);
       const h = Math.max(desc.length, cat.length, extra.length) * 11.5 + 6;
-      if(need(h)) tableHead();
+      if(i && y + h > BOTTOM) box(M, y - 0.5, CW, 0.5, C.rule);   // penutup tabel sebelum pindah halaman
+      const top = need(h) || i === 0;                      // baris pertama di halaman: di atasnya sudah ada kepala tabel
+      if(top && i) tableHead();
       if(i % 2) box(M, y, CW, h, C.soft);
+      if(!top) box(M, y - 0.5, CW, 0.5, C.rule);           // garis pemisah, digambar setelah latar supaya tidak tertutup
       font(9, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, y + 12); text(extra, col.extra, y + 12);
       font(9.5); text(desc, col.desc, y + 12);
       font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), isInc ? col.inc : col.end, y + 12, 'right');
-      box(M, y + h - 0.5, CW, 0.5, C.line);
       y += h;
+      if(i === txs.length - 1) box(M, y - 0.5, CW, 0.5, C.rule);
     });
     if(need(22)) tableHead();
     box(M, y, CW, 1, C.navy);
@@ -2790,14 +2793,17 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
       font(8.5);
       const cat = doc.splitTextToSize(catName(t.cat), 70);
       const h = Math.max(desc.length * 11.5 + (extra ? 10 : 0), cat.length * 10.5) + 8;
-      if(need(h)) tableHead();
+      if(i && y + h > BOTTOM) box(M, y - 0.5, CW, 0.5, C.rule);   // penutup tabel sebelum pindah halaman
+      const top = need(h) || i === 0;                      // baris pertama di halaman: di atasnya sudah ada kepala tabel
+      if(top && i) tableHead();
       if(i % 2) box(M, y, CW, h, C.soft);
+      if(!top) box(M, y - 0.5, CW, 0.5, C.rule);           // garis pemisah, digambar setelah latar supaya tidak tertutup
       font(8.5, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, y + 12);
       font(9.5); text(desc, col.desc, y + 12);
       if(extra) { font(8, C.sub); text(extra, col.desc, y + 12 + desc.length * 11.5 - 1); }
       font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), col.end, y + 12, 'right');
-      box(M, y + h - 0.5, CW, 0.5, C.line);
       y += h;
+      if(i === txs.length - 1) box(M, y - 0.5, CW, 0.5, C.rule);
     });
   }
 
