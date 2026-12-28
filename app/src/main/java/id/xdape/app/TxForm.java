@@ -131,10 +131,15 @@ final class TxForm {
         }
         hs.addView(r);
         chips.addView(hs, new LinearLayout.LayoutParams(Ui.M, Ui.W));
-        TextView all = Ui.text(a, "Semua kategori", 14, Ui.green, 7);
-        Ui.pad(all, 2, 12, 12, 4);
+        LinearLayout all = Ui.row(a);
+        all.setBackground(Ui.tapLine(Ui.greenBg, 16, Ui.alpha(Ui.green, .35f)));
+        all.setMinimumHeight(Ui.dp(50));
+        Ui.pad(all, 14, 0, 12, 0);
+        Ui.add(all, Ui.icon(a, "grid", Ui.green, 19), 20, 20, 0, 0, 0, 10, 0);
+        Ui.grow(all, Ui.text(a, "Semua kategori", 14.5f, Ui.green, 7), 0);
+        Ui.add(all, Ui.icon(a, "chevron-right", Ui.green, 18), 20, 20, 0, 6, 0, 0, 0);
         Ui.press(all, () -> CatPick.open(a, income, cat, c -> { if (!c.equals(cat)) svc = ""; cat = c; picked = true; chips(); extra(); }));
-        chips.addView(all, new LinearLayout.LayoutParams(Ui.W, Ui.W));
+        Ui.add(chips, all, Ui.M, Ui.W, 0, 0, 10, 0, 0);
     }
 
     /** Isian tambahan: servis + kilometer untuk Transport, jenis layanan untuk Digital. */

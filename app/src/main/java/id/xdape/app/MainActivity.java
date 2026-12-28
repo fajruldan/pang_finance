@@ -98,7 +98,7 @@ public class MainActivity extends Activity implements Store.Listener {
         lastFoto = 0; lastRenew = 0;
         Hero.period = 3;
         Form.hide(root);
-        final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
+        final Curtain c = new Curtain(this, "Selamat datang", Store.user);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
         bars(true);
         c.play(() -> {
@@ -124,7 +124,7 @@ public class MainActivity extends Activity implements Store.Listener {
         logoutServer();
         Store.signOut();
         Form.hide(root);
-        final Curtain c = new Curtain(this, false, "Sampai jumpa", why == null ? "Anda sudah logout" : why);
+        final Bye c = new Bye(this, why == null ? "Anda sudah logout" : why);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
         c.bringToFront();
         bars(false);
