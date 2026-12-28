@@ -31,8 +31,7 @@ final class Home extends Screen.Page {
         state = Ui.fit(a, "", 13, Ui.amber, 5);
         problem();
         Ui.add(n, state, 6);
-        Foto.Avatar av = new Foto.Avatar(a);
-        Ui.press(av, () -> Foto.menu(a));
+        Foto.Avatar av = new Foto.Avatar(a);            // hanya tampil; ganti foto lewat Menu
         Ui.add(h, av, 46, 46, 0, 0, 0, 12, 0);
         Ui.grow(h, n, 0);
         final int next = Ui.dark ? 1 : 2;
