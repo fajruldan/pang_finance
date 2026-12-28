@@ -93,6 +93,7 @@ public class MainActivity extends Activity implements Store.Listener {
         Store.setUser(user);
         lastTab = 0;
         lastFoto = 0; lastRenew = 0;
+        Hero.period = 3;
         Form.hide(root);
         final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));

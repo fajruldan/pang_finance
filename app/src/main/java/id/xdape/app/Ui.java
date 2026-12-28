@@ -25,7 +25,7 @@ import android.widget.TextView;
 final class Ui {
     static final int M = ViewGroup.LayoutParams.MATCH_PARENT, W = ViewGroup.LayoutParams.WRAP_CONTENT;
     // warna uang kertas dari logo: tetap sama di terang maupun gelap
-    static final int NOTE = 0xff7de953, NOTE_IN = 0xffa9f98d, INK = 0xff0d1b08, INK2 = 0xff3a5a30;
+    static final int NOTE = 0xff7de953, NOTE_IN = 0xffa9f98d, INK = 0xff0d1b08;
 
     static boolean dark;
     static int bg, surface, raised, line, text, sub, muted, green, red, amber, greenBg, redBg, amberBg;
@@ -108,6 +108,8 @@ final class Ui {
     static Drawable tap(int color, float r) {
         return new RippleDrawable(ColorStateList.valueOf(alpha(dark ? Color.WHITE : INK, .12f)), Color.alpha(color) == 0 ? null : box(color, r), box(Color.WHITE, r));
     }
+    /** Sama seperti tap, dengan garis tepi. */
+    static Drawable tapLine(int color, float r, int stroke) { return new RippleDrawable(ColorStateList.valueOf(alpha(dark ? Color.WHITE : INK, .12f)), box(color, r, stroke), box(Color.WHITE, r)); }
     static LinearLayout card(Context c) { LinearLayout l = col(c); l.setBackground(box(surface, 22)); pad(l, 18, 18, 18, 18); return l; }
 
     // ── sentuhan: mengecil sedikit saat ditekan ──

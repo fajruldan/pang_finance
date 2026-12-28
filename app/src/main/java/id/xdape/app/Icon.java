@@ -16,11 +16,12 @@ final class Icon extends Drawable {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final int size;
 
-    Icon(String name, int color, int size) {
+    Icon(String name, int color, int size) { this(name, color, size, 2f); }
+    Icon(String name, int color, int size, float line) {
         path = get(name);
         this.size = size;
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(2f);
+        p.setStrokeWidth(line);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
         p.setColor(color);

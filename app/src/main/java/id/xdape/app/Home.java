@@ -5,8 +5,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.json.JSONObject;
-
 import java.util.Calendar;
 import java.util.List;
 
@@ -47,9 +45,9 @@ final class Home extends Screen.Page {
         Ui.add(h, rf, 44, 44, 0, 8, 0, 0, 0);
         body.addView(h);
 
-        note();
+        Hero.alerts(a, body);                           // peringatan budget selalu paling atas, seperti di situs
+        Ui.add(body, Hero.build(a, this::refresh), 14);
         quick();
-        alerts();
 
         LinearLayout c = card(14);
         LinearLayout t = Ui.row(a);
@@ -75,15 +73,19 @@ final class Home extends Screen.Page {
         Ui.press(all, () -> a.showTab(1));
         r.addView(all);
         Ui.add(body, r, 14);
+        final List<Tx> recent = Hero.txs();             // ikut periode di kartu saldo, seperti di situs
         if (Store.txs.isEmpty()) {
             LinearLayout e = card(2);
             e.addView(Ui.empty(a, "wallet", "Belum ada catatan", "Tekan tombol + di bawah untuk mencatat transaksi pertama."));
+        } else if (recent.isEmpty()) {
+            LinearLayout e = card(2);
+            e.addView(Ui.center(Ui.text(a, "Belum ada transaksi pada periode ini", 14, Ui.muted, 5)));
         } else {
             LinearLayout l = Ui.add(body, Ui.col(a), 2);
             l.setBackground(Ui.box(Ui.surface, 22));
             Ui.pad(l, 6, 6, 6, 6);
-            for (int i = 0; i < Math.min(6, Store.txs.size()); i++) {
-                final Tx x = Store.txs.get(i);
+            for (int i = 0; i < Math.min(6, recent.size()); i++) {
+                final Tx x = recent.get(i);
                 TxRow v = new TxRow(a);
                 v.bind(x, true);
                 v.setBackground(Ui.tap(0, 17));
@@ -91,38 +93,6 @@ final class Home extends Screen.Page {
                 l.addView(v);
             }
         }
-    }
-
-    private void note() {
-        final boolean hide = Store.flag("hide");
-        long[] all = Store.sum(Store.txs);
-        String ym = Fmt.today().substring(0, 7);
-        long[] m = Store.sum(Store.range(ym + "-01", Fmt.ymLast(ym)));
-        LinearLayout c = Ui.col(a);
-        c.setBackground(new Note());
-        Ui.pad(c, 32, 28, 32, 26);
-        LinearLayout t = Ui.row(a);
-        Ui.grow(t, Ui.text(a, "Saldo", 14, Ui.INK2, 7), 0);
-        ImageView eye = Ui.iconBtn(a, hide ? "eye-off" : "eye", Ui.INK, hide ? "Tampilkan saldo" : "Sembunyikan saldo", () -> { Store.setFlag("hide", !hide); refresh(); });
-        Ui.add(t, eye, 40, 40, 0, 0, -10, -8, -10);
-        c.addView(t);
-        long bal = all[0] - all[1];
-        String s = hide ? "Rp ••••••" : Fmt.signed(bal);
-        Ui.add(c, Ui.fit(a, s, 33, Ui.INK, 8), 10);
-        LinearLayout r = Ui.row(a);
-        r.setGravity(Gravity.TOP);
-        Ui.grow(r, small("arrow-down-left", "Masuk bulan ini", hide ? "••••" : Fmt.rp(m[0])), 0);
-        Ui.grow(r, small("arrow-up-right", "Keluar bulan ini", hide ? "••••" : Fmt.rp(m[1])), 10);
-        Ui.add(c, r, 22);
-        Ui.add(body, c, 14);
-    }
-    private LinearLayout small(String icon, String label, String v) {
-        LinearLayout l = Ui.col(a), h = Ui.row(a);
-        Ui.add(h, Ui.icon(a, icon, Ui.INK2, 15), 15, 15, 0, 0, 0, 4, 0);
-        h.addView(Ui.fit(a, label, 12, Ui.INK2, 7));
-        l.addView(h);
-        Ui.add(l, Ui.fit(a, v, 15.5f, Ui.INK, 8), 6);
-        return l;
     }
 
     private void quick() {
@@ -143,30 +113,6 @@ final class Home extends Screen.Page {
         Ui.add(l, Ui.center(Ui.fit(a, s, 12.5f, Ui.text, 7)), 8);
         Ui.press(l, go);
         Ui.add(r, l, 0, 92, 1, left, 0, 0, 0);
-    }
-
-    private void alerts() {
-        long[] sp = Store.budgetSpent();
-        int shown = 0, more = 0;
-        for (int i = 0; i < sp.length; i++) {
-            JSONObject b = Store.budgets.optJSONObject(i);
-            long lim = b.optLong("limit");
-            int pct = lim > 0 ? Math.round(sp[i] * 100f / lim) : 0;
-            if (pct < 80) continue;
-            if (++shown > 2) { more++; continue; }
-            boolean over = pct >= 100;
-            alert(b.optString("icon") + "  " + b.optString("name") + (over ? " melewati budget " : " hampir habis ") + "(" + pct + "%)", over);
-        }
-        if (more > 0) alert("Ada " + more + " budget lain yang perlu dilihat", false);
-    }
-    private void alert(String s, boolean over) {
-        LinearLayout l = Ui.row(a);
-        l.setBackground(Ui.tap(over ? Ui.redBg : Ui.amberBg, 16));
-        Ui.pad(l, 14, 13, 10, 13);
-        Ui.grow(l, Ui.text(a, s, 13.5f, over ? Ui.red : Ui.amber, 7), 0);
-        Ui.add(l, Ui.icon(a, "chevron-right", over ? Ui.red : Ui.amber, 17), 18, 18, 0, 6, 0, 0, 0);
-        Ui.press(l, () -> a.openSub(new Budget(a)));
-        Ui.add(body, l, 8);
     }
 
     static void series(Charts.Bars b, int mode, boolean anim) {
