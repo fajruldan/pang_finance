@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F2F6EF</color>
+    <color name="icon_bg">#ECFDE2</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorAccent">#1D7A26</item>
+        <item name="android:colorControlHighlight">#1F0D1B08</item>
+    </style>
+    <style name="DialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#1D7A26</item>
+    </style>
+    <style name="DialogDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#7DE953</item>
+        <item name="android:textColorPrimaryInverse">#0D1B08</item>
+    </style>
+</resources>

@@ -1,0 +1,49 @@
+name: Buat APK x-dape
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Bangun APK
+        env:
+          KUNCI: ${{ secrets.XDAPE_KUNCI }}
+        run: |
+          if [ -z "$KUNCI" ]; then
+            echo "::error::Secret XDAPE_KUNCI belum diisi (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          export XDAPE_PASS="${KUNCI%%:*}"
+          echo "::add-mask::$XDAPE_PASS"
+          export XDAPE_P12="$RUNNER_TEMP/xdape.p12"
+          printf '%s' "${KUNCI#*:}" | tr -d ' \r\n' | base64 -d > "$XDAPE_P12"
+          gradle -p app --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/*.apk x-dape.apk
+
+      - name: Taruh di Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "x-dape untuk Android" --notes "Unduh x-dape.apk lalu pasang di HP."
+          gh release upload apk x-dape.apk --clobber

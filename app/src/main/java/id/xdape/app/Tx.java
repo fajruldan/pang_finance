@@ -1,0 +1,66 @@
+package id.xdape.app;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** Satu transaksi. Tidak pernah diubah di tempat: mengedit berarti membuat objek baru dengan id yang sama. */
+final class Tx {
+    final String id, desc, cat, icon, date, time, svc;
+    final boolean income;
+    final long amount;
+    final int km;
+    boolean synced;
+    private long hash;
+
+    Tx(String id, boolean income, String desc, String cat, String icon, long amount, String date, String time, int km, String svc) {
+        this.id = clip(id, 64);
+        this.income = income;
+        this.desc = clip(desc, 200);
+        this.cat = clip(cat, 60);
+        this.icon = clip(icon, 16);
+        this.amount = amount;
+        this.date = date;
+        this.time = time != null && time.length() >= 5 && time.charAt(2) == ':' ? time.substring(0, 5) : "";
+        this.km = km > 0 && km <= 9999999 ? km : 0;
+        this.svc = clip(svc, 40);
+    }
+
+    static String clip(String s, int n) {
+        if (s == null) return "";
+        s = s.replace("\u0000", "");
+        return s.length() > n ? s.substring(0, n) : s;
+    }
+
+    static Tx fromJson(JSONObject o) {
+        String d = o.optString("date", "");
+        if (!Fmt.valid(d)) return null;
+        return new Tx(o.optString("id"), "income".equals(o.optString("type")), o.optString("desc"), o.optString("cat"), o.optString("icon"),
+                Math.round(o.optDouble("amount", 0)), d, o.optString("time"), o.optInt("km"), o.optString("svc"));
+    }
+
+    JSONObject toJson() throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", id).put("type", income ? "income" : "expense").put("desc", desc).put("cat", cat).put("icon", icon)
+         .put("amount", amount).put("date", date).put("time", time).put("km", km).put("svc", svc);
+        return o;
+    }
+
+    /** Sidik isi transaksi, untuk mengetahui apakah sudah sama dengan yang ada di server. */
+    long hash() {
+        if (hash == 0) {
+            long h = 0xcbf29ce484222325L;
+            String s = id + '\u0001' + income + '\u0001' + desc + '\u0001' + cat + '\u0001' + icon + '\u0001' + amount + '\u0001' + date + '\u0001' + time + '\u0001' + km + '\u0001' + svc;
+            for (int i = 0; i < s.length(); i++) { h ^= s.charAt(i); h *= 0x100000001b3L; }
+            hash = h == 0 ? 1 : h;
+        }
+        return hash;
+    }
+
+    boolean valid() { return id.length() > 0 && amount >= 0 && amount <= 10000000000000L && Fmt.valid(date); }
+    long signed() { return income ? amount : -amount; }
+
+    boolean matches(String q) {
+        return desc.toLowerCase().contains(q) || cat.toLowerCase().contains(q) || svc.toLowerCase().contains(q)
+                || (q.length() > 2 && Long.toString(amount).contains(q.replace(".", "")));
+    }
+}

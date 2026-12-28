@@ -1,0 +1,115 @@
+package id.xdape.app;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/** Lembar yang naik dari bawah. full = setinggi layar (dipakai form transaksi). */
+class Sheet extends FrameLayout {
+    final MainActivity a;
+    final LinearLayout body, panel, foot;
+    final ScrollView scroll;
+    private final View scrim;
+    private final boolean full;
+    boolean closing;
+    Runnable onClose;
+
+    Sheet(MainActivity a, String title, boolean full) {
+        super(a);
+        this.a = a;
+        this.full = full;
+        scrim = new View(a);
+        scrim.setBackgroundColor(Ui.dark ? 0xb3000000 : 0x7310190d);
+        scrim.setOnClickListener(v -> { if (!full) a.back(); });
+        addView(scrim, Ui.fl(Ui.M, Ui.M, 0));
+        panel = Ui.col(a);
+        panel.setClickable(true);
+        android.graphics.drawable.GradientDrawable g = Ui.box(Ui.bg, 0);
+        float r = Ui.dp(full ? 0 : 28);
+        g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(g);
+        FrameLayout.LayoutParams lp = Ui.fl(Ui.M, full ? Ui.M : Ui.W, Gravity.BOTTOM);
+        addView(panel, lp);
+        fitEdges();
+        LinearLayout head = Ui.row(a);
+        Ui.pad(head, 20, full ? 10 : 18, 10, 6);
+        Ui.grow(head, Ui.text(a, title, 20, Ui.text, 8), 0);
+        Ui.add(head, Ui.iconBtn(a, "x", Ui.sub, "Tutup", a::back), 44, 44, 0, 8, 0, 0, 0);
+        panel.addView(head);
+        scroll = new ScrollView(a);
+        scroll.setVerticalScrollBarEnabled(false);
+        body = Ui.col(a);
+        Ui.pad(body, 20, 6, 20, 20);
+        scroll.addView(body);
+        panel.addView(scroll, new LinearLayout.LayoutParams(Ui.M, full ? 0 : Ui.W, 1));
+        foot = Ui.col(a);
+        Ui.pad(foot, 20, 8, 20, 16);
+        foot.setVisibility(GONE);
+        panel.addView(foot);
+    }
+    void footer(View v) { foot.setVisibility(VISIBLE); foot.addView(v, new LinearLayout.LayoutParams(Ui.M, Ui.W)); }
+
+    void fitEdges() {
+        panel.setPadding(a.left, full ? a.top : 0, a.right, a.bottom);
+        if (full) return;
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        lp.topMargin = a.top + Ui.dp(28);
+        panel.setLayoutParams(lp);
+    }
+
+    void enter() {
+        scrim.setAlpha(0);
+        scrim.animate().alpha(1).setDuration(220).start();
+        panel.setTranslationY(a.getResources().getDisplayMetrics().heightPixels * .6f);
+        panel.animate().translationY(0).setDuration(320).setInterpolator(Ui.OUT).start();
+    }
+    void leave() {
+        if (closing) return;
+        closing = true;
+        if (onClose != null) onClose.run();
+        scrim.animate().alpha(0).setDuration(200).start();
+        panel.animate().translationY(panel.getHeight()).setDuration(220).withEndAction(() -> { ViewGroup p = (ViewGroup) getParent(); if (p != null) p.removeView(this); }).start();
+    }
+
+    // ── bentuk siap pakai ──
+    static void confirm(final MainActivity a, String title, String msg, String ok, boolean danger, int wait, final Runnable yes) {
+        final Sheet s = new Sheet(a, title, false);
+        s.body.addView(Ui.lines(Ui.text(a, msg, 14.5f, Ui.sub, 5)));
+        LinearLayout r = Ui.row(a);
+        Ui.grow(r, Ui.btn(a, "Batal", false, a::back), 0);
+        final Runnable go = () -> { if (!s.closing) { a.close(s); yes.run(); } };
+        final TextView b = danger ? Ui.danger(a, ok, go) : Ui.btn(a, ok, true, go);
+        Ui.grow(r, b, 10);
+        s.footer(r);
+        if (wait > 0) count(b, ok, wait);
+        a.open(s);
+    }
+    private static void count(final TextView b, final String ok, final int n) {
+        b.setEnabled(n == 0);
+        b.setAlpha(n == 0 ? 1 : .5f);
+        b.setText(n == 0 ? ok : ok + " (" + n + ")");
+        if (n > 0) App.main.postDelayed(() -> count(b, ok, n - 1), 1000);
+    }
+
+    interface Pick { void on(int i); }
+    static void choose(final MainActivity a, String title, String[] opt, int sel, final Pick p) {
+        final Sheet s = new Sheet(a, title, false);
+        for (int i = 0; i < opt.length; i++) {
+            final int k = i;
+            LinearLayout r = Ui.row(a);
+            r.setBackground(Ui.tap(i == sel ? Ui.greenBg : 0, 14));
+            r.setMinimumHeight(Ui.dp(50));
+            Ui.pad(r, 14, 0, 14, 0);
+            Ui.grow(r, Ui.text(a, opt[i], 15.5f, i == sel ? Ui.green : Ui.text, i == sel ? 7 : 5), 0);
+            if (i == sel) Ui.add(r, Ui.icon(a, "check", Ui.green, 20), 22, 22, 0, 0, 0, 0, 0);
+            Ui.press(r, () -> { a.close(s); p.on(k); });
+            Ui.add(s.body, r, 2);
+        }
+        a.open(s);
+    }
+}

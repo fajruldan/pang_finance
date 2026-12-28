@@ -1,0 +1,286 @@
+package id.xdape.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.window.OnBackInvokedDispatcher;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+
+public class MainActivity extends Activity implements Store.Listener {
+    static final int REQ_CAMERA = 1, REQ_GALLERY = 2, REQ_NOTIF = 3;
+    private static int lastTab;                         // diingat selama aplikasi hidup (mis. saat ganti tema)
+
+    FrameLayout root, content;
+    NavBar nav;
+    private final Screen[] tabs = new Screen[5];
+    private final ArrayList<Screen> subs = new ArrayList<>();
+    private final ArrayList<Sheet> sheets = new ArrayList<>();
+    private Screen cur;
+    private Login login;
+    private View toast;
+    private boolean front;
+    private long lastPull, lastRenew;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.init(this);
+        getWindow().setBackgroundDrawable(new ColorDrawable(Ui.bg));
+        getWindow().setNavigationBarContrastEnforced(false);
+        root = new FrameLayout(this);
+        setContentView(root);
+        bars(!Ui.dark);
+        root.setOnApplyWindowInsetsListener((v, i) -> {
+            Insets x = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            inset(x.left, x.top, x.right, x.bottom, i.getInsets(WindowInsets.Type.ime()).bottom > 0);
+            return WindowInsets.CONSUMED;
+        });
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
+        Store.listener = this;
+        boolean known = Store.uid.length() > 0 || Store.restoreUser();
+        if (known && Store.idleExpired()) { logoutServer(); Store.signOut(); showLogin("Anda keluar otomatis karena 7 hari tidak dipakai."); return; }
+        if (!known) { showLogin(null); return; }
+        startApp();
+    }
+
+    /** Ikon jam dan baterai: gelap di atas latar terang, terang di atas latar gelap. */
+    private void bars(boolean darkIcons) {
+        WindowInsetsController c = getWindow().getInsetsController();
+        int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        if (c != null) c.setSystemBarsAppearance(darkIcons ? m : 0, m);
+    }
+
+    // ── tepi layar: di Android 16 aplikasi selalu digambar sampai ke belakang bilah status dan navigasi ──
+    int left, top, right, bottom;
+    private boolean keyboard;
+    void inset(int l, int t, int r, int b, boolean kb) { left = l; top = t; right = r; bottom = b; keyboard = kb; fitEdges(); }
+    private void fitEdges() {
+        if (login != null) login.view.setPadding(left, top, right, bottom);
+        if (nav != null) {
+            content.setPadding(left, top, right, keyboard ? bottom : 0);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) nav.getLayoutParams();
+            lp.setMargins(left + Ui.dp(16), 0, right + Ui.dp(16), bottom > 0 ? bottom + Ui.dp(6) : Ui.dp(14));
+            nav.setLayoutParams(lp);
+            nav.setVisibility(keyboard ? View.GONE : View.VISIBLE);       // tidak menutupi hasil pencarian saat mengetik
+        }
+        if (cur != null) cur.room(keyboard ? 0 : bottom);
+        for (Sheet s : sheets) s.fitEdges();
+    }
+
+    // ── masuk & keluar ──
+    private void showLogin(String why) {
+        root.removeAllViews();
+        sheets.clear(); subs.clear(); Store.hold = false;
+        cur = null; nav = null; toast = null;
+        login = new Login(this, why);
+        root.addView(login.view, Ui.fl(Ui.M, Ui.M, 0));
+        fitEdges();
+    }
+    void loggedIn(JSONObject user) {
+        Store.setUser(user);
+        lastTab = 0;
+        Form.hide(root);
+        final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
+        root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
+        bars(true);
+        c.play(() -> {
+            if (login != null) root.removeView(login.view);
+            login = null;
+            startApp();
+            c.bringToFront();
+        }, () -> { root.removeView(c); bars(!Ui.dark); });
+    }
+    void logout() {
+        Sheet.confirm(this, "Keluar dari x-dape?", Store.pending() > 0
+                ? Store.pending() + " perubahan belum terkirim ke database. Data itu tetap disimpan di HP ini dan dikirim saat Anda masuk lagi."
+                : "Data Anda aman di database dan muncul lagi saat masuk.", "Logout", true, 0, () -> leave(null));
+    }
+    private void logoutServer() {
+        App.net.execute(() -> {
+            try { Api.call("logout", "POST", new JSONObject()); } catch (Api.Err e) { /* sesi di HP tetap dihapus */ }
+            Secret.setSession("");
+        });
+    }
+    private void leave(final String why) {
+        Store.persistNow();
+        logoutServer();
+        Store.signOut();
+        Form.hide(root);
+        final Curtain c = new Curtain(this, false, "Sampai jumpa", why == null ? "Anda sudah logout" : why);
+        root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
+        c.bringToFront();
+        bars(false);
+        c.play(() -> { showLogin(why); root.addView(c); }, () -> { root.removeView(c); bars(!Ui.dark); });
+    }
+    @Override public void onKicked(String why) { if (login == null) leave(why); }
+
+    private void startApp() {
+        content = new FrameLayout(this);
+        root.addView(content, 0, Ui.fl(Ui.M, Ui.M, 0));
+        nav = new NavBar(this, i -> { if (i == 2) openForm(null, false); else showTab(i); });
+        FrameLayout.LayoutParams lp = Ui.fl(Ui.M, 68, Gravity.BOTTOM);
+        lp.setMargins(Ui.dp(16), 0, Ui.dp(16), Ui.dp(14));
+        root.addView(nav, 1, lp);
+        fitEdges();
+        tabs[0] = new Home(this); tabs[1] = new History(this); tabs[3] = new Recap(this); tabs[4] = new More(this);
+        for (Screen s : tabs) if (s != null) s.view = null;
+        cur = null;
+        if (Store.loaded) { showTab(lastTab); pull(); return; }
+        Store.load(() -> {
+            if (Store.listener != this || isFinishing()) return;
+            showTab(lastTab);
+            pull();
+            Reminder.schedule(this);
+        });
+    }
+
+    // ── halaman ──
+    void showTab(int i) {
+        if (tabs[i] == null) return;
+        subs.clear();
+        lastTab = i;
+        nav.select(i);
+        show(tabs[i], 0);
+    }
+    void openSub(Screen s) { Form.hide(root); subs.add(s); show(s, 1); }
+    private void show(final Screen s, int dir) {
+        if (s == cur) { if (s.view instanceof android.widget.ScrollView) ((android.widget.ScrollView) s.view).smoothScrollTo(0, 0); return; }
+        final View old = cur == null ? null : cur.view;
+        cur = s;
+        if (s.view == null) s.view = s.build(); else s.refresh();
+        s.room(keyboard ? 0 : bottom);
+        final View v = s.view;
+        if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+        v.animate().cancel();
+        content.addView(v, Ui.fl(Ui.M, Ui.M, 0));
+        if (old == null) return;
+        v.setAlpha(0);
+        v.setTranslationX(dir * Ui.dp(36));
+        v.setTranslationY(dir == 0 ? Ui.dp(10) : 0);
+        v.animate().alpha(1).translationX(0).translationY(0).setDuration(240).setInterpolator(Ui.OUT).start();
+        content.removeView(old);
+    }
+    /** Tombol atau gerakan kembali. Di Beranda aplikasi hanya disembunyikan, jadi dibuka lagi langsung tampil. */
+    void goBack() {
+        if (cur == null || login != null) moveTaskToBack(true);
+        else if (back()) return;
+        else if (lastTab != 0) showTab(0);
+        else moveTaskToBack(true);
+    }
+    /** Tutup lembar teratas, atau kembali dari sub-halaman. false = tidak ada yang bisa ditutup. */
+    boolean back() {
+        if (!sheets.isEmpty()) { close(sheets.get(sheets.size() - 1)); return true; }
+        if (subs.isEmpty()) return false;
+        Form.hide(root);
+        subs.remove(subs.size() - 1);
+        show(subs.isEmpty() ? tabs[lastTab] : subs.get(subs.size() - 1), -1);
+        return true;
+    }
+    void open(Sheet s) {
+        Form.hide(root);
+        sheets.add(s);
+        Store.hold = true;
+        s.setElevation(Ui.dp(24));
+        root.addView(s, Ui.fl(Ui.M, Ui.M, 0));
+        s.enter();
+    }
+    void close(Sheet s) { if (sheets.remove(s)) { Store.hold = !sheets.isEmpty(); Form.hide(root); s.leave(); } }
+
+    void openForm(Tx t, boolean income) { TxForm.open(this, t, income, null); }
+
+    // ── data ──
+    void pull() { lastPull = System.currentTimeMillis(); renew(); Store.sync(true); }
+    private void renew() {                               // selama dipakai, sesi di server diperpanjang tiap jam
+        if (System.currentTimeMillis() - lastRenew < 3600000L) return;
+        lastRenew = System.currentTimeMillis();
+        final int g = Store.gen();
+        App.net.execute(() -> {
+            try { Api.call("me", "GET", null); }
+            catch (Api.Err e) { if (e.status == 401) Store.kicked(g, "Sesi sudah berakhir. Silakan masuk lagi."); else lastRenew = 0; }
+        });
+    }
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!front) return;
+            if (login == null && Store.loaded) pull();
+            App.main.postDelayed(this, 90000);
+        }
+    };
+    @Override protected void onResume() {
+        super.onResume();
+        front = true;
+        Store.listener = this;
+        if (login == null && Store.uid.length() > 0) {
+            if (Store.idleExpired()) { leave("Keluar otomatis karena 7 hari tidak dipakai"); return; }
+            Store.touch();
+        }
+        App.main.removeCallbacks(tick);
+        App.main.postDelayed(tick, System.currentTimeMillis() - lastPull > 30000 && lastPull > 0 ? 300 : 90000);
+    }
+    @Override protected void onPause() {
+        super.onPause();
+        front = false;
+        App.main.removeCallbacks(tick);
+        if (login == null && Store.uid.length() > 0) { Store.touch(); Store.persistNow(); }
+    }
+    @Override protected void onDestroy() {
+        if (Store.listener == this) Store.listener = null;
+        super.onDestroy();
+    }
+
+    @Override public void onData() { if (cur != null) cur.refresh(); }
+    @Override public void onSync() { if (cur != null) cur.sync(); }
+    @Override public void onNote(String m) { if (m.startsWith("!")) toast(m.substring(1), true); else toast(m, false); }
+
+    // ── pemberitahuan kecil di atas layar ──
+    void toast(String s) { toast(s, false); }
+    void toast(String s, boolean bad) {
+        if (toast != null) root.removeView(toast);
+        LinearLayout l = Ui.row(this);
+        l.setBackground(Ui.box(Ui.dark ? 0xfff2f7ef : 0xff10190d, 18));
+        l.setElevation(Ui.dp(40));
+        Ui.pad(l, 14, 12, 18, 12);
+        int fg = Ui.dark ? 0xff10190d : 0xfff2f7ef;
+        Ui.add(l, Ui.icon(this, bad ? "triangle-alert" : "circle-check", bad ? (Ui.dark ? 0xffc62f26 : 0xffff8a80) : (Ui.dark ? 0xff1d7a26 : Ui.NOTE), 20), 20, 20, 0, 0, 0, 10, 0);
+        TextView t = Ui.text(this, s, 14.5f, fg, 7);
+        l.addView(t, new LinearLayout.LayoutParams(Ui.W, Ui.W));
+        FrameLayout.LayoutParams lp = Ui.fl(Ui.W, Ui.W, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.setMargins(Ui.dp(20), top + Ui.dp(12), Ui.dp(20), 0);
+        root.addView(l, lp);
+        toast = l;
+        l.setTranslationY(-Ui.dp(70));
+        l.setAlpha(0);
+        l.animate().translationY(0).alpha(1).setDuration(300).setInterpolator(Ui.OUT).start();
+        l.announceForAccessibility(s);
+        final View me = l;
+        l.postDelayed(() -> { if (toast == me) me.animate().translationY(-Ui.dp(70)).alpha(0).setDuration(220).withEndAction(() -> { root.removeView(me); if (toast == me) toast = null; }).start(); }, bad ? 3800 : 2400);
+    }
+
+    // ── hasil kamera, galeri, izin ──
+    @Override protected void onActivityResult(int req, int res, Intent d) {
+        super.onActivityResult(req, res, d);
+        if (res != RESULT_OK || Store.uid.length() == 0) return;
+        if (req == REQ_CAMERA) Scan.read(this, FileProv.uri("struk.jpg"));
+        else if (req == REQ_GALLERY && d != null && d.getData() != null) Scan.read(this, d.getData());
+    }
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        if (req != REQ_NOTIF) return;
+        boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
+        Store.setFlag("notif", ok);
+        if (ok) { toast("Pengingat dinyalakan"); Reminder.schedule(this); } else toast("Izin notifikasi ditolak. Nyalakan lewat Setelan HP.", true);
+        if (cur != null) cur.refresh();
+    }
+}

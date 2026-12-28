@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application' version '8.11.1'
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+android {
+    namespace 'id.xdape.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'id.xdape.app'
+        minSdk 36                       // Android 16
+        targetSdk 36
+        // naik sendiri di setiap build GitHub, supaya APK baru selalu bisa dipasang di atas yang lama
+        versionCode 10 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        rilis {
+            storeFile file(System.getenv('XDAPE_P12') ?: 'tidak-ada.p12')
+            storeType 'PKCS12'
+            storePassword System.getenv('XDAPE_PASS')
+            keyAlias 'xdape'
+            keyPassword System.getenv('XDAPE_PASS')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.rilis
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}

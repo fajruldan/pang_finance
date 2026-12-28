@@ -1,0 +1,90 @@
+package id.xdape.app;
+
+import android.os.Build;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.List;
+import java.util.Map;
+
+/** Jembatan ke server x-dape di Vercel. Semua panggilan harus dari thread latar. */
+final class Api {
+    static String BASE = "https://xdape-track.vercel.app/api/";
+    private static final String COOKIE = "xdape_sess";
+
+    static final class Err extends Exception {
+        final String code; final int status;
+        Err(String code, String msg, int status) { super(msg); this.code = code; this.status = status; }
+        boolean offline() { return "network-error".equals(code); }
+    }
+
+    static JSONObject call(String path, String method, JSONObject body) throws Err {
+        HttpURLConnection c = null;
+        int status;
+        String text;
+        try {
+            c = (HttpURLConnection) new URL(BASE + path).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(25000);
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setRequestMethod(method);
+            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("User-Agent", "XDapeApp/" + BuildInfo.VERSION + " (Linux; Android " + Build.VERSION.RELEASE + "; " + Build.MODEL + ")");
+            String s = Secret.session();
+            if (s.length() > 0) c.setRequestProperty("Cookie", COOKIE + "=" + s);
+            if (body != null) {
+                byte[] b = body.toString().getBytes("UTF-8");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setFixedLengthStreamingMode(b.length);
+                OutputStream o = c.getOutputStream();
+                o.write(b);
+                o.close();
+            }
+            status = c.getResponseCode();
+            text = read(status >= 400 ? c.getErrorStream() : c.getInputStream());
+            keepCookie(c.getHeaderFields());
+        } catch (IOException e) {
+            throw new Err("network-error", "Tidak ada koneksi internet", 0);
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        JSONObject d;
+        try { d = new JSONObject(text); } catch (JSONException e) { d = null; }
+        if (status < 200 || status >= 300 || d == null) {
+            throw new Err(d == null ? "server-error" : d.optString("code", "server-error"),
+                    d == null ? "Server bermasalah (" + status + ")" : d.optString("message", "Terjadi kesalahan"), status);
+        }
+        return d;
+    }
+
+    private static void keepCookie(Map<String, List<String>> h) {
+        for (Map.Entry<String, List<String>> e : h.entrySet()) {
+            if (!"set-cookie".equalsIgnoreCase(e.getKey())) continue;
+            for (String v : e.getValue()) {
+                if (!v.startsWith(COOKIE + "=")) continue;
+                int end = v.indexOf(';');
+                Secret.setSession(v.substring(COOKIE.length() + 1, end < 0 ? v.length() : end));
+            }
+        }
+    }
+
+    static String read(InputStream in) throws IOException {
+        if (in == null) return "";
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        in.close();
+        return o.toString("UTF-8");
+    }
+    private Api() {}
+}
