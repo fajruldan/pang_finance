@@ -113,7 +113,7 @@ final class History extends Screen {
         refresh();
         return p;
     }
-    private void step(int n) {
+    void step(int n) {
         if (day.length() > 0 && !cal) { show(Fmt.plus(day, n)); return; }       // satu tanggal sedang dibuka: geser per hari
         ym = ym.length() == 0 ? Fmt.today().substring(0, 7) : Fmt.ymPlus(ym, n);
         day = "";
@@ -127,8 +127,21 @@ final class History extends Screen {
         rebuild();
         list.setSelection(0);
     }
-    /** Tekan nama bulan: kalender langsung muncul, bisa pilih tanggal berapa pun. */
+    /** Tampilan Kalender: tekan nama bulan, daftar bulan muncul dari bawah. */
+    private void months() {
+        String hi = Fmt.today().substring(0, 7), lo = Fmt.ymPlus(hi, -11);
+        for (Tx x : Store.txs) { String m = x.date.substring(0, 7); if (m.compareTo(lo) < 0) lo = m; if (m.compareTo(hi) > 0) hi = m; }
+        if (ym.compareTo(hi) > 0) hi = ym;
+        if (ym.compareTo(lo) < 0) lo = ym;
+        final ArrayList<String> l = new ArrayList<>();
+        for (String m = hi; m.compareTo(lo) >= 0 && l.size() < 600; m = Fmt.ymPlus(m, -1)) l.add(m);
+        String[] o = new String[l.size()];
+        for (int i = 0; i < o.length; i++) o[i] = Fmt.ymLabel(l.get(i));
+        Sheet.choose(a, "Pilih bulan", o, l.indexOf(ym), i -> { ym = l.get(i); day = ""; rebuild(); list.setSelection(0); });
+    }
+    /** Tampilan Daftar: tekan nama bulan, kalender muncul dan bisa pilih tanggal berapa pun. */
     private void pick() {
+        if (cal) { months(); return; }
         Kalender.browse(a, ym.length() > 0 ? ym : Fmt.today().substring(0, 7), day, this::show, m -> {
             day = "";
             if (m.length() == 0) Store.setFlag("kalender", false);              // kalender selalu per bulan
@@ -213,6 +226,7 @@ final class History extends Screen {
                 Kalender k = (Kalender) v;
                 if (k == null) {
                     k = new Kalender(a, true, d -> { day = d.equals(day) ? "" : d; rebuild(); });
+                    k.swipe = History.this::step;
                     k.setBackground(Ui.box(Ui.surface, 22));
                     Ui.pad(k, 8, 10, 8, 8);
                 }

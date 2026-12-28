@@ -38,13 +38,46 @@ final class Kalender extends View {
 
     @Override protected void onMeasure(int w, int h) { setMeasuredDimension(MeasureSpec.getSize(w), tall()); }
 
+    // ── geser kiri atau kanan untuk ganti bulan ──
+    interface Swipe { void on(int step); }       // 1 = bulan berikutnya, -1 = sebelumnya
+    Swipe swipe;
+    private float downX, downY, shift;           // shift = geseran tanggal di layar
+    private boolean drag;
+    private int move;                            // nomor animasi terakhir; yang lama berhenti sendiri
+
+    private void glide(final float from) {
+        final int me = ++move;
+        shift = from;
+        Charts.run(this, f -> { if (me == move) shift = from * (1 - f); }, 240);
+    }
     @Override public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
+        float dx = e.getX() - downX;
+        if (a == MotionEvent.ACTION_DOWN) { downX = e.getX(); downY = e.getY(); drag = false; return true; }
+        if (a == MotionEvent.ACTION_MOVE) {
+            if (!drag && swipe != null && Math.abs(dx) > Ui.dp(10) && Math.abs(dx) > Math.abs(e.getY() - downY)) {
+                drag = true;
+                move++;
+                getParent().requestDisallowInterceptTouchEvent(true);       // daftar tidak ikut bergulir
+            }
+            if (drag) { shift = dx; invalidate(); }
+            return true;
+        }
+        if (a == MotionEvent.ACTION_UP && drag) {
+            drag = false;
+            if (Math.abs(dx) > Math.min(Ui.dp(56), getWidth() / 5f)) {
+                swipe.on(dx < 0 ? 1 : -1);
+                glide(dx < 0 ? getWidth() : -getWidth());                   // bulan baru masuk dari sisi seberang
+            } else glide(dx);
+            return true;
+        }
         if (a == MotionEvent.ACTION_UP) {
             int d = at(e.getX(), e.getY());
             if (d > 0) got.on(ym + "-" + Fmt.two(d));
+            return true;
         }
-        return a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_UP;
+        if (a == MotionEvent.ACTION_CANCEL && drag) { drag = false; glide(shift); }
+        return true;
     }
     private int at(float x, float y) {
         float w = (getWidth() - getPaddingLeft() - getPaddingRight()) / 7f;
@@ -68,6 +101,9 @@ final class Kalender extends View {
             p.setColor(i == 0 ? Ui.red : Ui.muted);
             c.drawText(Fmt.HR[i], x0 + w * i + w / 2, y0 + Ui.dp(16), p);
         }
+        c.save();
+        c.clipRect(0, 0, getWidth(), getHeight());
+        c.translate(shift, 0);
         for (int d = 1; d <= days(); d++) {
             int k = first() + d - 1;
             float x = x0 + w * (k % 7), y = y0 + head() + h * (k / 7), cx = x + w / 2, g = Ui.dp(2);
@@ -99,6 +135,7 @@ final class Kalender extends View {
             if (in[d] > 0) { small(c, "+" + mini(in[d]), cx, ty, w, on ? Ui.INK : Ui.green); ty += Ui.dp(12.5f); }
             if (out[d] > 0) small(c, "-" + mini(out[d]), cx, ty, w, on ? Ui.INK : Ui.red);
         }
+        c.restore();
     }
     private void small(Canvas c, String s, float x, float y, float w, int color) {
         p.setTypeface(Ui.font(7));
@@ -128,6 +165,7 @@ final class Kalender extends View {
             k[0].set(m[0], cur, in, out, Store.flag("hide"));
         };
         k[0] = new Kalender(a, money, d -> { a.close(s); g.on(d); });
+        k[0].swipe = n -> { m[0] = Fmt.ymPlus(m[0], n); show.run(); };
         LinearLayout r = Ui.row(a);
         r.setBackground(Ui.box(Ui.surface, 17));
         Ui.add(r, Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);

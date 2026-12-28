@@ -27,15 +27,38 @@ final class Recap extends Screen.Page {
         return Fmt.day(s[0]) + " " + Fmt.BLN[Fmt.month(s[0])] + " – " + Fmt.tgl(s[1]);
     }
 
+    /** Tahun yang punya transaksi, terbaru dulu (dan tidak lewat dari tahun ini). */
+    private static List<Integer> years() {
+        int now = Fmt.year(Fmt.today());
+        ArrayList<Integer> l = new ArrayList<>();
+        for (Tx x : Store.txs) { int y = Fmt.year(x.date); if (y <= now && !l.contains(y)) l.add(y); }
+        Collections.sort(l, Collections.reverseOrder());
+        return l;
+    }
+    /** Geseran setelah tombol panah ditekan; di mode Tahun, tahun kosong dilompati. off = tidak bisa digeser lagi. */
+    private static int move(int dir) {
+        if (mode != 2) return dir > 0 && off == 0 ? 0 : off + dir;
+        int now = Fmt.year(Fmt.today()), at = now + off, best = at;
+        for (int y : years()) if (dir > 0 ? y > at && (best == at || y < best) : y < at && (best == at || y > best)) best = y;
+        return best == at && dir > 0 ? 0 : best - now;                       // ke depan selalu bisa sampai tahun ini
+    }
     /** Tekan nama periode: daftar bulan, tahun, atau minggu muncul dari bawah, mundur sampai catatan pertama. */
     private void pick() {
         String t = Fmt.today(), old = t;
         for (Tx x : Store.txs) if (x.date.compareTo(old) < 0) old = x.date;
-        int years = Fmt.year(t) - Fmt.year(old), n = mode == 2 ? years : mode == 1 ? years * 12 + Fmt.month(t) - Fmt.month(old) : (int) (Fmt.epoch(t) - Fmt.epoch(old)) / 7;
-        n = Math.max(-off, Math.min(mode == 0 ? 52 : 240, Math.max(mode == 2 ? 2 : 11, n)));
-        String[] o = new String[n + 1];
-        for (int i = 0; i <= n; i++) o[i] = name(span(-i));
-        Sheet.choose(a, mode == 2 ? "Pilih tahun" : mode == 1 ? "Pilih bulan" : "Pilih 7 hari", o, -off, i -> { off = -i; first = true; refresh(); });
+        final ArrayList<Integer> l = new ArrayList<>();
+        final int now = Fmt.year(t);
+        List<Integer> ys = years();
+        if (ys.isEmpty()) ys.add(now);
+        if (mode == 2) for (int y : ys) l.add(y - now);
+        else {
+            int n = mode == 1 ? (now - Fmt.year(old)) * 12 + Fmt.month(t) - Fmt.month(old) : (int) (Fmt.epoch(t) - Fmt.epoch(old)) / 7;
+            n = Math.max(-off, Math.min(mode == 0 ? 52 : 240, Math.max(11, n)));
+            for (int i = 0; i <= n; i++) l.add(-i);
+        }
+        String[] o = new String[l.size()];
+        for (int i = 0; i < o.length; i++) o[i] = name(span(l.get(i)));
+        Sheet.choose(a, mode == 2 ? "Pilih tahun" : mode == 1 ? "Pilih bulan" : "Pilih 7 hari", o, l.indexOf(off), i -> { off = l.get(i); first = true; refresh(); });
     }
 
     @Override void fill() {
@@ -51,7 +74,7 @@ final class Recap extends Screen.Page {
         final String[] s = span(off);
         LinearLayout m = Ui.row(a);
         m.setBackground(Ui.box(Ui.surface, 17));
-        Ui.add(m, Ui.iconBtn(a, "back", Ui.text, "Sebelumnya", () -> { off--; first = true; refresh(); }), 48, 48, 0, 0, 0, 0, 0);
+        Ui.add(m, Ui.iconBtn(a, "back", move(-1) != off ? Ui.text : Ui.line, "Sebelumnya", () -> { if (move(-1) == off) return; off = move(-1); first = true; refresh(); }), 48, 48, 0, 0, 0, 0, 0);
         LinearLayout now = Ui.row(a);
         now.setGravity(android.view.Gravity.CENTER);
         now.setBackground(Ui.tap(0, 14));
@@ -62,7 +85,7 @@ final class Recap extends Screen.Page {
         now.setContentDescription("Pilih periode, sekarang " + name(s));
         Ui.press(now, this::pick);
         Ui.add(m, now, 0, 48, 1, 0, 0, 0, 0);
-        View nx = Ui.iconBtn(a, "chevron-right", off < 0 ? Ui.text : Ui.line, "Berikutnya", () -> { if (off < 0) { off++; first = true; refresh(); } });
+        View nx = Ui.iconBtn(a, "chevron-right", off < 0 ? Ui.text : Ui.line, "Berikutnya", () -> { if (off < 0) { off = move(1); first = true; refresh(); } });
         Ui.add(m, nx, 48, 48, 0, 0, 0, 0, 0);
         Ui.add(body, m, 10);
 
