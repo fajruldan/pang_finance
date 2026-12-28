@@ -2206,8 +2206,9 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="form-group">
       <label class="form-label">Periode</label>
       <select class="form-input" id="json-period" onchange="setJsonPeriod(this.value)">
+        <option value="month" selected>Bulan Ini</option>
         <option value="2week">2 Minggu Terakhir</option>
-        <option value="1month" selected>1 Bulan Terakhir</option>
+        <option value="1month">1 Bulan Terakhir</option>
         <option value="1year">1 Tahun Terakhir</option>
       </select>
       <div class="s-item-sub" id="json-export-info" style="margin-top:8px;"></div>
