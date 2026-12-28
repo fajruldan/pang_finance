@@ -209,11 +209,12 @@ final class Report {
             if (i % 2 == 1) box(M, y, CW, h, SOFT, 0);
             if (!top) box(M, y - .5, CW, .5, RULE, 0);
             font(8.5f, SUB, false); text(Fmt.tgl(t.date), DATE, y + 12);
-            for (int j = 0; j < cat.size(); j++) text(cat.get(j), CAT, y + 12 + j * 8.5f * 1.15f);
+            float mid = y + 12 + Math.max(0, h - 19.5f - (cat.size() - 1) * 9.775f) / 2;        // kategori dan jumlah di tengah tinggi baris
+            for (int j = 0; j < cat.size(); j++) text(cat.get(j), CAT, mid + j * 8.5f * 1.15f);
             font(9.5f, INK, false);
             for (int j = 0; j < desc.size(); j++) text(desc.get(j), DESC, y + 12 + j * 9.5f * 1.15f);
             if (e.length() > 0) { font(8, SUB, false); text(e, DESC, y + 12 + desc.size() * 11.5f - 1); }
-            font(9.5f, t.income ? GREEN : RED, true); right((t.income ? "+" : "-") + Fmt.rp(t.amount), END, y + 12);
+            font(9.5f, t.income ? GREEN : RED, true); right((t.income ? "+" : "-") + Fmt.rp(t.amount), END, y + 12 + Math.max(0, h - 19.5f) / 2);
             y += h;
             if (i == l.size() - 1) box(M, y - .5, CW, .5, RULE, 0);
         }

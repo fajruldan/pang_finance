@@ -2722,9 +2722,11 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
       if(top && i) tableHead();
       if(i % 2) box(M, y, CW, h, C.soft);
       if(!top) box(M, y - 0.5, CW, 0.5, C.rule);           // garis pemisah, digambar setelah latar supaya tidak tertutup
-      font(9, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, y + 12); text(extra, col.extra, y + 12);
+      // keterangan berbaris banyak: kolom lain ditaruh di tengah tinggi baris (n = jumlah barisnya sendiri)
+      const mid = n => y + 12 + Math.max(0, h - 17.5 - (n - 1) * 10.35) / 2;
+      font(9, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, mid(cat.length)); text(extra, col.extra, mid(extra.length));
       font(9.5); text(desc, col.desc, y + 12);
-      font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), isInc ? col.inc : col.end, y + 12, 'right');
+      font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), isInc ? col.inc : col.end, mid(1), 'right');
       y += h;
       if(i === txs.length - 1) box(M, y - 0.5, CW, 0.5, C.rule);
     });
@@ -2769,10 +2771,11 @@ function buildReportPDF({ txs, periodLabel, rangeLabel, range, username, inclRec
       if(top && i) tableHead();
       if(i % 2) box(M, y, CW, h, C.soft);
       if(!top) box(M, y - 0.5, CW, 0.5, C.rule);           // garis pemisah, digambar setelah latar supaya tidak tertutup
-      font(8.5, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, y + 12);
+      const mid = n => y + 12 + Math.max(0, h - 19.5 - (n - 1) * 9.775) / 2;   // kategori dan jumlah di tengah tinggi baris
+      font(8.5, C.sub); text(pdfText(fmtTanggal(t.date)), col.date, y + 12); text(cat, col.cat, mid(cat.length));
       font(9.5); text(desc, col.desc, y + 12);
       if(extra) { font(8, C.sub); text(extra, col.desc, y + 12 + desc.length * 11.5 - 1); }
-      font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), col.end, y + 12, 'right');
+      font(9.5, isInc ? C.green : C.red, true); text((isInc ? '+' : '-') + fmt(t.amount), col.end, mid(1), 'right');
       y += h;
       if(i === txs.length - 1) box(M, y - 0.5, CW, 0.5, C.rule);
     });
