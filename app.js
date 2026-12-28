@@ -1447,11 +1447,11 @@ function getDateRange(period) {
 }
 // Pilihan periode untuk semua export (PDF, XLSX, JSON): [nilai, label, label untuk nama file]
 const EXPORT_PERIODS = [
-  ['all',    'Semua Data',        'Semua'],
-  ['month',  'Bulan Ini',         'Bulan-Ini'],
+  ['month',  'Bulan Ini',         'Bulan-Ini'],      // paling atas = pilihan bawaan
   ['2week',  '2 Minggu Terakhir', '2-Minggu'],
   ['3month', '3 Bulan Terakhir',  '3-Bulan'],
-  ['1year',  '1 Tahun Terakhir',  '1-Tahun']
+  ['1year',  '1 Tahun Terakhir',  '1-Tahun'],
+  ['all',    'Semua Data',        'Semua']
 ];
 const exportPeriodLabel = (p, kind) => {
   const e = EXPORT_PERIODS.find(x => x[0] === p) || EXPORT_PERIODS[0];
@@ -2791,7 +2791,7 @@ async function exportPDF() {
   if(_pdfBusy) return;
   const inclTx    = document.getElementById('pdf-opt-tx')?.checked;
   const inclRecap = document.getElementById('pdf-opt-recap')?.checked;
-  const period    = document.getElementById('pdf-period')?.value || 'all';
+  const period    = document.getElementById('pdf-period')?.value || 'month';
 
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
@@ -3109,7 +3109,7 @@ function ollBuildBackup(txs) {
   };
 }
 
-let jsonPeriod = '1month';   // pilihan terakhir diingat selama app terbuka
+let jsonPeriod = 'month';   // pilihan terakhir diingat selama app terbuka
 
 function setJsonPeriod(p) {
   jsonPeriod = p;
@@ -3287,6 +3287,9 @@ async function doExportCSV() {
     {key:'d',width:14},{key:'e',width:3}
   ];
 
+  const line   = {style:'thin', color:{argb:'FFB8BEC8'}};
+  const border = {top:line, left:line, bottom:line, right:line};   // garis di keempat sisi sel
+
   const hdrStyle = (cell, txt, bgArgb='FF1A1A2E', fgArgb='FFFFFFFF', sz=11, al='left') => {
     cell.value = txt;
     cell.font  = {bold:true, color:{argb:fgArgb}, size:sz, name:'Arial'};
@@ -3354,6 +3357,9 @@ async function doExportCSV() {
     wsRekap.getRow(row).height = 20;
   });
 
+  // garis untuk kotak ringkasan (baris 4-7) dan tabel kategori (baris 9 dst.)
+  for(let r=4; r<=9+cats.length; r++) if(r!==8) ['B','C','D'].forEach(c => { wsRekap.getCell(c+r).border = border; });
+
   // Ukuran grafik ditentukan dalam piksel, bukan mengikuti sel, supaya bentuknya tidak pernah tertarik/lonjong
   const charts = [];
   if(cats.length)  charts.push(xlDonut(cats, exp, colorOf));
@@ -3388,6 +3394,7 @@ async function doExportCSV() {
     cell.fill      = {type:'pattern',pattern:'solid',fgColor:{argb:'FF1A1A2E'}};
     cell.font      = {bold:true,color:{argb:'FFFFFFFF'},size:11,name:'Arial'};
     cell.alignment = {horizontal:'center',vertical:'middle'};
+    cell.border    = border;
   });
   wsTx.getRow(1).height = 28;
 
@@ -3403,7 +3410,8 @@ async function doExportCSV() {
     });
     const lines = Math.max(xlLines(t.desc, descW), xlLines(t.cat, catW));
     row.height = Math.min(409, Math.max(20, lines*13.5 + 8));
-    row.eachCell((cell,colNum) => {
+    row.eachCell({includeEmpty:true}, (cell,colNum) => {
+      cell.border    = border;
       cell.fill      = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
       cell.font      = {size:10,name:'Arial',color:{argb:colNum===3||colNum===6?tClr:'FF1A1A1A'},bold:colNum===3||colNum===6};
       cell.alignment = {horizontal:colNum===6?'right':colNum<=3?'center':'left', vertical:'middle', wrapText:colNum===4||colNum===5, indent:colNum>3?1:0};
