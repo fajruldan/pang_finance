@@ -36,7 +36,9 @@
   /* variabel yang berbeda antar tema */
   color-scheme: inherit;
   --grid:        rgba(255,255,255,.04);
-  --nav-bg:      rgba(8,8,8,.97);
+  --nav-bg:      #161616;
+  --nav-on:      #4ade80;
+  --nav-on-bg:   rgba(74,222,128,.13);
   --overlay:     rgba(0,0,0,.75);
   --focus-ring:  rgba(255,255,255,.04);
   --hero-glow:   rgba(255,255,255,.04);
@@ -63,7 +65,9 @@
   --accent:   #222222;
 
   --grid:        rgba(0,0,0,.055);
-  --nav-bg:      rgba(255,255,255,.95);
+  --nav-bg:      #ffffff;
+  --nav-on:      #15803d;
+  --nav-on-bg:   rgba(22,163,74,.12);
   --overlay:     rgba(0,0,0,.45);
   --focus-ring:  rgba(0,0,0,.06);
   --hero-glow:   rgba(0,0,0,.03);
@@ -357,7 +361,6 @@ body::before {
   }
 
   .main-content { flex: 1; overflow-y: auto; padding-bottom: 0; }
-  .bottom-nav   { display: none !important; }
   .topbar       { display: none !important; }
   /* Tombol + : nempel di sisi kanan kolom konten (atau tepi layar kalau layar sempit),
      dan konten diberi ruang kosong di kanan supaya tidak berdempetan dengan tombol */
@@ -394,28 +397,6 @@ body::before {
 .screen { display: none; }
 .screen.active { display: block; animation: fadeUp .18s ease-out; }
 @keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
-
-/* ─── BOTTOM NAV ─────────────────────── */
-.bottom-nav {
-  display: none !important;
-  position: fixed; bottom: 0; left: 0; right: 0;
-  height: var(--nav-h);
-  background: var(--nav-bg);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  display: flex; justify-content: space-around; align-items: center;
-  z-index: 100;
-}
-.nav-item {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  cursor: pointer; padding: 6px 10px; border-radius: 10px;
-  transition: all .15s; flex: 1;
-  opacity: 0.5;
-}
-.nav-item.active { opacity: 1; }
-.nav-item:active { transform: scale(.92); }
-.nav-icon { font-size: 20px; }
-.nav-label { font-size: 10px; color: var(--text); letter-spacing: .3px; text-transform: uppercase; transition: color .15s; }
 
 /* ─── FAB ────────────────────────────── */
 .fab {
@@ -1088,43 +1069,6 @@ input[type="date"].form-input:focus {
   border-color: var(--border-2);
 }
 
-/* ─── MOBILE DRAWER ──────────────────── */
-#drawer-backdrop {
-  position: fixed; inset: 0;
-  background: rgba(0,0,0,.6);
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  z-index: 300;
-  opacity: 0; visibility: hidden; pointer-events: none;
-  transition: opacity .3s ease, visibility .3s ease;
-}
-#drawer-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; }
-
-@media(max-width:899px) {
-  .sidebar {
-    display: flex !important; flex-direction: column;
-    position: fixed; top: 0; left: 0; height: 100vh; width: 280px;
-    background: var(--surface); border-right: 1px solid var(--border);
-    z-index: 400; padding: 0;
-    transform: translateX(-100%);
-    transition: transform .3s cubic-bezier(.2,.8,.3,1);
-    box-shadow: 4px 0 40px var(--shadow-c);
-    overflow-y: auto; overflow-x: hidden;
-    overscroll-behavior: contain;
-  }
-  .sidebar.open { transform: translateX(0); }
-  .sidebar-logo {
-    padding: 20px 0 16px !important;
-    border-bottom: 1px solid var(--border);
-    font-family: var(--font) !important; font-size: 20px !important;
-    display: block !important; text-align: center !important; width: 100% !important;
-  }
-  .sidebar-nav { padding: 10px 8px !important; flex: 1; display: flex !important; flex-direction: column; gap: 2px; }
-  .sidebar-item { display: flex; align-items: center; gap: 12px; padding: 14px 14px !important; border-radius: var(--r); cursor: pointer; color: var(--text); font-size: 17px; transition: all .15s; }
-  .sidebar-foot { padding: 12px 16px 20px; border-top: 1px solid var(--border); }
-  .sync-pill { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r); background: var(--raised); font-size: 14px; cursor: pointer; color: var(--sub); }
-  .main-content { padding-bottom: 16px; }
-}
-
 /* ─── TOMBOL TEMA ───────────────────── */
 .theme-quick {
   background: none; border: none; color: var(--text);
@@ -1166,7 +1110,7 @@ html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
 <style id="ui-v2">
 /* ═══════════════════════════════════════════════════════════════════════════
    UI v2 — sistem desain (mobile-first). Lapisan ini menimpa gaya lama tanpa mengubah fungsi.
-   Isi: token desain · ikon · tombol ikon · bilah atas · drawer · komponen halaman · sheet/modal · animasi
+   Isi: token desain · ikon · tombol ikon · bilah atas · menu · komponen halaman · sheet/modal · animasi
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ─── 1. TOKEN ─────────────────────────────────────────────────────────── */
@@ -1228,11 +1172,10 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 .topbar-actions { display: flex; align-items: center; gap: 2px; }
 .theme-quick { padding: 0; margin: 0; }
 
-/* ─── 4. SIDEBAR / DRAWER ──────────────────────────────────────────────── */
+/* ─── 4. SIDEBAR (desktop) ──────────────────────────────────────────────── */
 .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 20px 14px 6px 22px; }
 .sidebar .sidebar-logo { padding: 0 !important; border: 0 !important; width: auto !important; text-align: left !important; font-size: 24px !important; font-weight: 600; letter-spacing: -.02em; line-height: 1; }
 .sidebar .sidebar-logo em { font-style: normal; font-weight: 400; color: var(--sub); }
-.sidebar-close { color: var(--sub); }
 .sidebar-label { padding: 14px 24px 4px; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .sidebar .sidebar-nav { padding: 6px 14px 10px !important; gap: 3px; flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
 .sidebar .sidebar-nav::-webkit-scrollbar { display: none; }
@@ -1255,77 +1198,69 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 .sync-pill .sync-dot { margin: 0 6px 0 5px; }
 .sidebar .theme-pill { margin-bottom: 0; }
 
-@media (max-width: 899.98px) {
-  /* PERF drawer: hanya transform yang beranimasi (jalan di GPU, tanpa repaint).
-     - box-shadow statis & kecil (dulu di-transisi 80px blur = repaint tiap frame)
-     - animasi masuk per-item (stagger) dihapus; 9 elemen beranimasi bersamaan membuat buka-tutup tersendat
-     - durasi tutup lebih singkat supaya terasa responsif saat menu dipilih */
-  .sidebar {
-    display: flex !important; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0;
-    height: 100vh; height: 100dvh; width: min(86vw, 330px);
-    padding: var(--safe-t) 0 0 var(--safe-l) !important; background: var(--surface);
-    border: 0; border-right: 1px solid var(--border); border-radius: 0 var(--rad-xl) var(--rad-xl) 0;
-    z-index: 400; overflow: hidden; box-shadow: 8px 0 28px var(--shadow-c);
-    overscroll-behavior: contain;
-    transform: translate3d(-104%, 0, 0); visibility: hidden; will-change: transform;
-    transition: transform .22s var(--ease-drawer), visibility 0s linear .22s;
-  }
-  .sidebar.open { transform: translate3d(0, 0, 0); visibility: visible; transition: transform .3s var(--ease-drawer), visibility 0s; }
-  .sidebar .sidebar-item { transition: none; }
-  .sidebar .sidebar-item:active { transition: background-color var(--dur-1); }
-}
 @media (min-width: 900px) {
-  .sidebar-close { display: none; }
   .sidebar-head { padding: 8px 14px 4px 22px; }
   .sidebar .sidebar-nav { padding: 6px 12px 10px !important; }
   .sidebar-item.active::before { left: -12px; }
 }
-@keyframes navIn { from { opacity: 0; transform: translate3d(-14px, 0, 0); } to { opacity: 1; transform: none; } }
 
 /* Tema & status sinkron ikut jadi item menu (bukan kotak terpisah) */
 .sidebar-item .sync-slot { display: inline-flex; align-items: center; justify-content: center; width: 20px; flex-shrink: 0; }
 .sidebar-item .sync-dot { margin: 0; }
 
-/* Ikon garis tiga -> X (animasi saat menu dibuka). Posisinya persis di atas tombol hamburger di bilah atas. */
-.burger { position: relative; display: block; width: 20px; height: 14px; }
-.burger i { position: absolute; left: 0; right: 0; height: 2px; border-radius: 2px; background: currentColor; transition: transform .32s var(--ease-out), opacity .2s; }
-.burger i:nth-child(1) { top: 0; }
-.burger i:nth-child(2) { top: 6px; }
-.burger i:nth-child(3) { top: 12px; }
-.sidebar.open .burger i:nth-child(1) { transform: translateY(6px) rotate(45deg); transition-delay: .06s; }
-.sidebar.open .burger i:nth-child(2) { transform: scaleX(.2); opacity: 0; transition-delay: .06s; }
-.sidebar.open .burger i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); transition-delay: .06s; }
-@media (prefers-reduced-motion: reduce) { .burger i { transition: none; } }
-
-/* Drawer HP: lebih ramping & rapat (sebelumnya lebar 86% layar dan terlalu banyak ruang kosong) */
+/* ─── 4b. MENU BAWAH (HP) ──────────────────────────────────────────────────
+   Pil melayang berisi 5 menu utama. Menu lain ada di Pengaturan > Menu Lainnya.
+   Elemen ini di luar #app supaya position:fixed tidak ikut animasi zoom saat masuk/keluar. */
+.bottom-nav { display: none; }
+.back-btn { display: none; }
 @media (max-width: 899.98px) {
-  .sidebar { width: min(70vw, 252px); }
-  .sidebar-head { height: var(--topbar-h); padding: 0 8px; justify-content: flex-end; }
-  .sidebar .sidebar-head .sidebar-logo { display: none !important; }
-  .sidebar-label { padding: 4px 20px 4px; font-size: 10.5px; }
-  .sidebar .sidebar-nav { padding: 4px 8px 8px !important; gap: 1px; }
-  .sidebar .sidebar-item { min-height: 42px; gap: 12px; padding: 0 12px !important; border-radius: 12px; font-size: 15px; }
-  .sidebar-item .ico { font-size: 20px; }
-  .sidebar-item.active::before { left: -8px; top: 11px; bottom: 11px; }
-  .sidebar .sidebar-foot { padding: 8px 8px calc(10px + var(--safe-b)) !important; gap: 6px; }
-  .sidebar .sync-pill { min-height: 40px; padding: 0 12px; gap: 10px; border-radius: 12px; font-size: 13.5px; }
-}
+  body.app-ready .bottom-nav {
+    --n: 5; --pad: 5px;
+    position: fixed; z-index: 190; left: 0; right: 0; margin: 0 auto;
+    bottom: calc(12px + var(--safe-b));
+    width: calc(100% - 24px - var(--safe-l) - var(--safe-r)); max-width: 440px; height: var(--nav-h);
+    padding: var(--pad); border-radius: 999px;
+    display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    background: var(--nav-bg); border: 1px solid var(--border-2); box-shadow: 0 8px 28px var(--shadow-c);
+  }
+  /* latar menu aktif, bergeser ke menu yang dipilih (hanya transform: ringan) */
+  .nav-ind {
+    position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad);
+    width: calc((100% - 2 * var(--pad)) / var(--n)); border-radius: 999px;
+    background: var(--nav-on-bg); transform: translate3d(calc(var(--i, 0) * 100%), 0, 0);
+    transition: transform .32s var(--ease-out);
+  }
+  .nav-item {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    min-width: 0; padding: 0; border: 0; border-radius: 999px; background: transparent;
+    color: var(--sub); font-family: inherit; cursor: pointer; transition: color var(--dur-2);
+  }
+  .nav-item .ico { width: 23px; height: 23px; transition: transform var(--dur-1) var(--ease-out); }
+  .nav-item:active .ico { transform: scale(.88); }
+  .nav-label { max-width: 100%; font-size: 11px; font-weight: 500; line-height: 1.1; white-space: nowrap; }
+  .nav-item.active { color: var(--nav-on); }
+  .nav-item.active .nav-label { font-weight: 700; }
+  body.modal-open .bottom-nav, body.kb-open .bottom-nav, body.kb-open .fab { display: none !important; }
 
-#drawer-backdrop {
-  position: fixed; inset: 0; z-index: 300; background: var(--scrim);
-  opacity: 0; visibility: hidden; pointer-events: none; touch-action: none;
-  transition: opacity .22s var(--ease-out), visibility 0s linear .22s;
+  /* halaman tambahan (Budget, Tabungan, Terjadwal, Log): panah kembali di bilah atas */
+  .tlogo { text-align: left; padding-left: 10px; }
+  body.sub-screen .back-btn { display: inline-flex; }
+  body.sub-screen .tlogo { padding-left: 2px; }
+  .back-btn .ico { transform: rotate(180deg); }
 }
-#drawer-backdrop.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .3s var(--ease-out), visibility 0s; }
+@media (max-width: 345px) { .nav-label { font-size: 10px; letter-spacing: -.01em; } }
+@media (min-width: 900px) { .more-menu { display: none; } }   /* desktop: semua menu sudah ada di sidebar */
+@media (prefers-reduced-motion: reduce) { .nav-ind { transition: none; } }
 
 /* ─── 5. HALAMAN & KOMPONEN (mobile) ───────────────────────────────────── */
 @media (max-width: 899.98px) {
   :root { --page-px: 16px; }
   body { font-size: 16px; line-height: 1.45; }
   .main-content { padding-bottom: 0; }
-  .page { padding: calc(var(--topbar-h) + var(--safe-t) + 18px) calc(var(--page-px) + var(--safe-r)) calc(112px + var(--safe-b)) calc(var(--page-px) + var(--safe-l)); max-width: 640px; margin: 0 auto; }
+  .page { padding: calc(var(--topbar-h) + var(--safe-t) + 18px) calc(var(--page-px) + var(--safe-r)) calc(var(--nav-h) + 36px + var(--safe-b)) calc(var(--page-px) + var(--safe-l)); max-width: 640px; margin: 0 auto; }
+  #screen-home .page, #screen-recap .page, #screen-history .page { padding-bottom: calc(var(--nav-h) + 100px + var(--safe-b)); }   /* ruang untuk tombol + */
   .page-title { font-size: 28px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin: 4px 2px 18px; }
-  /* PERF: hanya fade singkat (tanpa translate pada seluruh halaman), mulai bersamaan dengan drawer menutup */
+  /* PERF: hanya fade singkat (tanpa translate pada seluruh halaman) */
   .screen.active { animation: screenFade .18s ease-out backwards; }
 
   /* judul bagian */
@@ -1528,10 +1463,9 @@ body > div[style*="z-index:999"] > div, body > div[style*="z-index: 999"] > div 
 
 /* ─── 7. FAB, TOAST, BANNER ────────────────────────────────────────────── */
 @media (max-width: 899.98px) {
-  .fab { z-index: 200; right: calc(18px + var(--safe-r)); bottom: calc(20px + var(--safe-b)); width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 26px; box-shadow: 0 10px 30px var(--shadow-c); transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2), box-shadow var(--dur-2); }
+  .fab { z-index: 200; right: calc(16px + var(--safe-r)); bottom: calc(26px + var(--nav-h) + var(--safe-b)); width: 58px; height: 58px; border-radius: 20px; display: grid; place-items: center; font-size: 26px; box-shadow: 0 10px 30px var(--shadow-c); transition: transform var(--dur-2) var(--ease-out), opacity var(--dur-2), box-shadow var(--dur-2); }
   .fab .ico { width: 26px; height: 26px; stroke-width: 2; }
   .fab:active { transform: scale(.92); }
-  body.drawer-open .fab { opacity: 0; transform: scale(.7); pointer-events: none; }
   .toast { top: calc(var(--topbar-h) + var(--safe-t) + 12px); max-width: calc(100vw - 32px); width: max-content; padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 500; text-align: center; background: var(--surface); box-shadow: 0 12px 32px var(--shadow-c); }
   .offline-bar { display: none; margin: calc(var(--topbar-h) + var(--safe-t) + 8px) 16px 0; padding: 10px 14px; border-radius: var(--rad-md); font-size: 13.5px; font-weight: 500; }
   .offline-bar.show { display: flex; align-items: center; gap: 8px; }
@@ -1575,7 +1509,7 @@ body::before { filter: none; background-image: linear-gradient(to bottom, transp
 
 /* ─── 11. RINGAN DI HP: tanpa blur/backdrop-filter, latar grid tanpa filter, baris daftar dirender saat terlihat ─── */
 .topbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.overlay, #drawer-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
 body::before {
   filter: none;
   background-image:
@@ -1673,7 +1607,7 @@ div[data-more] { border-top: 1px solid var(--border); }
   <script src="/auth.js"></script>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></symbol><symbol id="i-coins" viewBox="0 0 24 24"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" /><path d="M15 6h1v4" /><path d="m6.134 14.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol><symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5V19A9 3 0 0 0 21 19V5" /><path d="M3 12A9 3 0 0 0 21 12" /></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol><symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" /><path d="M6.453 15h11.094" /><path d="M8.5 2h7" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" /></symbol><symbol id="i-cloud-download" viewBox="0 0 24 24"><path d="M12 13v8l-4-4" /><path d="m12 21 4-4" /><path d="M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284" /></symbol><symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/></symbol><symbol id="i-scan-line" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></symbol><symbol id="i-id-card" viewBox="0 0 24 24"><path d="M13 19a4 4 0 00-8 0" /><path d="M16 10h2" /><path d="M16 14h2" /><circle cx="9" cy="12" r="3" /><rect x="2" y="5" width="20" height="14" rx="2" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /><path d="m2 2 20 20" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol><symbol id="i-file-spreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M8 13h2" /><path d="M14 13h2" /><path d="M8 17h2" /><path d="M14 17h2" /></symbol><symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" /><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" /></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol><symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /><path d="M5 12.859a10 10 0 0 1 5.17-2.69" /><path d="M19 12.859a10 10 0 0 0-2.007-1.523" /><path d="M2 8.82a15 15 0 0 1 4.177-2.643" /><path d="M22 8.82a15 15 0 0 0-11.288-3.764" /><path d="m2 2 20 20" /></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol><symbol id="i-arrow-down-left" viewBox="0 0 24 24"><path d="M17 7 7 17" /><path d="M17 17H7V7" /></symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /><path d="M4 22h16" /><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></symbol><symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742" /><path d="m2 2 20 20" /><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05" /></symbol></defs></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16" /><path d="M18 17V9" /><path d="M13 17V5" /><path d="M8 17v-3" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></symbol><symbol id="i-coins" viewBox="0 0 24 24"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48" /><path d="M15 6h1v4" /><path d="m6.134 14.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol><symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5V19A9 3 0 0 0 21 19V5" /><path d="M3 12A9 3 0 0 0 21 12" /></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></symbol><symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6" /><path d="M14 11v6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /><path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol><symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" /><path d="M6.453 15h11.094" /><path d="M8.5 2h7" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /><path d="M20 2v4" /><path d="M22 4h-4" /><circle cx="4" cy="20" r="2" /></symbol><symbol id="i-cloud-download" viewBox="0 0 24 24"><path d="M12 13v8l-4-4" /><path d="m12 21 4-4" /><path d="M4.393 15.269A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.436 8.284" /></symbol><symbol id="i-cloud-upload" viewBox="0 0 24 24"><path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/></symbol><symbol id="i-scan-line" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /><path d="M17 3h2a2 2 0 0 1 2 2v2" /><path d="M21 17v2a2 2 0 0 1-2 2h-2" /><path d="M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M7 12h10" /></symbol><symbol id="i-id-card" viewBox="0 0 24 24"><path d="M13 19a4 4 0 00-8 0" /><path d="M16 10h2" /><path d="M16 14h2" /><circle cx="9" cy="12" r="3" /><rect x="2" y="5" width="20" height="14" rx="2" /></symbol><symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" /><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /><path d="m2 2 20 20" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol><symbol id="i-file-spreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M8 13h2" /><path d="M14 13h2" /><path d="M8 17h2" /><path d="M14 17h2" /></symbol><symbol id="i-braces" viewBox="0 0 24 24"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" /><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" /></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3" /><path d="M16 2v3" /><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol><symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M12 20h.01" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /><path d="M5 12.859a10 10 0 0 1 5.17-2.69" /><path d="M19 12.859a10 10 0 0 0-2.007-1.523" /><path d="M2 8.82a15 15 0 0 1 4.177-2.643" /><path d="M22 8.82a15 15 0 0 0-11.288-3.764" /><path d="m2 2 20 20" /></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" /><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" /></symbol><symbol id="i-arrow-down-left" viewBox="0 0 24 24"><path d="M17 7 7 17" /><path d="M17 17H7V7" /></symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10" /><path d="M7 17 17 7" /></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" /><circle cx="12" cy="13" r="3" /></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /><path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /><path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /><path d="M4 22h16" /><path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /><path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol><symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-list-checks" viewBox="0 0 24 24"><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></symbol><symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742" /><path d="m2 2 20 20" /><path d="M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05" /></symbol></defs></svg>
 
 
 <!-- LOADING SCREEN -->
@@ -1714,12 +1648,10 @@ div[data-more] { border-top: 1px solid var(--border); }
 <!-- APP -->
 <div id="app">
 
-  <!-- SIDEBAR -->
-  <div id="drawer-backdrop" onclick="closeDrawer()"></div>
+  <!-- SIDEBAR (desktop saja; di HP memakai menu bawah) -->
   <nav class="sidebar" id="app-sidebar" aria-label="Navigasi utama">
     <div class="sidebar-head">
       <div class="sidebar-logo">x-<em>dape</em></div>
-      <button type="button" class="icon-btn sidebar-close" onclick="closeDrawer()" aria-label="Tutup menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>
     </div>
     <div class="sidebar-label">Menu</div>
     <div class="sidebar-nav">
@@ -1742,7 +1674,7 @@ div[data-more] { border-top: 1px solid var(--border); }
 
     <!-- TOPBAR mobile -->
     <header class="topbar">
-      <button type="button" class="icon-btn" onclick="openDrawer()" aria-label="Buka menu"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <button type="button" class="icon-btn back-btn" onclick="goBack()" aria-label="Kembali"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
       <div class="tlogo">x-<em>dape</em></div>
       <div class="topbar-actions">
         <button type="button" class="icon-btn theme-quick" id="mob-theme-btn" onclick="toggleTheme(event)" aria-label="Ganti tema" title="Ganti tema"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></button>
@@ -1960,12 +1892,12 @@ div[data-more] { border-top: 1px solid var(--border); }
       <div class="page">
         <div class="page-title">Data</div>
         <div class="settings-section">
-          <div class="settings-item" onclick="exportCSV()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg></span><div><div class="s-item-text">Export XLSX</div><div class="s-item-sub">Unduh transaksi format Excel</div></div></div>
-            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
-          </div>
           <div class="settings-item" onclick="openExportPDF()">
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg></span><div><div class="s-item-text">Export PDF</div><div class="s-item-sub">Unduh laporan transaksi & rekap</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+          <div class="settings-item" onclick="exportCSV()">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg></span><div><div class="s-item-text">Export XLSX</div><div class="s-item-sub">Unduh transaksi format Excel</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
           <div class="settings-item" onclick="openExportJSON()">
@@ -2007,6 +1939,27 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="screen" id="screen-settings">
       <div class="page">
         <div class="page-title">Pengaturan</div>
+
+        <!-- Menu yang tidak muat di menu bawah (hanya tampil di HP) -->
+        <div class="settings-section more-menu">
+          <div class="settings-head">Menu Lainnya</div>
+          <div class="settings-item" onclick="goScreen('budget')">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg></span><div><div class="s-item-text">Budget</div><div class="s-item-sub">Batas pengeluaran per kategori</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+          <div class="settings-item" onclick="goScreen('goals')">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-coins"/></svg></span><div><div class="s-item-text">Tabungan</div><div class="s-item-sub">Target dan progres tabungan</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+          <div class="settings-item" onclick="goScreen('recurring')">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg></span><div><div class="s-item-text">Terjadwal</div><div class="s-item-sub">Transaksi rutin otomatis</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+          <div class="settings-item" onclick="goScreen('log')">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-list-checks"/></svg></span><div><div class="s-item-text">Log Aktivitas</div><div class="s-item-sub">Riwayat login dan perubahan transaksi</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+        </div>
 
         <div class="settings-section">
           <div class="settings-head">Database</div>
@@ -2090,20 +2043,17 @@ div[data-more] { border-top: 1px solid var(--border); }
 
   </div><!-- /main-content -->
 
-  <!-- BOTTOM NAV -->
-  <nav class="bottom-nav">
-    <div class="nav-item active" id="mnav-home"     onclick="goScreen('home')">    <span class="nav-icon">🏠</span><span class="nav-label">Beranda</span></div>
-    <div class="nav-item"        id="mnav-recap"    onclick="goScreen('recap')">   <span class="nav-icon">📊</span><span class="nav-label">Rekap</span></div>
-    <div class="nav-item"        id="mnav-history"  onclick="goScreen('history')"> <span class="nav-icon">📋</span><span class="nav-label">Riwayat</span></div>
-    <div class="nav-item"        id="mnav-budget"   onclick="goScreen('budget')">  <span class="nav-icon">🎯</span><span class="nav-label">Budget</span></div>
-    <div class="nav-item"        id="mnav-goals"     onclick="goScreen('goals')">     <span class="nav-icon">💰</span><span class="nav-label">Tabungan</span></div>
-    <div class="nav-item"        id="mnav-recurring" onclick="goScreen('recurring')">  <span class="nav-icon">🔁</span><span class="nav-label">Rutin</span></div>
-    <div class="nav-item"        id="mnav-data"      onclick="goScreen('data')">      <span class="nav-icon">📁</span><span class="nav-label">Data</span></div>
-    <div class="nav-item"        id="mnav-log"       onclick="goScreen('log')">       <span class="nav-icon">🧾</span><span class="nav-label">Log</span></div>
-    <div class="nav-item"        id="mnav-settings"  onclick="goScreen('settings')">  <span class="nav-icon">⚙️</span><span class="nav-label">Pengaturan</span></div>
-  </nav>
-
 </div>
+
+<!-- MENU BAWAH (HP): 5 menu utama. Di luar #app, alasannya sama dengan tombol + di bawah -->
+<nav class="bottom-nav" id="bottom-nav" aria-label="Menu utama">
+  <span class="nav-ind" aria-hidden="true"></span>
+  <button type="button" class="nav-item active" id="mnav-home" onclick="goScreen('home')"><svg class="ico" aria-hidden="true"><use href="#i-house"/></svg><span class="nav-label">Beranda</span></button>
+  <button type="button" class="nav-item" id="mnav-recap" onclick="goScreen('recap')"><svg class="ico" aria-hidden="true"><use href="#i-chart-column"/></svg><span class="nav-label">Rekap</span></button>
+  <button type="button" class="nav-item" id="mnav-history" onclick="goScreen('history')"><svg class="ico" aria-hidden="true"><use href="#i-clipboard-list"/></svg><span class="nav-label">Riwayat</span></button>
+  <button type="button" class="nav-item" id="mnav-data" onclick="goScreen('data')"><svg class="ico" aria-hidden="true"><use href="#i-database"/></svg><span class="nav-label">Data</span></button>
+  <button type="button" class="nav-item" id="mnav-settings" onclick="goScreen('settings')"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav-label">Pengaturan</span></button>
+</nav>
 
 <!-- FAB di luar #app supaya position:fixed beneran relatif ke viewport, gak ke parent yang punya transform/will-change -->
 <button class="fab" onclick="openModal()" aria-label="Tambah transaksi"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
