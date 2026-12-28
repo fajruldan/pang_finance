@@ -290,20 +290,19 @@ public class MainActivity extends Activity implements Store.Listener {
     /** Hijau hanya untuk yang sudah berhasil. */
     void toast(String s) { toast(s, false); }
     /** Masih berjalan: jam pasir, warna netral. */
-    void busy(String s) { toast(s, "hourglass", Ui.dark ? 0xff4a5846 : 0xffb3c0ad, 2400); }
+    void busy(String s) { toast(s, "hourglass", Ui.sub, Ui.raised, 2400); }
     /** bad = peringatan atau gagal: segitiga merah. */
     void toast(String s, boolean bad) {
-        toast(s, bad ? "triangle-alert" : "circle-check", bad ? (Ui.dark ? 0xffc62f26 : 0xffff8a80) : (Ui.dark ? 0xff1d7a26 : Ui.NOTE), bad ? 3800 : 2400);
+        toast(s, bad ? "triangle-alert" : "circle-check", bad ? Ui.red : Ui.green, bad ? Ui.redBg : Ui.greenBg, bad ? 3800 : 2400);
     }
-    private void toast(String s, String icon, int color, int ms) {
+    private void toast(String s, String icon, int color, int bg, int ms) {          // warnanya ikut tema terang atau gelap
         if (toast != null) root.removeView(toast);
         LinearLayout l = Ui.row(this);
-        l.setBackground(Ui.box(Ui.dark ? 0xfff2f7ef : 0xff10190d, 18));
+        l.setBackground(Ui.box(bg, 18, Ui.alpha(color, .45f)));
         l.setElevation(Ui.dp(40));
         Ui.pad(l, 14, 12, 18, 12);
-        int fg = Ui.dark ? 0xff10190d : 0xfff2f7ef;
         Ui.add(l, Ui.icon(this, icon, color, 20), 20, 20, 0, 0, 0, 10, 0);
-        TextView t = Ui.text(this, s, 14.5f, fg, 7);
+        TextView t = Ui.text(this, s, 14.5f, Ui.text, 7);
         l.addView(t, new LinearLayout.LayoutParams(Ui.W, Ui.W));
         FrameLayout.LayoutParams lp = Ui.fl(Ui.W, Ui.W, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         boolean form = !sheets.isEmpty() && sheets.get(sheets.size() - 1).locked;      // jangan menutupi tombol X
