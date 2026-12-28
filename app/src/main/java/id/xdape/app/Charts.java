@@ -68,13 +68,15 @@ final class Charts {
             p.setTextAlign(Paint.Align.LEFT);
             long a = 0, b = 0;
             if (sel >= 0) { a = in[sel]; b = out[sel]; } else for (int i = 0; i < n; i++) { a += in[i]; b += out[i]; }
-            String s = "Masuk " + Fmt.shortRp(a);
+            String s = "Masuk ", u = "Keluar ", va = Fmt.shortRp(a);
             float y = Ui.dp(12), d = Ui.dp(4);
             p.setColor(Ui.green); c.drawCircle(d, y - d, d, p);
             p.setColor(Ui.text); c.drawText(s, d * 3, y, p);
-            float x = d * 3 + p.measureText(s) + Ui.dp(16);
+            p.setColor(Ui.green); c.drawText(va, d * 3 + p.measureText(s), y, p);
+            float x = d * 3 + p.measureText(s) + p.measureText(va) + Ui.dp(16);
             p.setColor(Ui.red); c.drawCircle(x + d, y - d, d, p);
-            p.setColor(Ui.text); c.drawText("Keluar " + Fmt.shortRp(b), x + d * 3, y, p);
+            p.setColor(Ui.text); c.drawText(u, x + d * 3, y, p);
+            p.setColor(Ui.red); c.drawText(Fmt.shortRp(b), x + d * 3 + p.measureText(u), y, p);
         }
         private void bar(Canvas c, float x, float w, float base, float h, int color, boolean any) {
             p.setColor(any ? color : Ui.line);
@@ -85,11 +87,13 @@ final class Charts {
 
     static final class Donut extends View {
         long[] v = {}; int[] col = {}; String mid = "", small = "";
+        private int midCol = Ui.text;
         private float t = 1;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
         Donut(Context c) { super(c); }
-        void set(long[] v, int[] col, String mid, String small, boolean anim) {
+        void set(long[] v, int[] col, String mid, int midCol, String small, boolean anim) {
+            this.midCol = midCol;
             this.v = v; this.col = col; this.mid = mid; this.small = small;
             if (anim) run(this, f -> t = f, 700); else { t = 1; invalidate(); }
         }
@@ -113,7 +117,7 @@ final class Charts {
             p.setTextAlign(Paint.Align.CENTER);
             p.setTypeface(Ui.font(8));
             p.setTextSize(Ui.dp(19));
-            p.setColor(Ui.text);
+            p.setColor(midCol);
             c.drawText(mid, cx, cy + Ui.dp(3), p);
             p.setTypeface(Ui.font(5));
             p.setTextSize(Ui.dp(12));

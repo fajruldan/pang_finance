@@ -14,20 +14,19 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
-import java.util.TreeSet;
 
 final class History extends Screen {
     static String ym = Fmt.today().substring(0, 7);      // "" = semua waktu
     static int kind;                                      // 0 semua, 1 masuk, 2 keluar, 3 belum terkirim
     static String query = "";
-    private String day = "";                               // tanggal yang disentuh di kalender
+    private static String day = "";                        // satu tanggal yang dipilih di kalender
     private boolean cal;
     private TextView[] mode = new TextView[2];
     private FrameLayout find;
 
     private final ArrayList<Object> rows = new ArrayList<>();
     private LinearLayout top, chips;
-    private TextView month, sum;
+    private TextView month, sum, sumIn, sumOut;
     private EditText search;
     private FrameLayout holder;
     private ListView list;
@@ -35,7 +34,7 @@ final class History extends Screen {
     private final Ad ad = new Ad();
     History(MainActivity a) { super(a, 1); }
 
-    static void only(String q, String month) { query = q; ym = month; kind = 0; Store.setFlag("kalender", false); }
+    static void only(String q, String month) { query = q; ym = month; day = ""; kind = 0; Store.setFlag("kalender", false); }
 
     @Override View build() {
         LinearLayout p = Ui.col(a);
@@ -79,8 +78,14 @@ final class History extends Screen {
         chips = Ui.row(a);
         hs.addView(chips);
         Ui.add(top, hs, 10);
-        sum = Ui.fit(a, "", 13.5f, Ui.sub, 5);
-        Ui.add(top, sum, Ui.M, Ui.W, 0, 4, 12, 4, 2);
+        LinearLayout sr = Ui.row(a);
+        sum = Ui.one(Ui.text(a, "", 13.5f, Ui.sub, 5));
+        sumIn = Ui.one(Ui.text(a, "", 13.5f, Ui.green, 7));
+        sumOut = Ui.fit(a, "", 13.5f, Ui.red, 7);
+        sr.addView(sum);
+        Ui.add(sr, sumIn, Ui.W, Ui.W, 0, 12, 0, 0, 0);
+        Ui.grow(sr, sumOut, 12);
+        Ui.add(top, sr, Ui.M, Ui.W, 0, 4, 12, 4, 2);
         p.addView(top);
         holder = new FrameLayout(a);
         list = new ListView(a);
@@ -109,20 +114,28 @@ final class History extends Screen {
         return p;
     }
     private void step(int n) {
+        if (day.length() > 0 && !cal) { show(Fmt.plus(day, n)); return; }       // satu tanggal sedang dibuka: geser per hari
         ym = ym.length() == 0 ? Fmt.today().substring(0, 7) : Fmt.ymPlus(ym, n);
         day = "";
         rebuild();
         list.setSelection(0);
     }
+    private void show(String d) {
+        day = d;
+        ym = d.substring(0, 7);
+        if (kind == 3) kind = 0;
+        rebuild();
+        list.setSelection(0);
+    }
+    /** Tekan nama bulan: kalender langsung muncul, bisa pilih tanggal berapa pun. */
     private void pick() {
-        TreeSet<String> s = new TreeSet<>(java.util.Collections.reverseOrder());
-        s.add(Fmt.today().substring(0, 7));
-        for (Tx t : Store.txs) s.add(t.date.substring(0, 7));
-        final ArrayList<String> k = new ArrayList<>(s);
-        if (!cal) k.add(0, "");
-        String[] o = new String[k.size()];
-        for (int i = 0; i < o.length; i++) o[i] = k.get(i).length() == 0 ? "Semua waktu" : Fmt.ymLabel(k.get(i));
-        Sheet.choose(a, "Pilih bulan", o, k.indexOf(ym), i -> { ym = k.get(i); day = ""; rebuild(); list.setSelection(0); });
+        Kalender.browse(a, ym.length() > 0 ? ym : Fmt.today().substring(0, 7), day, this::show, m -> {
+            day = "";
+            if (m.length() == 0) Store.setFlag("kalender", false);              // kalender selalu per bulan
+            ym = m;
+            rebuild();
+            list.setSelection(0);
+        });
     }
     @Override void refresh() {
         if (list == null) return;
@@ -138,7 +151,7 @@ final class History extends Screen {
         if (cal && kind == 3) kind = 0;
         for (int i = 0; i < 2; i++) { boolean on = cal == (i == 1); mode[i].setBackground(on ? Ui.box(Ui.NOTE, 12) : Ui.none()); mode[i].setTextColor(on ? Ui.INK : Ui.sub); }
         find.setVisibility(cal ? View.GONE : View.VISIBLE);
-        month.setText(ym.length() == 0 ? "Semua waktu" : Fmt.ymLabel(ym));
+        month.setText(ym.length() == 0 ? "Semua waktu" : day.length() > 0 && !cal ? Fmt.HARI[Fmt.dow(day)] + ", " + Fmt.tgl(day) : Fmt.ymLabel(ym));
         boolean stuck = Store.pending() > 0 && Store.syncError.length() > 0;
         if (!stuck && kind == 3) kind = 0;
         chips.removeAllViews();
@@ -147,6 +160,7 @@ final class History extends Screen {
             final int k = i;
             Ui.add(chips, Ui.chip(a, n[i], kind == i, () -> { kind = k; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, i == 0 ? 0 : 8, 0, 0, 0);
         }
+        if (day.length() > 0) Ui.add(chips, Ui.chip(a, "Sebulan", false, () -> { day = ""; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, 8, 0, 0, 0);
         rows.clear();
         String q = cal ? "" : query.toLowerCase();
         Month mo = cal ? new Month() : null;
@@ -157,6 +171,7 @@ final class History extends Screen {
         for (Tx t : Store.txs) {
             if (kind == 1 && !t.income || kind == 2 && t.income || kind == 3 && t.synced) continue;
             if (kind != 3 && ym.length() > 0 && !t.date.startsWith(ym)) continue;       // yang belum terkirim tampil dari bulan mana pun
+            if (!cal && kind != 3 && day.length() > 0 && !t.date.equals(day)) continue;
             if (q.length() > 0 && !t.matches(q)) continue;
             if (cal) { if (t.income) mo.in[Fmt.day(t.date)] += t.amount; else mo.out[Fmt.day(t.date)] += t.amount; }
             cnt++;
@@ -168,12 +183,14 @@ final class History extends Screen {
         }
         if (cal && rows.size() == 1) rows.add(day.length() > 0 ? "Tidak ada transaksi pada " + Fmt.tgl(day) : "Belum ada transaksi di " + Fmt.ymLabel(ym));
         boolean hide = Store.flag("hide");
-        sum.setText(cnt == 0 ? "" : Fmt.num(cnt) + " transaksi" + (hide ? "" : "  ·  +" + Fmt.num(in) + "  ·  -" + Fmt.num(out)));
+        sum.setText(cnt == 0 ? "" : Fmt.num(cnt) + " transaksi");
+        sumIn.setText(cnt == 0 || hide ? "" : "+" + Fmt.num(in));
+        sumOut.setText(cnt == 0 || hide ? "" : "-" + Fmt.num(out));
         ad.notifyDataSetChanged();
         if (none != null) { holder.removeView(none); none = null; }
         if (cnt == 0 && !cal) {
             none = q.length() > 0 ? Ui.empty(a, "search", "Tidak ditemukan", "Coba kata lain, atau tekan nama bulan lalu pilih Semua waktu.")
-                    : Ui.empty(a, "clipboard-list", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan di " + Fmt.ymLabel(ym) + ".");
+                    : Ui.empty(a, "clipboard-list", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan " + (day.length() > 0 ? "pada " + Fmt.tgl(day) : "di " + Fmt.ymLabel(ym)) + ".");
             holder.addView(none, Ui.fl(Ui.M, Ui.W, Gravity.TOP));
         }
     }
@@ -218,6 +235,7 @@ final class History extends Screen {
                     l.addView(Ui.text(a, "", 13, Ui.muted, 5));
                 }
                 ((TextView) l.getChildAt(0)).setText(Fmt.hari(d.date));
+                ((TextView) l.getChildAt(1)).setTextColor(d.net >= 0 ? Ui.green : Ui.red);
                 ((TextView) l.getChildAt(1)).setText(Store.flag("hide") ? "" : (d.net >= 0 ? "+" : "-") + Fmt.num(d.net));
                 return l;
             }

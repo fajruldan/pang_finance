@@ -29,7 +29,8 @@ class Sheet extends FrameLayout {
         addView(scrim, Ui.fl(Ui.M, Ui.M, 0));
         panel = Ui.col(a);
         panel.setClickable(true);
-        android.graphics.drawable.GradientDrawable g = Ui.box(Ui.bg, 0);
+        android.graphics.drawable.GradientDrawable g = Ui.box(full ? Ui.bg : Ui.sheet, 0);
+        if (Ui.dark && !full) g.setStroke(Ui.dp(1), Ui.line);
         float r = Ui.dp(full ? 0 : 28);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         panel.setBackground(g);

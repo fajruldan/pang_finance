@@ -28,7 +28,7 @@ final class Ui {
     static final int NOTE = 0xff7de953, NOTE_IN = 0xffa9f98d, INK = 0xff0d1b08;
 
     static boolean dark;
-    static int bg, surface, raised, line, text, sub, muted, green, red, amber, greenBg, redBg, amberBg;
+    static int bg, sheet, surface, raised, line, text, sub, muted, green, red, amber, greenBg, redBg, amberBg;
     static float density = 1, scale = 1;
     private static Typeface f5, f7, f8;
     static final Interpolator OUT = new PathInterpolator(.2f, .8f, .2f, 1f);
@@ -45,12 +45,13 @@ final class Ui {
         int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         dark = t == 2 || (t == 0 && night == Configuration.UI_MODE_NIGHT_YES);
         if (dark) {
-            bg = 0xff0c100b; surface = 0xff161c14; raised = 0xff212a1e; line = 0xff283224;
+            // AMOLED: latar hitam pekat (piksel mati), permukaan hampir hitam dengan rona hijau
+            bg = 0xff000000; sheet = 0xff070a06; surface = 0xff0f150d; raised = 0xff1a2417; line = 0xff223020;
             text = 0xfff2f7ef; sub = 0xffb3c0ad; muted = 0xff84927e;
-            green = 0xff7de953; red = 0xffff8a80; amber = 0xffffc857;
-            greenBg = 0xff1d3315; redBg = 0xff3a1d1a; amberBg = 0xff38290f;
+            green = 0xff7de953; red = 0xffff5f57; amber = 0xffffc857;
+            greenBg = 0xff143010; redBg = 0xff33150f; amberBg = 0xff2e210a;
         } else {
-            bg = 0xfff2f6ef; surface = 0xffffffff; raised = 0xffe8eee4; line = 0xffdde5d8;
+            bg = sheet = 0xfff2f6ef; surface = 0xffffffff; raised = 0xffe8eee4; line = 0xffdde5d8;
             text = 0xff10190d; sub = 0xff4a5846; muted = 0xff66745f;
             green = 0xff1d7a26; red = 0xffc62f26; amber = 0xff925a00;
             greenBg = 0xffddf7d0; redBg = 0xfffde4e1; amberBg = 0xfffdefcf;

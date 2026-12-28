@@ -5,7 +5,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.Calendar;
 import java.util.List;
 
 final class Home extends Screen.Page {
@@ -14,35 +13,36 @@ final class Home extends Screen.Page {
     private Charts.Bars bars;
     Home(MainActivity a) { super(a, 0); }
 
-    private static String salam() {
-        int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-        return h < 4 ? "Selamat malam" : h < 11 ? "Selamat pagi" : h < 15 ? "Selamat siang" : h < 18 ? "Selamat sore" : "Selamat malam";
-    }
-    private String status() {
-        if (Store.syncing) return "Menyinkronkan...";
+    /** Baris kecil di bawah tanggal, hanya muncul kalau data belum bisa terkirim. */
+    private void problem() {
         int n = Store.pending();
-        if (Store.syncError.length() > 0) return Store.syncError + (n > 0 ? ", " + n + " belum terkirim" : "");
-        return n > 0 ? "Mengirim " + n + " perubahan" : "Semua tersimpan";
+        state.setText(Store.syncError + (n > 0 ? ", " + n + " belum terkirim" : ""));
+        state.setVisibility(Store.syncError.length() > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
     }
     @Override void sync() {
         if (state == null) return;
-        state.setText(status());
-        state.setTextColor(Store.syncError.length() > 0 && !Store.syncing ? Ui.amber : Ui.muted);
+        problem();
         if (!Store.syncing) refresh();
     }
 
     @Override void fill() {
         LinearLayout h = Ui.row(a), n = Ui.col(a);
-        n.addView(Ui.fit(a, salam() + ", " + Store.user, 19, Ui.text, 8));
-        state = Ui.one(Ui.text(a, status(), 13, Store.syncError.length() > 0 ? Ui.amber : Ui.muted, 5));
+        n.addView(Ui.fit(a, Fmt.lengkap(Fmt.today()), 19, Ui.text, 8));
+        state = Ui.fit(a, "", 13, Ui.amber, 5);
+        problem();
         Ui.add(n, state, 6);
         Foto.Avatar av = new Foto.Avatar(a);
         Ui.press(av, () -> Foto.menu(a));
         Ui.add(h, av, 46, 46, 0, 0, 0, 12, 0);
         Ui.grow(h, n, 0);
+        final int next = Ui.dark ? 1 : 2;
+        Ui.add(h, Ui.iconBtn(a, Ui.dark ? "sun" : "moon", Ui.sub, Ui.dark ? "Ganti ke mode terang" : "Ganti ke mode gelap", () -> {
+            App.prefs().edit().putInt("theme", next).apply();
+            a.recreate();
+        }), 40, 44, 0, 6, 0, 0, 0);
         final ImageView rf = Ui.iconBtn(a, "refresh-cw", Ui.sub, "Sinkronkan", () -> { });
         Ui.press(rf, () -> { rf.animate().rotationBy(360).setDuration(700).start(); a.pull(); });
-        Ui.add(h, rf, 44, 44, 0, 8, 0, 0, 0);
+        Ui.add(h, rf, 40, 44, 0, 0, 0, 0, 0);
         body.addView(h);
 
         Hero.alerts(a, body);                           // peringatan budget selalu paling atas, seperti di situs

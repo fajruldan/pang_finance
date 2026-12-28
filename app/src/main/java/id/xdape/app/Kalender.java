@@ -110,13 +110,24 @@ final class Kalender extends View {
     }
 
     /** Pemilih tanggal berbahasa Indonesia. */
-    static void pick(final MainActivity a, final String cur, final Got g) {
+    static void pick(final MainActivity a, final String cur, final Got g) { open(a, cur.substring(0, 7), cur, false, g, null); }
+
+    interface More { void on(String ym); }          // "" = semua waktu
+    /** Untuk Riwayat: uang masuk dan keluar terlihat di tiap tanggal, bulan dan tahun bebas. */
+    static void browse(MainActivity a, String ym, String sel, Got g, More whole) { open(a, ym, sel, true, g, whole); }
+
+    private static void open(final MainActivity a, final String ym, final String cur, final boolean money, final Got g, final More whole) {
         final Sheet s = new Sheet(a, "Pilih tanggal", false);
-        final String[] m = {cur.substring(0, 7)};
+        final String[] m = {ym};
         final Kalender[] k = new Kalender[1];
         final TextView label = Ui.center(Ui.text(a, "", 16, Ui.text, 7));
-        final Runnable show = () -> { label.setText(Fmt.ymLabel(m[0])); k[0].set(m[0], cur, null, null, false); };
-        k[0] = new Kalender(a, false, d -> { a.close(s); g.on(d); });
+        final Runnable show = () -> {
+            label.setText(Fmt.ymLabel(m[0]));
+            long[] in = new long[32], out = new long[32];
+            if (money) for (Tx t : Store.range(m[0] + "-01", Fmt.ymLast(m[0]))) { if (t.income) in[Fmt.day(t.date)] += t.amount; else out[Fmt.day(t.date)] += t.amount; }
+            k[0].set(m[0], cur, in, out, Store.flag("hide"));
+        };
+        k[0] = new Kalender(a, money, d -> { a.close(s); g.on(d); });
         LinearLayout r = Ui.row(a);
         r.setBackground(Ui.box(Ui.surface, 17));
         Ui.add(r, Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);
@@ -130,7 +141,12 @@ final class Kalender extends View {
         s.body.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         Ui.add(s.body, k[0], 12);
         show.run();
-        s.footer(Ui.btn(a, "Hari ini", false, () -> { a.close(s); g.on(Fmt.today()); }));
+        if (whole != null) {
+            LinearLayout f = Ui.row(a);
+            Ui.grow(f, Ui.btn(a, "Semua waktu", false, () -> { a.close(s); whole.on(""); }), 0);
+            Ui.grow(f, Ui.btn(a, "Sebulan penuh", true, () -> { a.close(s); whole.on(m[0]); }), 10);
+            s.footer(f);
+        } else s.footer(Ui.btn(a, "Hari ini", false, () -> { a.close(s); g.on(Fmt.today()); }));
         a.open(s);
     }
 }

@@ -100,6 +100,8 @@ final class Fmt {
         if (d.equals(plus(t, -1))) return "Kemarin";
         return HARI[dow(d)] + ", " + day(d) + " " + BLN[month(d)] + (d.substring(0, 4).equals(t.substring(0, 4)) ? "" : " " + d.substring(0, 4));
     }
+    /** "Senin, 27 November 2026" */
+    static String lengkap(String d) { return HARI[dow(d)] + ", " + day(d) + " " + BULAN[month(d)] + " " + d.substring(0, 4); }
     static String hariPendek(String d) {
         String h = hari(d);
         return h.startsWith("Hari ini") || h.equals("Kemarin") ? h : day(d) + " " + BLN[month(d)] + (d.substring(0, 4).equals(today().substring(0, 4)) ? "" : " " + d.substring(0, 4));

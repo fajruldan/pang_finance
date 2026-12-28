@@ -27,6 +27,8 @@ public class MainActivity extends Activity implements Store.Listener {
     FrameLayout root, content;
     NavBar nav;
     private int pull;
+    private static final ArrayList<Integer> past = new ArrayList<>();      // tab yang pernah dibuka, untuk tombol kembali
+    private long lastBack;
     private final Screen[] tabs = new Screen[5];
     private final ArrayList<Screen> subs = new ArrayList<>();
     private final ArrayList<Sheet> sheets = new ArrayList<>();
@@ -93,6 +95,7 @@ public class MainActivity extends Activity implements Store.Listener {
     void loggedIn(JSONObject user) {
         Store.setUser(user);
         lastTab = 0;
+        past.clear();
         lastFoto = 0; lastRenew = 0;
         Hero.period = 3;
         Form.hide(root);
@@ -141,10 +144,10 @@ public class MainActivity extends Activity implements Store.Listener {
         tabs[0] = new Home(this); tabs[1] = new History(this); tabs[3] = new Recap(this); tabs[4] = new More(this);
         for (Screen s : tabs) if (s != null) s.view = null;
         cur = null;
-        if (Store.loaded) { showTab(lastTab); pull(); return; }
+        if (Store.loaded) { go(lastTab); pull(); return; }
         Store.load(() -> {
             if (Store.listener != this || isFinishing()) return;
-            showTab(lastTab);
+            go(lastTab);
             pull();
             Reminder.schedule(this);
         });
@@ -162,6 +165,14 @@ public class MainActivity extends Activity implements Store.Listener {
 
     // ── halaman ──
     void showTab(int i) {
+        if (i != lastTab) {
+            past.remove((Integer) i);                        // tiap tab dicatat sekali saja, supaya tidak berputar-putar
+            past.remove((Integer) lastTab);
+            past.add(lastTab);
+        }
+        go(i);
+    }
+    private void go(int i) {
         if (tabs[i] == null) return;
         subs.clear();
         lastTab = i;
@@ -188,12 +199,14 @@ public class MainActivity extends Activity implements Store.Listener {
         v.animate().alpha(1).translationX(0).translationY(0).setDuration(240).setInterpolator(Ui.OUT).start();
         content.removeView(old);
     }
-    /** Tombol atau gerakan kembali. Di Beranda aplikasi hanya disembunyikan, jadi dibuka lagi langsung tampil. */
+    /** Tombol atau gerakan kembali: tutup lembar, lalu sub-halaman, lalu tab sebelumnya. Keluar hanya kalau ditekan dua kali di Beranda. */
     void goBack() {
         if (cur == null || login != null) moveTaskToBack(true);
         else if (back()) return;
-        else if (lastTab != 0) showTab(0);
-        else moveTaskToBack(true);
+        else if (!past.isEmpty()) go(past.remove(past.size() - 1));
+        else if (lastTab != 0) go(0);
+        else if (System.currentTimeMillis() - lastBack < 2500) { lastBack = 0; moveTaskToBack(true); }
+        else { lastBack = System.currentTimeMillis(); toast("Tekan kembali sekali lagi untuk keluar"); }
     }
     /** Tutup lembar teratas, atau kembali dari sub-halaman. false = tidak ada yang bisa ditutup. */
     boolean back() {

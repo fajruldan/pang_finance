@@ -84,7 +84,7 @@ final class Recap extends Screen.Page {
         for (int i = 0; i < dv.length; i++) { dv[i] = map.get(cats.get(i)); dc[i] = Cats.color(cats.get(i)); }
         Charts.Donut d = new Charts.Donut(a);
         Ui.add(e, d, Ui.M, 196, 0, 0, 20, 0, 12);
-        d.set(dv, dc, Fmt.shortRp(total), dv.length + " kategori", first);
+        d.set(dv, dc, Fmt.shortRp(total), income ? Ui.green : Ui.red, dv.length + " kategori", first);
         for (int i = 0; i < dv.length; i++) {
             final String cat = cats.get(i);
             LinearLayout q = Ui.row(a);
@@ -93,7 +93,7 @@ final class Recap extends Screen.Page {
             Ui.add(q, Ui.emoji(a, Cats.icon(cat), dc[i], 40), 40, 40, 0, 0, 0, 12, 0);
             LinearLayout w = Ui.col(a), h = Ui.row(a);
             Ui.grow(h, Ui.one(Ui.text(a, Cats.name(cat), 14.5f, Ui.text, 7)), 0);
-            Ui.add(h, Ui.text(a, Fmt.num(dv[i]), 14, Ui.text, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
+            Ui.add(h, Ui.text(a, Fmt.num(dv[i]), 14, income ? Ui.green : Ui.red, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
             w.addView(h);
             LinearLayout b = Ui.row(a);
             Ui.add(b, new Charts.Bar(a, dv[i] / (float) dv[0], dc[i], first), 0, 7, 1, 0, 0, 0, 0);

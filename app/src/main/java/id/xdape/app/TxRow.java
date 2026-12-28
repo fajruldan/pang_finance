@@ -39,7 +39,7 @@ final class TxRow extends LinearLayout {
         sub.setText(date ? Fmt.hariPendek(t.date) + " · " + s : (t.time.length() > 0 ? t.time + " · " : "") + s);
         boolean hide = Store.flag("hide");
         amt.setText(hide ? "••••" : (t.income ? "+" : "-") + Fmt.num(t.amount));
-        amt.setTextColor(t.income ? Ui.green : Ui.text);
+        amt.setTextColor(t.income ? Ui.green : Ui.red);
         wait.setVisibility(t.synced || Store.syncError.length() == 0 ? GONE : VISIBLE);
     }
 }
