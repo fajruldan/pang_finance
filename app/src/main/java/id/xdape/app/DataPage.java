@@ -39,7 +39,7 @@ final class DataPage extends Screen.Page {
         }
         item(body, "cloud-download", "Pulihkan dari database", "Ganti isi HP ini dengan data di database", null, () -> {
             if (!App.online()) { a.toast("Tidak ada koneksi internet", true); return; }
-            Sheet.confirm(a, "Pulihkan dari database?", "Isi di HP ini diganti dengan data di database. Perubahan yang belum terkirim akan hilang.", "Pulihkan", true, 0, () -> { a.toast("Mengambil data..."); Store.restore(); });
+            Sheet.confirm(a, "Pulihkan dari database?", "Isi di HP ini diganti dengan data di database. Perubahan yang belum terkirim akan hilang.", "Pulihkan", true, 0, () -> { a.busy("Mengambil data..."); Store.restore(); });
         });
 
         section("Zona berbahaya");
@@ -102,7 +102,7 @@ final class DataPage extends Screen.Page {
         final String[] s = span(i);
         final List<Tx> l = Store.range(s[0], s[1]);
         if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return false; }
-        a.toast("Menyiapkan laporan...");
+        a.busy("Menyiapkan laporan...");
         final String user = Store.user, name = "xdape-laporan-" + SHORT[i] + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
         App.web.execute(() -> {
             boolean ok = true, kept = false;
