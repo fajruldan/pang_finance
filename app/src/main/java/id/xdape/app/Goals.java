@@ -70,7 +70,6 @@ final class Goals extends Screen.Page {
             a.toast((in ? "Setor " : "Tarik ") + Fmt.rp(n));
         }));
         a.open(s);
-        Form.keyboard(e);
     }
     private void create() {
         final Sheet s = new Sheet(a, "Target tabungan baru", false);

@@ -239,7 +239,7 @@ const SK = 'mm_pro_v2', PK = 'mm_pin', HK = 'mm_hide_bal';
 const CATS = {
   expense: [
     ['🍔','Makanan','#f87171'], ['☕','Minuman','#fb923c'], ['🛵','Transport','#facc15'],
-    ['🛒','Belanja','#2dd4bf'], ['💊','Kesehatan','#34d399'], ['💈','Perawatan Diri','#c084fc'],
+    ['🛒','Belanja','#2dd4bf'], ['💊','Kesehatan','#34d399'], ['🏋️','Olahraga','#3b82f6'], ['💈','Perawatan Diri','#c084fc'],
     ['🎮','Hiburan','#f472b6'], ['📱','Digital & Subscription','#38bdf8'], ['📚','Pendidikan','#fbbf24'],
     ['🏠','Rumah','#4ade80'], ['💡','Tagihan & Utilitas','#a3e635'],
     ['💰','Keuangan / Finansial','#6366f1'], ['✈️','Perjalanan & Liburan','#22d3ee'], ['👨‍👩‍👧','Keluarga','#fb7185'],
@@ -309,6 +309,7 @@ const CAT_KEYWORDS = {
   'Transport':'bensin bbm pertalite ojek grab gojek parkir tol angkot bus kereta transportasi oli ganti oli servis service ban aki rem bengkel motor mobil kendaraan cuci',
   'Belanja':'belanja baju sepatu tas online shopee tokopedia market indomaret alfamart',
   'Kesehatan':'obat dokter apotek rs rumah sakit klinik vitamin bpjs',
+  'Olahraga':'olahraga gym fitness gim futsal badminton bulutangkis renang lari jogging gowes voli basket bola tenis padel lapangan raket yoga senam',
   'Perawatan Diri':'salon cukur barber skincare sabun shampo kosmetik spa',
   'Hiburan':'nonton bioskop game film konser rekreasi',
   'Digital & Subscription':'netflix spotify youtube pulsa kuota internet langganan paket data aplikasi digital subscription premium streaming disney hotstar vidio wetv iqiyi prime video hbo viu musik joox apple music icloud google one dropbox cloud chatgpt claude gemini ai canva notion adobe capcut microsoft office game topup top up diamond voucher steam playstation psn xbox nintendo google play app store vpn antivirus domain hosting vps ebook kindle gramedia telegram',
@@ -2855,6 +2856,7 @@ const OLLO_CAT_MAP = {
   'transport': ['transport', null],
   'belanja': ['shopping', null],
   'kesehatan': ['health', null],
+  'olahraga': ['health', 'sports'],
   'hiburan': ['entertainment', null],
   'digital & subscription': ['shopping', 'software'],
   'pendidikan': ['education', null],

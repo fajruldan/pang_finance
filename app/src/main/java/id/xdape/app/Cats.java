@@ -22,6 +22,7 @@ final class Cats {
         o("🛵", "Transport", "#facc15", "bensin bbm pertalite ojek grab gojek parkir tol angkot bus kereta oli servis service ban aki rem bengkel motor mobil kendaraan cuci");
         o("🛒", "Belanja", "#2dd4bf", "belanja baju sepatu tas online shopee tokopedia market indomaret alfamart");
         o("💊", "Kesehatan", "#34d399", "obat dokter apotek rs rumah sakit klinik vitamin bpjs");
+        o("🏋️", "Olahraga", "#3b82f6", "olahraga gym fitness gim futsal badminton bulutangkis renang lari jogging gowes voli basket bola tenis padel lapangan raket yoga senam");
         o("💈", "Perawatan Diri", "#c084fc", "salon cukur barber skincare sabun shampo kosmetik spa");
         o("🎮", "Hiburan", "#f472b6", "nonton bioskop game film konser rekreasi");
         o("📱", "Digital & Subscription", "#38bdf8", "netflix spotify youtube pulsa kuota internet langganan paket data aplikasi subscription premium streaming cloud chatgpt claude ai canva top up voucher vpn domain hosting");

@@ -91,7 +91,6 @@ final class TxForm {
         Ui.grow(f, Ui.btn(a, "Simpan", true, () -> save(false)), old != null || fill != null ? 0 : 10);
         s.footer(f);
         a.open(s);
-        if (v == null) Form.keyboard(amt);
     }
 
     private void tint() { amt.setTextColor(income ? Ui.green : Ui.text); }
@@ -193,8 +192,8 @@ final class TxForm {
         if (s.closing) return;
         long n = Fmt.digits(amt.getText());
         String d = desc.getText().toString().trim();
-        if (n <= 0) { a.toast("Isi jumlah uangnya", true); Form.keyboard(amt); return; }
-        if (d.length() == 0) { a.toast("Isi keterangannya", true); Form.keyboard(desc); return; }
+        if (n <= 0) { a.toast("Isi jumlah uangnya", true); s.scroll.smoothScrollTo(0, 0); return; }
+        if (d.length() == 0) { a.toast("Isi keterangannya", true); s.scroll.smoothScrollTo(0, 0); return; }
         if (cat.length() == 0) { a.toast("Pilih kategori dulu", true); return; }
         int k = km == null ? 0 : (int) Math.min(9999999, Fmt.digits(km.getText()));
         Tx x = new Tx(old != null ? old.id : UUID.randomUUID().toString(), income, d, cat, Cats.icon(cat), n, date, old != null && old.time.length() > 0 ? old.time : Fmt.nowTime(), k, svc);
@@ -210,6 +209,6 @@ final class TxForm {
         cat = ""; svc = ""; picked = false;
         chips(); extra();
         s.scroll.smoothScrollTo(0, 0);
-        Form.keyboard(amt);
+        Form.hide(s);
     }
 }

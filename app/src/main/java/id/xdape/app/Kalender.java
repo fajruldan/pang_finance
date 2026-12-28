@@ -41,6 +41,14 @@ final class Kalender extends View {
     // ── geser kiri atau kanan untuk ganti bulan ──
     interface Swipe { void on(int step); }       // 1 = bulan berikutnya, -1 = sebelumnya
     Swipe swipe;
+    String max = "";                             // bulan terakhir yang boleh dibuka, "" = bebas
+    /** Bulan ini, atau bulan yang lebih depan kalau di sana sudah ada transaksi. */
+    static String last() {
+        String m = Fmt.today().substring(0, 7);
+        for (Tx x : Store.txs) if (x.date.compareTo(m + "-99") > 0) m = x.date.substring(0, 7);
+        return m;
+    }
+    private boolean stuck(float dx) { return dx < 0 && max.length() > 0 && ym.compareTo(max) >= 0; }
     private float downX, downY, shift;           // shift = geseran tanggal di layar
     private boolean drag;
     private int move;                            // nomor animasi terakhir; yang lama berhenti sendiri
@@ -60,12 +68,13 @@ final class Kalender extends View {
                 move++;
                 getParent().requestDisallowInterceptTouchEvent(true);       // daftar tidak ikut bergulir
             }
-            if (drag) { shift = dx; invalidate(); }
+            if (drag) { shift = stuck(dx) ? dx / 5 : dx; invalidate(); }          // mentok: hanya bergeser sedikit
             return true;
         }
         if (a == MotionEvent.ACTION_UP && drag) {
             drag = false;
-            if (Math.abs(dx) > Math.min(Ui.dp(56), getWidth() / 5f)) {
+            if (stuck(dx)) glide(shift);
+            else if (Math.abs(dx) > Math.min(Ui.dp(56), getWidth() / 5f)) {
                 swipe.on(dx < 0 ? 1 : -1);
                 glide(dx < 0 ? getWidth() : -getWidth());                   // bulan baru masuk dari sisi seberang
             } else glide(dx);
@@ -155,27 +164,33 @@ final class Kalender extends View {
 
     private static void open(final MainActivity a, final String ym, final String cur, final boolean money, final Got g, final More whole) {
         final Sheet s = new Sheet(a, "Pilih tanggal", false);
-        final String[] m = {ym};
+        final String max = money ? last() : "";                               // pemilih tanggal di form tetap bebas
+        final String[] m = {max.length() > 0 && ym.compareTo(max) > 0 ? max : ym};
+        final android.widget.ImageView[] nx = new android.widget.ImageView[1];
         final Kalender[] k = new Kalender[1];
         final TextView label = Ui.center(Ui.text(a, "", 16, Ui.text, 7));
         final Runnable show = () -> {
+            if (max.length() > 0 && m[0].compareTo(max) > 0) m[0] = max;
+            nx[0].setAlpha(m[0].equals(max) ? .25f : 1f);
             label.setText(Fmt.ymLabel(m[0]));
             long[] in = new long[32], out = new long[32];
             if (money) for (Tx t : Store.range(m[0] + "-01", Fmt.ymLast(m[0]))) { if (t.income) in[Fmt.day(t.date)] += t.amount; else out[Fmt.day(t.date)] += t.amount; }
             k[0].set(m[0], cur, in, out, Store.flag("hide"));
         };
         k[0] = new Kalender(a, money, d -> { a.close(s); g.on(d); });
+        k[0].max = max;
         k[0].swipe = n -> { m[0] = Fmt.ymPlus(m[0], n); show.run(); };
         LinearLayout r = Ui.row(a);
         r.setBackground(Ui.box(Ui.surface, 17));
         Ui.add(r, Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);
         label.setMinHeight(Ui.dp(48));
         final int y0 = Fmt.year(Fmt.today());
-        final String[] ys = new String[21];
+        final String[] ys = new String[money ? 11 + Math.max(0, Fmt.year(max + "-01") - y0) : 21];
         for (int i = 0; i < ys.length; i++) ys[i] = "" + (y0 - 10 + i);
         Ui.press(label, () -> Sheet.choose(a, "Pilih tahun", ys, Fmt.year(m[0] + "-01") - y0 + 10, i -> { m[0] = ys[i] + m[0].substring(4); show.run(); }));
         Ui.grow(r, label, 0);
-        Ui.add(r, Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> { m[0] = Fmt.ymPlus(m[0], 1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);
+        nx[0] = Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> { m[0] = Fmt.ymPlus(m[0], 1); show.run(); });
+        Ui.add(r, nx[0], 48, 48, 0, 0, 0, 0, 0);
         s.body.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         Ui.add(s.body, k[0], 12);
         show.run();

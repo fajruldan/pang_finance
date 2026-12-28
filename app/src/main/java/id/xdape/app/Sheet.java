@@ -43,6 +43,7 @@ class Sheet extends FrameLayout {
         Ui.pad(head, 20, full ? 10 : 18, 10, 6);
         Ui.grow(head, Ui.text(a, title, 20, Ui.text, 8), 0);
         shut = Ui.iconBtn(a, "x", Ui.sub, "Tutup", () -> a.close(this));
+        shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(26), 3.4f));          // X merah tebal tanpa kotak
         Ui.add(head, shut, 44, 44, 0, 8, 0, 0, 0);
         panel.addView(head);
         scroll = new ScrollView(a);

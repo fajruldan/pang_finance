@@ -26,6 +26,7 @@ final class History extends Screen {
 
     private final ArrayList<Object> rows = new ArrayList<>();
     private LinearLayout top, chips;
+    private android.widget.ImageView next;
     private TextView month, sum, sumIn, sumOut;
     private EditText search;
     private FrameLayout holder;
@@ -61,7 +62,8 @@ final class History extends Screen {
         month.setMinHeight(Ui.dp(48));
         Ui.press(month, this::pick);
         Ui.grow(m, month, 0);
-        Ui.add(m, Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> step(1)), 48, 48, 0, 0, 0, 0, 0);
+        next = Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> step(1));
+        Ui.add(m, next, 48, 48, 0, 0, 0, 0, 0);
         Ui.add(top, m, 8);
         FrameLayout f = find = new FrameLayout(a);
         search = Form.input(a, "Cari catatan atau kategori", InputType.TYPE_CLASS_TEXT, 60);
@@ -113,7 +115,13 @@ final class History extends Screen {
         refresh();
         return p;
     }
+    /** Bulan (atau tanggal) di depan yang belum punya transaksi tidak dibuka. */
+    private boolean end() {
+        if (ym.length() == 0) return false;
+        return (day.length() > 0 && !cal ? Fmt.plus(day, 1).substring(0, 7) : Fmt.ymPlus(ym, 1)).compareTo(Kalender.last()) > 0;
+    }
     void step(int n) {
+        if (n > 0 && end()) return;
         if (day.length() > 0 && !cal) { show(Fmt.plus(day, n)); return; }       // satu tanggal sedang dibuka: geser per hari
         ym = ym.length() == 0 ? Fmt.today().substring(0, 7) : Fmt.ymPlus(ym, n);
         day = "";
@@ -165,6 +173,7 @@ final class History extends Screen {
         for (int i = 0; i < 2; i++) { boolean on = cal == (i == 1); mode[i].setBackground(on ? Ui.box(Ui.NOTE, 12) : Ui.none()); mode[i].setTextColor(on ? Ui.INK : Ui.sub); }
         find.setVisibility(cal ? View.GONE : View.VISIBLE);
         month.setText(ym.length() == 0 ? "Semua waktu" : day.length() > 0 && !cal ? Fmt.HARI[Fmt.dow(day)] + ", " + Fmt.tgl(day) : Fmt.ymLabel(ym));
+        next.setAlpha(end() ? .25f : 1f);
         boolean stuck = Store.pending() > 0 && Store.syncError.length() > 0;
         if (!stuck && kind == 3) kind = 0;
         chips.removeAllViews();
@@ -230,6 +239,7 @@ final class History extends Screen {
                     k.setBackground(Ui.box(Ui.surface, 22));
                     Ui.pad(k, 8, 10, 8, 8);
                 }
+                k.max = Kalender.last();
                 k.set(ym, day, ((Month) o).in, ((Month) o).out, Store.flag("hide"));
                 return k;
             }

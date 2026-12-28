@@ -153,6 +153,7 @@ final class Form {
         }
     }
 
+    /** Hanya untuk sentuhan pengguna. Jangan dipanggil saat halaman atau form baru dibuka. */
     static void keyboard(final EditText e) {
         e.requestFocus();
         e.setSelection(e.length());

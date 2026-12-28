@@ -77,7 +77,6 @@ final class Budget extends Screen.Page {
         }), b == null ? 0 : 10);
         s.footer(r);
         a.open(s);
-        if (b != null) Form.keyboard(e);
     }
     static JSONArray without(JSONArray x, JSONObject o) {
         JSONArray n = new JSONArray();
