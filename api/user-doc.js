@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { getSql } = require('./lib/db');
+const { getSql, withTables } = require('./lib/db');
 const { requireUser } = require('./lib/session');
 const { send, fail, readJson, guard } = require('./lib/http');
 
@@ -79,10 +79,9 @@ module.exports = async (req, res) => {
       const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
       if (q.part === 'photo') {
         const sql = getSql();
-        await ensurePhoto(sql);
         const known = parseInt(q.rev, 10) || 0;
-        const rows = await sql`
-          SELECT rev, CASE WHEN rev = ${known}::bigint THEN NULL ELSE photo END AS photo FROM user_photo WHERE user_id = ${String(user.id)}`;
+        const rows = await withTables(() => ensurePhoto(sql), () => sql`
+          SELECT rev, CASE WHEN rev = ${known}::bigint THEN NULL ELSE photo END AS photo FROM user_photo WHERE user_id = ${String(user.id)}`);
         const rev = rows[0] ? Number(rows[0].rev) : 0;
         return send(res, 200, rev === known ? { rev } : { rev, photo: rows[0] ? rows[0].photo : null });
       }
@@ -94,11 +93,10 @@ module.exports = async (req, res) => {
       const photo = body.photo === null ? null : cleanPhoto(body.photo);
       if (body.photo !== null && !photo) return fail(res, 400, 'bad-photo', 'Foto tidak valid atau terlalu besar');
       const sql = getSql();
-      await ensurePhoto(sql);
-      const rows = await sql`
+      const rows = await withTables(() => ensurePhoto(sql), () => sql`
         INSERT INTO user_photo (user_id, photo, rev) VALUES (${String(user.id)}, ${photo}, ${Date.now()}::bigint)
         ON CONFLICT (user_id) DO UPDATE SET photo = EXCLUDED.photo, rev = GREATEST(EXCLUDED.rev, user_photo.rev + 1)
-        RETURNING rev`;
+        RETURNING rev`);
       return send(res, 200, { rev: Number(rows[0].rev) });
     }
     const data = body && body.data;

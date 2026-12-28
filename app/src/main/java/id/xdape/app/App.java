@@ -15,8 +15,8 @@ public class App extends Application {
     private static App me;
     private static SharedPreferences prefs;
     static final Handler main = new Handler(Looper.getMainLooper());
-    /** io = file & hal ringan, net = jaringan (berurutan, tidak pernah dua sinkron bersamaan). */
-    static final ExecutorService io = Executors.newSingleThreadExecutor(), net = Executors.newSingleThreadExecutor(), web = Executors.newFixedThreadPool(2);
+    /** io = file & hal ringan, net = jaringan (berurutan, tidak pernah dua sinkron bersamaan), pic = foto profil, tidak ikut antre di net. */
+    static final ExecutorService io = Executors.newSingleThreadExecutor(), net = Executors.newSingleThreadExecutor(), pic = Executors.newSingleThreadExecutor(), web = Executors.newFixedThreadPool(2);
 
     @Override public void onCreate() {
         super.onCreate();

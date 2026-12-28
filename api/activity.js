@@ -1,12 +1,12 @@
 // Modul dimuat di dalam try: kalau ada file yang hilang / salah, halaman Log menampilkan alasannya
 // (bukan 500 kosong dari Vercel).
-let getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS = 1, loadErr = null;
+let getSql, withTables, requireUser, send, fail, readJson, guard, ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS = 1, loadErr = null;
 try {
-  ({ getSql } = require('./lib/db'));
+  ({ getSql, withTables } = require('./lib/db'));
   ({ requireUser } = require('./lib/session'));
   ({ send, fail, readJson, guard } = require('./lib/http'));
   ({ ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS } = require('./lib/activitylog'));
-  for (const [n, f] of Object.entries({ getSql, requireUser, send, fail, readJson, guard, ensureTable, logEvent })) {
+  for (const [n, f] of Object.entries({ getSql, withTables, requireUser, send, fail, readJson, guard, ensureTable, logEvent })) {
     if (typeof f !== 'function') throw new Error('fungsi "' + n + '" tidak ditemukan (file di folder api/lib kemungkinan masih versi lama)');
   }
   if (!Array.isArray(LOGIN_KINDS) || !Array.isArray(TX_KINDS)) throw new Error('api/lib/activitylog.js masih versi lama');
@@ -41,7 +41,6 @@ module.exports = async (req, res) => {
     const user = await requireUser(req, res);
     if (!user) return;
     const sql = getSql();
-    await ensureTable(sql);
 
     if (req.method === 'POST') {
       const body = await readJson(req);
@@ -79,7 +78,7 @@ module.exports = async (req, res) => {
     const kindHit = low.length >= 3
       ? [...new Set(Object.entries(KIND_WORDS).filter(([w]) => w.startsWith(low)).flatMap(([, k]) => k))] : [];
     const kinds = kindHit.length ? kindHit : null;
-    const rows = await sql`
+    const rows = await withTables(() => ensureTable(sql), () => sql`
       SELECT id, username, kind, tx_type, amount, cat, descr, to_char(tx_date, 'YYYY-MM-DD') AS tx_date, note, device, ip, created_at
       FROM activity_log
       WHERE user_id = ${uid}
@@ -92,7 +91,7 @@ module.exports = async (req, res) => {
              OR (${numPat}::text IS NOT NULL AND amount::text LIKE ${numPat})
              OR (${kinds}::text[] IS NOT NULL AND kind = ANY(${kinds}::text[])))
       ORDER BY id DESC
-      LIMIT ${limit + 1}`;
+      LIMIT ${limit + 1}`);
     const hasMore = rows.length > limit;
     const logs = rows.slice(0, limit).map((r) => ({
       id: Number(r.id), kind: r.kind, by: r.username, txType: r.tx_type,

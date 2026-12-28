@@ -21,6 +21,8 @@ final class More extends Screen.Page {
         n.addView(Ui.one(Ui.text(a, Store.user, 18, Ui.text, 8)));
         String s = Store.syncing ? "Menyinkronkan..." : Store.syncError.length() > 0 ? Store.syncError : Store.lastSync > 0 ? "Sinkron " + Fmt.waktu(Store.lastSync) : "Belum pernah sinkron";
         Ui.add(n, Ui.fit(a, s, 13, Store.syncError.length() > 0 ? Ui.amber : Ui.muted, 5), 6);
+        String f = Foto.state();
+        if (f.length() > 0) Ui.add(n, Ui.lines(Ui.text(a, f, 12.5f, Store.flag("foto_kirim") ? Ui.amber : Ui.muted, 5)), 4);
         Ui.grow(p, n, 0);
         ImageView cam = Ui.icon(a, "camera", Ui.green, 20);
         cam.setBackground(Ui.box(Ui.greenBg, 13));

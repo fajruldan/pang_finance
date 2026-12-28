@@ -1,6 +1,6 @@
 // Sesi = cookie bertanda tangan HMAC (HttpOnly, SameSite=Strict). Tidak ada data sensitif di dalamnya.
 const crypto = require('crypto');
-const { getSql } = require('./db');
+const { getSql, withTables, once } = require('./db');
 const { fail } = require('./http');
 
 const COOKIE = 'xdape_sess';
@@ -15,7 +15,6 @@ function ensureRevoked(sql) {
   if (!_ready) {
     _ready = (async () => {
       await sql`CREATE TABLE IF NOT EXISTS revoked_sessions (sid TEXT PRIMARY KEY, expires_at TIMESTAMPTZ NOT NULL)`;
-      await sql`DELETE FROM revoked_sessions WHERE expires_at < now()`;
     })().catch((e) => { _ready = null; throw e; });
   }
   return _ready;
@@ -80,9 +79,9 @@ async function revokeSession(req) {
   const p = verify(getCookie(req, COOKIE));
   if (!p) return;
   const sql = getSql();
-  await ensureRevoked(sql);
-  await sql`INSERT INTO revoked_sessions (sid, expires_at) VALUES (${p.sid}, to_timestamp(${p.iat + MAX_SECONDS}))
-            ON CONFLICT (sid) DO NOTHING`;
+  await withTables(() => ensureRevoked(sql), () => sql`
+    INSERT INTO revoked_sessions (sid, expires_at) VALUES (${p.sid}, to_timestamp(${p.iat + MAX_SECONDS}))
+    ON CONFLICT (sid) DO NOTHING`);
 }
 
 function endSession(req, res) {
@@ -94,11 +93,16 @@ async function requireUser(req, res) {
   const payload = verify(getCookie(req, COOKIE));
   if (!payload) { fail(res, 401, 'unauthenticated', 'Belum login'); return null; }
   const sql = getSql();
-  await ensureRevoked(sql);
-  const gone = await sql`SELECT 1 FROM revoked_sessions WHERE sid = ${payload.sid}`;
-  const rows = gone.length ? [] : await sql`SELECT id, username, doc, token_version, password_hash FROM app_users WHERE id = ${payload.uid}`;
+  // akun dan daftar sesi yang sudah logout diperiksa dalam satu perjalanan ke database
+  const [rows] = await Promise.all([
+    withTables(() => ensureRevoked(sql), () => sql`
+      SELECT id, username, doc, token_version, password_hash,
+             EXISTS (SELECT 1 FROM revoked_sessions r WHERE r.sid = ${payload.sid}) AS gone
+      FROM app_users WHERE id = ${payload.uid}`),
+    once('sesi', () => sql`DELETE FROM revoked_sessions WHERE expires_at < now()`)
+  ]);
   const u = rows[0];
-  if (!u || u.token_version !== payload.tv) {
+  if (!u || u.gone || u.token_version !== payload.tv) {
     endSession(req, res);
     fail(res, 401, 'unauthenticated', 'Sesi sudah tidak berlaku');
     return null;

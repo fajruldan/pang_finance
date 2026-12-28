@@ -35,6 +35,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private Login login;
     private View toast;
     private boolean front;
+    private int fotoTry;
     private long lastPull, lastRenew, lastFoto;
 
     @Override protected void onCreate(Bundle b) {
@@ -95,10 +96,11 @@ public class MainActivity extends Activity implements Store.Listener {
         Store.setUser(user);
         lastTab = 0;
         past.clear();
-        lastFoto = 0; lastRenew = 0;
+        lastFoto = 0; fotoTry = 0;
+        lastRenew = System.currentTimeMillis();                  // sesi baru saja dibuat, tidak perlu diperpanjang dulu
         Hero.period = 3;
         Form.hide(root);
-        final Curtain c = new Curtain(this, "Selamat datang", Store.user);
+        final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
         bars(true);
         c.play(() -> {
@@ -124,7 +126,7 @@ public class MainActivity extends Activity implements Store.Listener {
         logoutServer();
         Store.signOut();
         Form.hide(root);
-        final Bye c = new Bye(this, why == null ? "Anda sudah logout" : why);
+        final Curtain c = new Curtain(this, false, "Sampai jumpa", why == null ? "Anda sudah logout" : why);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
         c.bringToFront();
         bars(false);
@@ -242,7 +244,11 @@ public class MainActivity extends Activity implements Store.Listener {
     private void foto() {
         if (!Store.flag("foto_kirim") && System.currentTimeMillis() - lastFoto < 600000L) return;
         lastFoto = System.currentTimeMillis();
-        Foto.sync(null);
+        Foto.sync(e -> {
+            if (e.length() == 0) { fotoTry = 0; return; }
+            lastFoto = 0;                                        // gagal: jangan menunggu 10 menit
+            if (login == null && fotoTry < 3) App.main.postDelayed(() -> { if (login == null && Store.loaded) foto(); }, 4000L * ++fotoTry);
+        });
     }
     private void renew() {                               // selama dipakai, sesi di server diperpanjang tiap jam
         if (System.currentTimeMillis() - lastRenew < 3600000L) return;

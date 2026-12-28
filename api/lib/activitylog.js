@@ -1,6 +1,6 @@
 // Log aktivitas: login/logout dan transaksi (siapa, apa, kapan). Disimpan di Neon, tabel activity_log.
 // Tabel dibuat otomatis saat pertama dipakai. Log TIDAK PERNAH menggagalkan login / simpan transaksi.
-const { getSql } = require('./db');
+const { getSql, withTables, once } = require('./db');
 
 const RETENTION_YEARS = 1;   // log lebih tua dari ini dihapus otomatis
 const LOGIN_KINDS = ['login', 'login_gagal', 'terkunci', 'logout'];
@@ -30,7 +30,6 @@ function ensureTable(sql) {
         )`;
       await sql`CREATE INDEX IF NOT EXISTS activity_log_user_time ON activity_log (user_id, created_at DESC)`;
       await sql`CREATE UNIQUE INDEX IF NOT EXISTS activity_log_user_ckey ON activity_log (user_id, ckey)`;
-      try { await prune(sql); } catch (e) { console.error('activity prune error:', e && e.message); }   // bersihkan yang kedaluwarsa
     })().catch((e) => { _ready = null; throw e; });
   }
   return _ready;
@@ -61,14 +60,14 @@ async function prune(sql) {
 async function logEvent(req, ev) {
   try {
     const sql = getSql();
-    await ensureTable(sql);
-    await sql`
+    const cleaning = Math.random() < 0.02 ? prune(sql).catch(() => {}) : once('log', () => prune(sql));
+    await withTables(() => ensureTable(sql), () => sql`
       INSERT INTO activity_log (user_id, username, kind, tx_type, amount, cat, descr, tx_date, tx_id, note, device, ip, ckey, created_at)
       VALUES (${String(ev.userId)}, ${clip(ev.username, 64)}, ${ev.kind}, ${ev.txType || null}, ${ev.amount == null ? null : Math.round(ev.amount)},
               ${clip(ev.cat, 60)}, ${clip(ev.desc, 160)}, ${ev.date || null}, ${clip(ev.txId, 64)}, ${clip(ev.note, 200)},
               ${deviceOf(req)}, ${ipOf(req)}, ${clip(ev.ckey, 64)}, ${ev.at || new Date().toISOString()})
-      ON CONFLICT (user_id, ckey) DO NOTHING`;
-    if (Math.random() < 0.02) await prune(sql);
+      ON CONFLICT (user_id, ckey) DO NOTHING`);
+    await cleaning;
     return true;
   } catch (e) {
     console.error('activity log error:', e && e.message);

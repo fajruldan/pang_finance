@@ -1,4 +1,4 @@
-const { getSql } = require('./lib/db');
+const { getSql, withTables, once } = require('./lib/db');
 const { requireUser } = require('./lib/session');
 const { send, fail, readJson, guard } = require('./lib/http');
 
@@ -42,7 +42,6 @@ function ensureTables(sql) {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           PRIMARY KEY (user_id, key)
         )`;
-      try { await sql`DELETE FROM transactions WHERE deleted AND updated_at < now() - make_interval(days => ${TOMBSTONE_DAYS})`; } catch (e) { /* tidak kritis */ }
     })().catch((e) => { _ready = null; throw e; });
   }
   return _ready;
@@ -77,12 +76,13 @@ module.exports = async (req, res) => {
     const user = await requireUser(req, res);
     if (!user) return;
     const sql = getSql();
-    await ensureTables(sql);
     const uid = String(user.id);
+    const ensure = () => ensureTables(sql);
 
     if (req.method === 'POST') {
       const body = await readJson(req);
       if (!body || typeof body !== 'object') return fail(res, 400, 'bad-request', 'Data tidak valid');
+      const result = await withTables(ensure, async () => {        // aman diulang: menyimpan ulang isi yang sama
       let saved = 0, rejected = 0, deleted = 0;
 
       // --- simpan / ubah transaksi (satu perintah SQL untuk seluruh batch) ---
@@ -135,19 +135,26 @@ module.exports = async (req, res) => {
           savedMeta.push(k);
         }
       }
-      return send(res, 200, { ok: true, saved, deleted, rejected, meta: savedMeta });
+      return { ok: true, saved, deleted, rejected, meta: savedMeta };
+      });
+      return send(res, 200, result);
     }
 
     // GET ?after=<rev>&limit=500
     const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
     const after = Math.max(parseInt(q.after, 10) || 0, 0);
     const limit = Math.min(Math.max(parseInt(q.limit, 10) || 500, 1), 1000);
-    const rows = await sql`
+    // tiga pembacaan ini tidak saling menunggu
+    const [rows, st, c] = await withTables(ensure, () => Promise.all([sql`
       SELECT id, type, descr, cat, icon, amount, to_char(tx_date, 'YYYY-MM-DD') AS d, tx_time, km, svc, deleted, rev
       FROM transactions
       WHERE user_id = ${uid} AND rev > ${after}::bigint
       ORDER BY rev ASC
-      LIMIT ${limit + 1}`;
+      LIMIT ${limit + 1}`,
+      sql`SELECT key, value FROM user_state WHERE user_id = ${uid}`,
+      sql`SELECT count(*)::int AS n FROM transactions WHERE user_id = ${uid} AND NOT deleted`,
+      once('terhapus', () => sql`DELETE FROM transactions WHERE deleted AND updated_at < now() - make_interval(days => ${TOMBSTONE_DAYS})`)
+    ]));
     const hasMore = rows.length > limit;
     const page = rows.slice(0, limit);
     const items = page.map((r) => r.deleted
@@ -157,10 +164,8 @@ module.exports = async (req, res) => {
     const out = { items, rev: page.length ? Number(page[page.length - 1].rev) : after, hasMore };
 
     if (!hasMore) {          // halaman terakhir: sertakan data pendamping + jumlah total
-      const st = await sql`SELECT key, value FROM user_state WHERE user_id = ${uid}`;
       out.meta = {};
       for (const r of st) if (META_KEYS.includes(r.key)) out.meta[r.key] = r.value;
-      const c = await sql`SELECT count(*)::int AS n FROM transactions WHERE user_id = ${uid} AND NOT deleted`;
       out.count = c[0] ? Number(c[0].n) : 0;
     }
     return send(res, 200, out);

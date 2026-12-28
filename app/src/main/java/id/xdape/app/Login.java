@@ -52,8 +52,14 @@ final class Login {
         Ui.add(box, btn, 4);
         s.addView(box);
         view = s;
+        warm("login");
+        warm("data");
     }
 
+    /** Bangunkan server selagi pengguna mengetik, supaya tombol Masuk langsung cepat. Hasilnya tidak dipakai. */
+    private static void warm(String path) {
+        App.web.execute(() -> Api.ping(path));
+    }
     private void fail(String m) {
         busy = false;
         btn.setText("Masuk");

@@ -1,4 +1,4 @@
-const { getSql, hit, unhit, clearHits } = require('./lib/db');
+const { getSql, hitLogin, unhit, clearHits, cleanThrottle } = require('./lib/db');
 const { verifyPassword, verifyDummy } = require('./lib/password');
 const { startSession } = require('./lib/session');
 const { send, fail, readJson, guard, clientIp } = require('./lib/http');
@@ -17,8 +17,10 @@ const tooMany = (res) => {
 };
 
 module.exports = async (req, res) => {
-  if (!guard(req, res, ['POST'])) return;
+  if (!guard(req, res, ['GET', 'POST'])) return;
   try {
+    // Dipanggil aplikasi saat layar login dibuka: membangunkan server dan database, supaya tombol Masuk langsung cepat.
+    if (req.method === 'GET') { await getSql()`SELECT 1`; return send(res, 200, { ok: true }); }
     const body = await readJson(req);
     const username = String((body && body.username) || '').trim().toLowerCase();
     const password = String((body && body.password) || '');
@@ -29,18 +31,9 @@ module.exports = async (req, res) => {
     // Hitung dulu, baru periksa password. Berlaku sama untuk username yang ada maupun tidak.
     const ip = clientIp(req);
     const kIp = ['ip', ip], kPair = ['pair', ip, username], kUser = ['user', username];
-    if (await hit(kIp, WINDOW_MINUTES) > MAX_PER_IP) return tooMany(res);
-    const pairHits = await hit(kPair, WINDOW_MINUTES);
-    if (pairHits > MAX_PER_IP_USER) return tooMany(res);
-    const userHits = await hit(kUser, WINDOW_MINUTES);
-    if (userHits > MAX_PER_USER) return tooMany(res);
-
-    const sql = getSql();
-    const rows = await sql`
-      SELECT id, username, password_hash, token_version,
-             (locked_until IS NOT NULL AND locked_until > now()) AS locked
-      FROM app_users WHERE username = ${username}`;
-    const user = rows[0];
+    const hits = await hitLogin(kIp, kPair, kUser, username, WINDOW_MINUTES, MAX_PER_IP, MAX_PER_IP_USER);
+    const pairHits = hits.pair, userHits = hits.user, user = hits.account;
+    if (hits.ip > MAX_PER_IP || pairHits > MAX_PER_IP_USER || userHits > MAX_PER_USER) return tooMany(res);
 
     const ok = user ? await verifyPassword(password, user.password_hash) : await verifyDummy(password);
     const limitReached = pairHits >= MAX_PER_IP_USER || userHits >= MAX_PER_USER;
@@ -54,12 +47,13 @@ module.exports = async (req, res) => {
       return fail(res, 401, 'invalid-credentials', 'Username atau password salah');
     }
 
-    await clearHits(kPair);
-    await unhit(kIp);
-    await unhit(kUser);
-    await sql`UPDATE app_users SET failed_attempts = 0, locked_until = NULL WHERE id = ${user.id}`;
+    await Promise.all([                    // tidak saling menunggu: dikerjakan bersamaan
+      clearHits(kPair), unhit(kIp), unhit(kUser),
+      getSql()`UPDATE app_users SET failed_attempts = 0, locked_until = NULL WHERE id = ${user.id}`,
+      logEvent(req, { userId: user.id, username: user.username, kind: 'login' }),
+      cleanThrottle()
+    ]);
     startSession(req, res, user);
-    await logEvent(req, { userId: user.id, username: user.username, kind: 'login' });
     return send(res, 200, { user: { id: user.id, username: user.username } });
   } catch (e) {
     console.error('login error:', e);

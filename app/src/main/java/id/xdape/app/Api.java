@@ -66,6 +66,19 @@ final class Api {
         return d;
     }
 
+    /** Sapa server tanpa membawa atau menerima sesi, hanya supaya ia bangun. */
+    static void ping(String path) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(BASE + path).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(12000);
+            c.setUseCaches(false);
+            c.getResponseCode();
+        } catch (IOException e) { /* tidak apa-apa, tombol Masuk tetap bekerja */ }
+        finally { if (c != null) c.disconnect(); }
+    }
+
     private static void keepCookie(Map<String, List<String>> h) {
         for (Map.Entry<String, List<String>> e : h.entrySet()) {
             if (!"set-cookie".equalsIgnoreCase(e.getKey())) continue;

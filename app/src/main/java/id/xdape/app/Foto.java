@@ -66,14 +66,14 @@ final class Foto {
         final Bitmap mine = get();
         final boolean send = Store.flag("foto_kirim");
         final long rev = App.prefs().getLong(key, 0);
-        App.net.execute(() -> {
+        App.pic.execute(() -> {
             if (g != Store.gen()) return;
             String err = "";
             try {
                 if (send) {
                     Object v = mine == null ? JSONObject.NULL : "data:image/jpeg;base64," + Base64.encodeToString(jpeg(mine), Base64.NO_WRAP);
                     final long r = Api.call("user-doc", "PUT", new JSONObject().put("photo", v)).optLong("rev");
-                    App.main.post(() -> { if (g != Store.gen()) return; App.prefs().edit().putLong(key, r).apply(); if (get() == mine) Store.setFlag("foto_kirim", false); });
+                    App.main.post(() -> { if (g != Store.gen()) return; App.prefs().edit().putLong(key, r).apply(); if (get() == mine) Store.setFlag("foto_kirim", false); if (Store.listener != null) Store.listener.onSync(); });
                 } else {
                     JSONObject d = Api.call("user-doc?part=photo&rev=" + rev, "GET", null);
                     if (d.has("photo") && d.optLong("rev") != rev) {
@@ -96,6 +96,12 @@ final class Foto {
             final String er = err;
             if (done != null) App.main.post(() -> { if (g == Store.gen()) done.on(er); });
         });
+    }
+
+    /** Keadaan foto untuk kartu profil: "" kalau tidak ada yang perlu dikatakan. */
+    static String state() {
+        if (Store.flag("foto_kirim")) return "Foto belum tersimpan di database, dicoba lagi otomatis";
+        return get() != null && App.prefs().getLong(Store.pref("foto_rev"), 0) > 0 ? "Foto tersimpan di database" : "";
     }
 
     // ── tampilan ──
