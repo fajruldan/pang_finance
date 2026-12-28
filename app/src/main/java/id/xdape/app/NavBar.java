@@ -1,57 +1,65 @@
 package id.xdape.app;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.view.Gravity;
+import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Menu bawah melayang: empat halaman dan tombol catat di tengah. */
+/** Menu bawah melayang. Saat halaman digulir ke bawah tulisannya hilang dan menunya mengecil jadi ikon saja. */
 final class NavBar extends LinearLayout {
     interface Tap { void on(int tab); }
-    private static final String[] ICON = {"house", "clipboard-list", null, "chart-column", "grid"};
-    private static final String[] NAME = {"Beranda", "Riwayat", null, "Rekap", "Menu"};
-    private final ImageView[] ic = new ImageView[5];
-    private final TextView[] tx = new TextView[5];
+    private static final int[] TAB = {0, 1, 3, 4};
+    private static final String[] ICON = {"house", "clipboard-list", "chart-column", "grid"};
+    private static final String[] NAME = {"Beranda", "Riwayat", "Rekap", "Menu"};
+    static final int TALL = 68, LESS = 16;                      // tinggi penuh dan pengurangannya saat ringkas (dp)
+    private final LinearLayout[] item = new LinearLayout[4];
+    private final ImageView[] ic = new ImageView[4];
+    private final TextView[] tx = new TextView[4];
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private int sel = -1;
-    private float pos;
+    private float pos, small;                                   // small: 0 lengkap, 1 ikon saja
+    private boolean mini;
+    private ValueAnimator anim;
+    View fab;                                                   // tombol tambah ikut turun saat menu mengecil
 
     NavBar(Context c, final Tap tap) {
         super(c);
         setWillNotDraw(false);
         setGravity(Gravity.CENTER_VERTICAL);
-        setBackground(Ui.box(Ui.surface, 34, Ui.line));
         setElevation(Ui.dp(10));
-        Ui.pad(this, 6, 6, 6, 6);
-        for (int i = 0; i < 5; i++) {
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline o) { o.setRoundRect(side(), top(), v.getWidth() - side(), v.getHeight(), Ui.dp(34)); }
+        });
+        Ui.pad(this, 6, 0, 6, 0);
+        for (int i = 0; i < 4; i++) {
             final int k = i;
-            LinearLayout l = Ui.col(c);
+            LinearLayout l = item[i] = Ui.col(c);
             l.setGravity(Gravity.CENTER);
-            if (i == 2) {
-                ImageView add = Ui.icon(c, "plus", Ui.INK, 26);
-                add.setBackground(Ui.tap(Ui.NOTE, 27));
-                add.setContentDescription("Catat transaksi");
-                Ui.press(add, () -> tap.on(2));
-                l.addView(add, new LayoutParams(Ui.dp(54), Ui.dp(54)));
-            } else {
-                ic[i] = Ui.icon(c, ICON[i], Ui.muted, 22);
-                tx[i] = Ui.center(Ui.fit(c, NAME[i], 11 / Ui.scale, Ui.muted, 7));     // tidak ikut diperbesar: lebar menu tetap
-                l.addView(ic[i], new LayoutParams(Ui.dp(24), Ui.dp(24)));
-                Ui.add(l, tx[i], Ui.W, Ui.W, 0, 0, 3, 0, 0);
-                l.setContentDescription(NAME[i]);
-                Ui.press(l, () -> tap.on(k));
-            }
+            ic[i] = Ui.icon(c, ICON[i], Ui.muted, 23);
+            tx[i] = Ui.center(Ui.fit(c, NAME[i], 11.5f / Ui.scale, Ui.muted, 7));     // tidak ikut diperbesar: lebar menu tetap
+            l.addView(ic[i], new LayoutParams(Ui.dp(24), Ui.dp(24)));
+            Ui.add(l, tx[i], Ui.W, Ui.W, 0, 0, 3, 0, 0);
+            l.setContentDescription(NAME[i]);
+            Ui.press(l, () -> tap.on(TAB[k]));
             addView(l, new LayoutParams(0, Ui.M, 1));
         }
     }
-    void select(int i) {
+    private int side() { return Math.round(Ui.dp(30) * small); }
+    private int top() { return Math.round(Ui.dp(LESS) * small); }
+
+    void select(int tab) {
+        int i = tab > 2 ? tab - 1 : tab;
         if (i == sel) return;
-        for (int k = 0; k < 5; k++) if (ic[k] != null) {
+        for (int k = 0; k < 4; k++) {
             int c = k == i ? Ui.green : Ui.muted;
             ((Icon) ic[k].getDrawable()).color(c);
             tx[k].setTextColor(c);
@@ -60,11 +68,51 @@ final class NavBar extends LinearLayout {
         else { final float from = pos; final int to = i; Charts.run(this, f -> pos = from + (to - from) * f, 320); }
         sel = i;
     }
+
+    /** true = sembunyikan tulisan. */
+    void mini(boolean on) {
+        if (on == mini) return;
+        mini = on;
+        if (anim != null) anim.cancel();
+        final float from = small, to = on ? 1 : 0;
+        anim = ValueAnimator.ofFloat(0, 1);
+        anim.setDuration(240);
+        anim.setInterpolator(Ui.OUT);
+        anim.addUpdateListener(x -> { small = from + (to - from) * (Float) x.getAnimatedValue(); place(); });
+        anim.start();
+    }
+    boolean isMini() { return mini; }
+
+    // hanya digeser dan digambar ulang, tanpa menghitung ulang tata letak: tetap mulus saat menggulir
+    private void place() {
+        float mid = (top() + getHeight()) / 2f, w = getWidth() / 2f, k = w > 0 ? (w - side()) / w : 1;
+        for (int i = 0; i < 4; i++) {
+            float y = item[i].getTop() + ic[i].getTop() + ic[i].getHeight() / 2f, x = (item[i].getLeft() + item[i].getRight()) / 2f;
+            ic[i].setTranslationY((mid - y) * small);
+            tx[i].setAlpha(Math.max(0, 1 - small * 1.8f));
+            item[i].setTranslationX((x - w) * (k - 1));
+        }
+        if (fab != null) fab.setTranslationY(top());
+        invalidateOutline();
+        invalidate();
+    }
     @Override protected void onDraw(Canvas c) {
-        float w = (getWidth() - getPaddingLeft() - getPaddingRight()) / 5f, cx = getPaddingLeft() + w * pos + w / 2, hw = Math.min(w / 2, Ui.dp(33));
-        float fade = Math.min(1, Math.abs(pos - 2) * 1.4f);         // memudar saat melewati tombol tengah
-        p.setColor(Ui.alpha(Ui.greenBg, fade));
-        r.set(cx - hw, getPaddingTop(), cx + hw, getHeight() - getPaddingBottom());
-        c.drawRoundRect(r, Ui.dp(24), Ui.dp(24), p);
+        float in = Ui.dp(1) / 2f, rad = Ui.dp(34);
+        r.set(side() + in, top() + in, getWidth() - side() - in, getHeight() - in);
+        rad = Math.min(rad, (r.bottom - r.top) / 2);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(Ui.surface);
+        c.drawRoundRect(r, rad, rad, p);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(Ui.dp(1));
+        p.setColor(Ui.line);
+        c.drawRoundRect(r, rad, rad, p);
+        p.setStyle(Paint.Style.FILL);
+        float w = (getWidth() - getPaddingLeft() - getPaddingRight()) / 4f, half = getWidth() / 2f, k = (half - side()) / half;
+        float cx = half + (getPaddingLeft() + w * pos + w / 2 - half) * k, hw = Math.min(w * k / 2 - Ui.dp(2), Ui.dp(37 - 7 * small)), gap = Ui.dp(6);
+        p.setColor(Ui.greenBg);
+        r.set(cx - hw, top() + gap, cx + hw, getHeight() - gap);
+        rad = (r.bottom - r.top) / 2;
+        c.drawRoundRect(r, Math.min(rad, Ui.dp(26)), Math.min(rad, Ui.dp(26)), p);
     }
 }

@@ -45,6 +45,7 @@ abstract class Screen {
         @Override View build() {
             ScrollView s = new ScrollView(a);
             s.setVerticalScrollBarEnabled(false);
+            s.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (a.shows(this)) a.scrolled(y - oy, y <= 0); });
             s.setClipToPadding(false);
             body = Ui.col(a);
             Ui.pad(body, 18, 10, 18, 116);
@@ -52,7 +53,7 @@ abstract class Screen {
             refresh();
             return s;
         }
-        @Override void room(int bottom) { if (body != null) body.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(104) + bottom); }
+        @Override void room(int bottom) { if (body != null) body.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(sub() ? 104 : 176) + bottom); }
         @Override void refresh() {
             if (body == null) return;
             body.removeAllViews();

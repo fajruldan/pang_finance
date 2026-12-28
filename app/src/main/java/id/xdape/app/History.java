@@ -4,6 +4,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -89,6 +90,18 @@ final class History extends Screen {
         list.setVerticalScrollBarEnabled(false);
         Ui.pad(list, 12, 0, 12, 116);
         list.setAdapter(ad);
+        list.setOnScrollListener(new AbsListView.OnScrollListener() {
+            private int first, y;
+            @Override public void onScrollStateChanged(AbsListView v, int s) { }
+            @Override public void onScroll(AbsListView v, int f, int n, int all) {
+                if (n == 0 || !a.shows(History.this)) return;
+                int t = v.getChildAt(0).getTop();
+                // baris paling atas berganti: jaraknya tidak diketahui persis, cukup arahnya
+                int dy = f == first ? y - t : f > first ? Ui.dp(20) : -Ui.dp(20);
+                first = f; y = t;
+                if (dy != 0) a.scrolled(dy, f == 0 && t >= v.getPaddingTop());
+            }
+        });
         list.setOnItemClickListener((x, v, i, id) -> { if (i < rows.size() && rows.get(i) instanceof Tx) { Tx t = (Tx) rows.get(i); a.openForm(t, t.income); } });
         holder.addView(list, Ui.fl(Ui.M, Ui.M, 0));
         p.addView(holder, new LinearLayout.LayoutParams(Ui.M, 0, 1));
@@ -116,7 +129,7 @@ final class History extends Screen {
         if (!search.getText().toString().trim().equals(query)) search.setText(query);
         rebuild();
     }
-    @Override void room(int bottom) { if (list != null) list.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(104) + bottom); }
+    @Override void room(int bottom) { if (list != null) list.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(176) + bottom); }
     @Override void sync() { ad.notifyDataSetChanged(); }
 
     private void rebuild() {
