@@ -10,12 +10,29 @@ const _jsArg = v => _esc(JSON.stringify(String(v)));
 
 // ─── PERFORMA ──────────────────────────────────────────────────────────────
 // Chart.js: pendekkan animasi di layar kecil (dipasang begitu library selesai dimuat, lihat ensureChart)
+// Browser kadang mereset konteks gambar kanvas (memori grafis HP penuh, aplikasi sempat ke latar, driver GPU dimulai ulang).
+// Ukuran kanvas tetap, tetapi skala layarnya (2-3x di HP) kembali ke 1 dan Chart.js tidak tahu, sehingga gambar berikutnya,
+// misalnya setelah menambah transaksi, tampil kecil di pojok kiri atas. Skala dipastikan benar tiap kali grafik digambar.
+const keepCanvasScale = {
+  id: 'keepCanvasScale',
+  beforeDraw(chart) {
+    const r = chart.currentDevicePixelRatio || 1, m = chart.ctx.getTransform();
+    if (Math.abs(m.a - r) > 0.001 || Math.abs(m.d - r) > 0.001) chart.ctx.setTransform(r, 0, 0, r, 0, 0);
+  },
+  // kanvas kosong setelah direset: gambar ulang langsung, tidak menunggu transaksi berikutnya
+  install(chart) {
+    chart._onCtxRestored = () => { if (chart.ctx) chart.draw(); };
+    chart.canvas?.addEventListener('contextrestored', chart._onCtxRestored);
+  },
+  uninstall(chart) { chart.canvas?.removeEventListener('contextrestored', chart._onCtxRestored); }
+};
 function applyChartDefaults() {
   if (!window.Chart || !Chart.defaults || Chart._xdTuned) return;
   Chart._xdTuned = true;
   // (pembatas devicePixelRatio dihapus: selisih DPR asli vs DPR terbatas membuat Chart.js
   //  menghitung ulang kanvas saat layar berubah ukuran -> chart bisa tampil mengecil)
   if (Chart.defaults.animation && window.matchMedia && matchMedia('(max-width: 899.98px)').matches) Chart.defaults.animation.duration = 350;
+  Chart.register(keepCanvasScale);
 }
 
 // Library besar dimuat HANYA saat dibutuhkan (dulu ~2 MB dimuat setiap membuka aplikasi)
@@ -1029,7 +1046,6 @@ async function doLogin() {
 
 function doLogout() {
   document.querySelectorAll('.overlay.open, .modal.open').forEach(el => el.classList.remove('open'));
-  if (typeof closeDrawer === 'function') closeDrawer();
   // API key tersimpan di server dan diambil lagi saat login; salinan di perangkat dibuang
   // (kecuali belum sempat terkirim karena offline)
   if (!getPending().includes('openaiKey')) localField.set('openaiKey', '');
@@ -1320,101 +1336,49 @@ function initTopbarScrollBehavior() {
 window.addEventListener('resize', () => {
   if(window.innerWidth >= 900) {
     document.body.style.overflow = '';
-    document.getElementById('app-sidebar')?.classList.remove('open');
     document.querySelector('.topbar')?.classList.remove('topbar-hidden');
   }
 });
 
-// ─── MOBILE DRAWER ─────────────────────────────────────────────────────────
-function clearDrawerDrag() {
-  const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
-  if(sb) { sb.style.transform = ''; sb.style.transition = ''; sb.style.visibility = ''; }
-  if(bd) { bd.style.opacity = ''; bd.style.transition = ''; bd.style.visibility = ''; bd.style.pointerEvents = ''; }
-}
-
-function openDrawer() {
-  const sidebar  = document.getElementById('app-sidebar');
-  const backdrop = document.getElementById('drawer-backdrop');
-  if(!sidebar || !backdrop) return;
-  clearDrawerDrag();
-  sidebar.classList.add('open');
-  backdrop.classList.add('open');
-  document.body.classList.add('drawer-open');   // latar tidak ikut tergulir: backdrop memakai touch-action:none
-}
-
-function closeDrawer() {
-  const sidebar  = document.getElementById('app-sidebar');
-  const backdrop = document.getElementById('drawer-backdrop');
-  if(!sidebar || !backdrop) return;
-  clearDrawerDrag();
-  sidebar.classList.remove('open');
-  backdrop.classList.remove('open');
-  document.body.classList.remove('drawer-open');
-}
-
-// Geser: drawer mengikuti jari saat dibuka (dari tepi kiri) atau ditutup (geser ke kiri); lepas = lanjut/kembali sesuai posisi & kecepatan
-(function() {
-  const mq = window.matchMedia('(max-width: 899.98px)');
-  let mode = null, locked = false, sx = 0, sy = 0, st = 0, W = 300, progress = 0, samples = [];
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-  function setProgress(p) {
-    const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
-    if(!sb || !bd) return;
-    progress = p;
-    document.body.classList.toggle('drawer-open', p > 0.02);
-    sb.style.visibility = 'visible';
-    sb.style.transform = 'translate3d(' + ((p - 1) * 100) + '%,0,0)';
-    bd.style.visibility = 'visible';
-    bd.style.pointerEvents = 'auto';
-    bd.style.opacity = String(p);
-  }
-
-  document.addEventListener('touchstart', e => {
-    mode = null; locked = false; samples = [];
-    if(!mq.matches || e.touches.length !== 1 || document.body.classList.contains('modal-open')) return;
-    const sb = document.getElementById('app-sidebar'); if(!sb) return;
-    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); W = sb.offsetWidth || 300;
-    if(sb.classList.contains('open')) mode = 'close';
-    else if(sx <= 24) mode = 'open';
-  }, { passive: true });
-
-  document.addEventListener('touchmove', e => {
-    if(!mode) return;
-    const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if(!locked) {
-      if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      if(Math.abs(dy) > Math.abs(dx)) { mode = null; return; }      // gulir vertikal: abaikan
-      locked = true;
-      const sb = document.getElementById('app-sidebar'), bd = document.getElementById('drawer-backdrop');
-      sb.style.transition = 'none'; bd.style.transition = 'none';
-    }
-    samples.push({ x: t.clientX, t: performance.now() }); if(samples.length > 8) samples.shift();
-    setProgress(clamp(mode === 'open' ? dx / W : 1 + dx / W, 0, 1));
-  }, { passive: true });
-
-  function finish(e) {
-    if(!mode || !locked) { mode = null; return; }
-    const now = performance.now();                                     // kecepatan = gerakan 120 ms TERAKHIR (bukan rata-rata sejak mulai)
-    const recent = samples.filter(s => now - s.t < 120);
-    const v = recent.length > 1 ? (recent[recent.length - 1].x - recent[0].x) / Math.max(1, recent[recent.length - 1].t - recent[0].t) : 0;   // px/ms
-    let open = progress > 0.5;
-    if(Math.abs(v) > 0.45) open = v > 0;                               // lemparan cepat menentukan arah
-    mode = null; locked = false;
-    clearDrawerDrag();
-    if(open) openDrawer(); else closeDrawer();
-  }
-  document.addEventListener('touchend', finish, { passive: true });
-  document.addEventListener('touchcancel', finish, { passive: true });
-  document.addEventListener('keydown', e => { if(e.key === 'Escape') closeDrawer(); });
-})();
-
 // ─── NAV ───────────────────────────────────────────────────────────────────
 const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings']);
 
+// Menu bawah di HP hanya 5. Halaman lain (Budget, Tabungan, Terjadwal, Log) dibuka dari Pengaturan > Menu Lainnya
+// atau dari Beranda, dan punya tombol kembali di bilah atas.
+const MAIN_TABS = ['home','recap','history','data','settings'];
+let _lastTab = 'settings';
+function markNav(name) {
+  const isMain = MAIN_TABS.includes(name);
+  if (isMain) _lastTab = name;
+  VALID_SCREENS.forEach(n => document.getElementById('snav-' + n)?.classList.toggle('active', n === name));
+  const tab = isMain ? name : 'settings';
+  MAIN_TABS.forEach(n => {
+    const el = document.getElementById('mnav-' + n);
+    if (!el) return;
+    el.classList.toggle('active', n === tab);
+    if (n === name) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
+  document.getElementById('bottom-nav')?.style.setProperty('--i', MAIN_TABS.indexOf(tab));
+  document.body.classList.toggle('sub-screen', !isMain);
+}
+function goBack() { goScreen(_lastTab); }
+
+// Keyboard HP terbuka: menu bawah & tombol + disembunyikan supaya tidak naik menutupi kolom isian
+(function() {
+  const vv = window.visualViewport; if (!vv) return;
+  let w = 0, full = 0;
+  const check = () => {
+    if (vv.width !== w) { w = vv.width; full = 0; }          // layar diputar: ukur ulang
+    full = Math.max(full, vv.height);
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    document.body.classList.toggle('kb-open', typing && full - vv.height > 150);
+  };
+  check();
+  vv.addEventListener('resize', check);
+})();
+
 let _navToken = 0;
 function goScreen(name) {
-  closeDrawer();
   if (name === 'settings' && typeof renderDbStatus === 'function') renderDbStatus();
   document.querySelector('.topbar')?.classList.remove('topbar-hidden');
 
@@ -1433,14 +1397,11 @@ function goScreen(name) {
   const target = document.getElementById('screen-'+name);
   if(target) target.classList.add('active');
 
-  ['home','recap','history','budget','goals','recurring','data','log','settings'].forEach(n => {
-    document.getElementById('snav-'+n)?.classList.toggle('active', n===name);
-    document.getElementById('mnav-'+n)?.classList.toggle('active', n===name);
-  });
+  markNav(name);
   // 'instant' menimpa scroll-behavior:smooth, kalau tidak, pindah menu jadi animasi gulir yang berat
   try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch(e) { window.scrollTo(0, 0); }
 
-  // Render berat (grafik, ratusan baris) ditunda sampai frame berikutnya: animasi drawer tidak tersendat
+  // Render berat (grafik, ratusan baris) ditunda sampai frame berikutnya: animasi menu tidak tersendat
   const token = ++_navToken;
   requestAnimationFrame(() => setTimeout(() => {
     if(token !== _navToken) return;                       // pengguna sudah pindah lagi
@@ -3190,38 +3151,107 @@ function doExportJSON() {
   showToast('✓ ' + r.count + ' transaksi diexport (format Ollo)' + (r.skipped ? ' · ' + r.skipped + ' dilewati (tanggal tidak valid)' : ''));
 }
 
-async function renderChartToPng(type, labels, data, colors, title, w=600, h=400) {
-  return new Promise(resolve => {
-    const canvas = document.createElement('canvas');
-    canvas.width  = w;
-    canvas.height = h;
-    canvas.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
-    document.body.appendChild(canvas);
+// ─── EXPORT EXCEL: gambar grafik ───────────────────────────────────────────
+// Digambar 3x lebih besar dari ukuran tampilnya supaya tetap tajam saat di-zoom atau dicetak.
+const XL_FONT = 'Arial, sans-serif';
+const xlCatName = c => String(c || '').replace(/^[^\p{L}\p{N}]+/u, '') || 'Lainnya';
+const xlRp = n => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
+const xlPct = (v, tot) => { const p = tot > 0 ? v / tot * 100 : 0; return p > 0 && p < 1 ? '<1%' : Math.round(p) + '%'; };
 
-    const bgColors  = colors.map(c => '#' + c);
-    const cfg = {
-      type,
-      data: { labels, datasets:[{ data, backgroundColor: bgColors, borderWidth: 2, borderColor:'#ffffff', hoverOffset: 6 }] },
-      options: {
-        responsive: false,
-        animation:  false,
-        plugins: {
-          title:  { display:true, text: title, font:{size:14,weight:'bold'}, color:'#1a1a2e', padding:{bottom:12} },
-          legend: { position: type==='doughnut'?'right':'bottom', labels:{ font:{size:11}, padding:14, boxWidth:14 } }
-        },
-        ...(type==='doughnut' ? { cutout:'55%' } : {})
-      }
-    };
-    const ch = new Chart(canvas, cfg);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        const png = canvas.toDataURL('image/png');
-        ch.destroy();
-        document.body.removeChild(canvas);
-        resolve(png.split(',')[1]);
-      });
+function xlCard(w, h, title, draw) {
+  const S = 3, cv = document.createElement('canvas');
+  cv.width = w * S; cv.height = h * S;
+  const c = cv.getContext('2d');
+  c.scale(S, S);
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#e5e7eb'; c.lineWidth = 1; c.strokeRect(.5, .5, w - 1, h - 1);
+  c.textBaseline = 'middle';
+  const text = (s, x, y, o = {}) => {
+    c.font = (o.bold ? 'bold ' : '') + (o.size || 13) + 'px ' + XL_FONT;
+    c.fillStyle = o.color || '#1f2937'; c.textAlign = o.align || 'left';
+    s = String(s);
+    if (o.max && c.measureText(s).width > o.max) {
+      while (s.length > 1 && c.measureText(s + '…').width > o.max) s = s.slice(0, -1);
+      s += '…';
+    }
+    c.fillText(s, x, y);
+  };
+  text(title, 20, 26, { bold: true, size: 15, color: '#1a1a2e' });
+  draw(c, text);
+  return { base64: cv.toDataURL('image/png').split(',')[1], w, h };
+}
+
+// Donat pengeluaran + daftar kategori (nama, persen, nominal). Lebih dari 9 kategori: sisanya digabung.
+function xlDonut(cats, total, colorOf) {
+  let rows = cats.map(([cat, v], i) => ({ name: xlCatName(cat), v, color: colorOf(cat, i) }));
+  if (rows.length > 9) {
+    const rest = rows.slice(8);
+    rows = rows.slice(0, 8).concat({ name: rest.length + ' kategori lain', v: rest.reduce((s, r) => s + r.v, 0), color: '#9ca3af' });
+  }
+  const RH = 28, h = Math.max(270, 66 + rows.length * RH + 12), w = 620;
+  return xlCard(w, h, 'Pengeluaran per Kategori', (c, text) => {
+    const cx = 136, cy = 44 + (h - 44 - 12) / 2, R = 100, r = 64;
+    let a = -Math.PI / 2;
+    rows.forEach(o => {
+      const b = a + o.v / total * Math.PI * 2;
+      c.beginPath(); c.arc(cx, cy, R, a, b); c.arc(cx, cy, r, b, a, true); c.closePath();
+      c.fillStyle = o.color; c.fill();
+      if (rows.length > 1) { c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); }
+      a = b;
+    });
+    text('Total', cx, cy - 12, { align: 'center', size: 12, color: '#6b7280' });
+    text(xlRp(total), cx, cy + 8, { align: 'center', bold: true, size: total >= 1e9 ? 12 : 15, color: '#1a1a2e' });
+    const y0 = cy - (rows.length - 1) * RH / 2;
+    rows.forEach((o, i) => {
+      const y = y0 + i * RH;
+      if (i) { c.strokeStyle = '#f1f3f5'; c.lineWidth = 1; c.beginPath(); c.moveTo(270, y - RH / 2); c.lineTo(w - 20, y - RH / 2); c.stroke(); }
+      c.fillStyle = o.color; c.beginPath(); c.arc(278, y, 6, 0, Math.PI * 2); c.fill();
+      text(o.name, 294, y, { max: 150 });
+      text(xlPct(o.v, total), 488, y, { align: 'right', color: '#6b7280' });
+      text(xlRp(o.v), w - 20, y, { align: 'right', bold: true });
     });
   });
+}
+
+// Dua batang mendatar dengan skala yang sama, nominal ditulis di ujung batang
+function xlInOut(inc, exp) {
+  const w = 620, h = 172, max = Math.max(inc, exp, 1), X = 124, W = w - X - 150, sel = inc - exp;
+  return xlCard(w, h, 'Pemasukan dan Pengeluaran', (c, text) => {
+    [['Pemasukan', inc, '#16a34a'], ['Pengeluaran', exp, '#dc2626']].forEach(([lbl, v, color], i) => {
+      const y = 66 + i * 36, len = v > 0 ? Math.max(3, v / max * W) : 0, q = Math.min(4, len);
+      text(lbl, 20, y);
+      c.fillStyle = color; c.beginPath();
+      c.moveTo(X, y - 11); c.lineTo(X + len - q, y - 11); c.quadraticCurveTo(X + len, y - 11, X + len, y - 11 + q);
+      c.lineTo(X + len, y + 11 - q); c.quadraticCurveTo(X + len, y + 11, X + len - q, y + 11); c.lineTo(X, y + 11); c.closePath(); c.fill();
+      text(xlRp(v), X + len + 8, y, { bold: true });
+    });
+    c.strokeStyle = '#9ca3af'; c.lineWidth = 1; c.beginPath(); c.moveTo(X - .5, 50); c.lineTo(X - .5, 118); c.stroke();
+    text('Selisih', 20, 144, { color: '#6b7280' });
+    text(xlRp(sel), X, 144, { bold: true, color: sel >= 0 ? '#15803d' : '#dc2626' });
+  });
+}
+
+// Lebar teks & jumlah baris setelah dibungkus, untuk menghitung tinggi baris Excel
+// (tinggi ditulis langsung di file karena aplikasi Excel di HP tidak selalu menyesuaikannya sendiri).
+let _xlCtx = null;
+function xlTextW(s) {
+  if (!_xlCtx) { _xlCtx = document.createElement('canvas').getContext('2d'); }
+  _xlCtx.font = '13.333px ' + XL_FONT;            // = 10pt
+  return _xlCtx.measureText(s).width;
+}
+function xlLines(s, colChars) {
+  const max = (colChars * 7 - 16) * 0.95;         // dikurangi jarak tepi; sisakan sedikit: tiap versi Excel membungkus agak berbeda
+  let n = 0;
+  String(s || '').split('\n').forEach(par => {
+    let x = 0; n++;
+    par.split(/(?<=[\s-])/).forEach(word => {
+      const full = xlTextW(word), bare = xlTextW(word.trimEnd());
+      if (x && x + bare > max) { n++; x = 0; }
+      if (bare > max) { const extra = Math.ceil(bare / max) - 1; n += extra; x = bare - extra * max; }
+      else x += full;
+    });
+  });
+  return n;
 }
 
 async function doExportCSV() {
@@ -3237,32 +3267,10 @@ async function doExportCSV() {
   sorted.filter(t=>t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
   const cats = Object.entries(catMap).sort((a,b)=>b[1]-a[1]);
 
-  const CAT_COLORS_XL = CAT_HEX_XL;
   const FCOLS_XL = ['F87171','FB923C','FACC15','34D399','F472B6','38BDF8','6366F1','A78BFA','E879F9'];
+  const colorOf  = (cat, i) => '#' + (CAT_HEX_XL[cat] || FCOLS_XL[i % FCOLS_XL.length]);
 
-  showToast('⏳ Membuat grafik...');
   document.getElementById('csv-overlay').classList.remove('open');
-
-  let donutPng = null, barPng = null;
-
-  if(cats.length) {
-    const catLabels = cats.map(([c])=>c);
-    const catVals   = cats.map(([,v])=>v);
-    const catColors = cats.map(([c],i)=>CAT_COLORS_XL[c]||FCOLS_XL[i%FCOLS_XL.length]);
-
-    donutPng = await renderChartToPng(
-      'doughnut', catLabels, catVals, catColors,
-      'Pengeluaran per Kategori', 620, 380
-    );
-
-    barPng = await renderChartToPng(
-      'bar',
-      ['Pemasukan','Pengeluaran'],
-      [inc, exp],
-      ['34D399','F87171'],
-      'Ringkasan Keuangan', 460, 280
-    );
-  }
 
   showToast('⏳ Membuat Excel...');
 
@@ -3273,6 +3281,7 @@ async function doExportCSV() {
 
   const wsRekap = wb.addWorksheet('Rekap');
   wsRekap.views = [{ showGridLines: false }];
+  wsRekap.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   wsRekap.columns = [
     {key:'a',width:3},{key:'b',width:26},{key:'c',width:18},
     {key:'d',width:14},{key:'e',width:3}
@@ -3282,7 +3291,7 @@ async function doExportCSV() {
     cell.value = txt;
     cell.font  = {bold:true, color:{argb:fgArgb}, size:sz, name:'Arial'};
     cell.fill  = {type:'pattern', pattern:'solid', fgColor:{argb:bgArgb}};
-    cell.alignment = {horizontal:al, vertical:'middle'};
+    cell.alignment = {horizontal:al, vertical:'middle', indent: al==='center' ? 0 : 1};
   };
 
   wsRekap.mergeCells('B1:D1');
@@ -3292,6 +3301,7 @@ async function doExportCSV() {
   wsRekap.mergeCells('B2:D2');
   wsRekap.getCell('B2').value = `Digenerate: ${new Date().toLocaleString('id-ID')}`;
   wsRekap.getCell('B2').font  = {size:9, color:{argb:'FF6B7280'}, name:'Arial'};
+  wsRekap.getCell('B2').alignment = {horizontal:'left', vertical:'middle', indent:1};
   wsRekap.getRow(2).height = 18;
   wsRekap.getRow(3).height = 10;
 
@@ -3307,12 +3317,12 @@ async function doExportCSV() {
     wsRekap.getCell(`B${row}`).value = lbl;
     wsRekap.getCell(`B${row}`).font  = {size:10, bold:true, color:{argb:clr}, name:'Arial'};
     wsRekap.getCell(`B${row}`).fill  = {type:'pattern', pattern:'solid', fgColor:{argb:bg}};
-    wsRekap.getCell(`B${row}`).alignment = {horizontal:'left', vertical:'middle'};
+    wsRekap.getCell(`B${row}`).alignment = {horizontal:'left', vertical:'middle', indent:1};
     wsRekap.getCell(`D${row}`).value = val;
     wsRekap.getCell(`D${row}`).font  = {size:11, bold:true, color:{argb:clr}, name:'Arial'};
     wsRekap.getCell(`D${row}`).fill  = {type:'pattern', pattern:'solid', fgColor:{argb:bg}};
     wsRekap.getCell(`D${row}`).numFmt = i<3 ? '#,##0' : '0';
-    wsRekap.getCell(`D${row}`).alignment = {horizontal:'right', vertical:'middle'};
+    wsRekap.getCell(`D${row}`).alignment = {horizontal:'right', vertical:'middle', indent:1};
     wsRekap.getRow(row).height = 26;
   });
   wsRekap.getRow(8).height = 12;
@@ -3326,49 +3336,52 @@ async function doExportCSV() {
 
   cats.forEach(([cat,amt],i)=>{
     const row = 10+i;
-    const pct = exp>0?Math.round(amt/exp*100):0;
     const bg  = i%2===0?'FFF9FAFB':'FFFFFFFF';
     wsRekap.getCell(`B${row}`).value = cat;
     wsRekap.getCell(`B${row}`).font  = {size:10, name:'Arial'};
     wsRekap.getCell(`B${row}`).fill  = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
-    wsRekap.getCell(`B${row}`).alignment = {horizontal:'left',vertical:'middle'};
+    wsRekap.getCell(`B${row}`).alignment = {horizontal:'left',vertical:'middle',indent:1};
     wsRekap.getCell(`C${row}`).value = amt;
     wsRekap.getCell(`C${row}`).font  = {size:10,bold:true,color:{argb:'FFDC2626'},name:'Arial'};
     wsRekap.getCell(`C${row}`).fill  = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
     wsRekap.getCell(`C${row}`).numFmt = '#,##0';
-    wsRekap.getCell(`C${row}`).alignment = {horizontal:'right',vertical:'middle'};
-    wsRekap.getCell(`D${row}`).value = pct+'%';
+    wsRekap.getCell(`C${row}`).alignment = {horizontal:'right',vertical:'middle',indent:1};
+    wsRekap.getCell(`D${row}`).value = exp>0 ? amt/exp : 0;      // angka asli, bukan teks (tanpa segitiga hijau)
+    wsRekap.getCell(`D${row}`).numFmt = '0%';
     wsRekap.getCell(`D${row}`).font  = {size:10,name:'Arial'};
     wsRekap.getCell(`D${row}`).fill  = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
     wsRekap.getCell(`D${row}`).alignment = {horizontal:'center',vertical:'middle'};
     wsRekap.getRow(row).height = 20;
   });
 
-  if(donutPng) {
-    const donutId = wb.addImage({ base64: donutPng, extension:'png' });
-    wsRekap.addImage(donutId, {
-      tl: { col:5, row:0 },
-      br: { col:14, row:22 },
-      editAs: 'oneCell'
+  // Ukuran grafik ditentukan dalam piksel, bukan mengikuti sel, supaya bentuknya tidak pernah tertarik/lonjong
+  const charts = [];
+  if(cats.length)  charts.push(xlDonut(cats, exp, colorOf));
+  if(inc || exp)   charts.push(xlInOut(inc, exp));
+  let topPx = 0;
+  charts.forEach(ch => {
+    let row = 0, off = topPx;                          // cari baris tempat posisi (px) ini jatuh
+    for(;;) { const rh = (wsRekap.getRow(row+1).height || 15) * 4/3; if(off < rh) break; off -= rh; row++; }
+    const id = wb.addImage({ base64: ch.base64, extension:'png' });
+    wsRekap.addImage(id, {
+      tl: { nativeCol:5, nativeColOff:0, nativeRow:row, nativeRowOff:Math.round(off*9525) },
+      ext: { width:ch.w, height:ch.h }, editAs:'oneCell'
     });
-  }
-  if(barPng) {
-    const barId = wb.addImage({ base64: barPng, extension:'png' });
-    wsRekap.addImage(barId, {
-      tl: { col:5, row:23 },
-      br: { col:14, row:37 },
-      editAs: 'oneCell'
-    });
-  }
+    topPx += ch.h + 12;
+  });
 
   const wsTx = wb.addWorksheet('Transaksi');
-  wsTx.views = [{ showGridLines: false }];
+  wsTx.views = [{ showGridLines: false, state:'frozen', ySplit:1 }];   // judul kolom tetap terlihat saat digulir
+  wsTx.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' };
+  // Kolom Keterangan melebar mengikuti isi (38-60), selebihnya teks turun ke baris berikutnya
+  const descW = Math.min(60, Math.max(38, Math.ceil(Math.max(0, ...sorted.map(t => xlTextW(t.desc||''))) / 7) + 5));
+  const catW  = 30;
   wsTx.columns = [
     {header:'Tanggal',    key:'date', width:14},
     {header:'Waktu',      key:'time', width:9},
-    {header:'Tipe',       key:'tipe', width:14},
-    {header:'Keterangan', key:'desc', width:38},
-    {header:'Kategori',   key:'cat',  width:26},
+    {header:'Tipe',       key:'tipe', width:15},
+    {header:'Keterangan', key:'desc', width:descW},
+    {header:'Kategori',   key:'cat',  width:catW},
     {header:'Jumlah',     key:'amt',  width:18},
   ];
   wsTx.getRow(1).eachCell(cell => {
@@ -3388,11 +3401,12 @@ async function doExportCSV() {
       desc:t.desc||'', cat:t.cat||'',
       amt:Number(t.amount)||0
     });
-    row.height = 20;
+    const lines = Math.max(xlLines(t.desc, descW), xlLines(t.cat, catW));
+    row.height = Math.min(409, Math.max(20, lines*13.5 + 8));
     row.eachCell((cell,colNum) => {
       cell.fill      = {type:'pattern',pattern:'solid',fgColor:{argb:bg}};
       cell.font      = {size:10,name:'Arial',color:{argb:colNum===3||colNum===6?tClr:'FF1A1A1A'},bold:colNum===3||colNum===6};
-      cell.alignment = {horizontal:colNum===6?'right':colNum<=3?'center':'left',vertical:'middle'};
+      cell.alignment = {horizontal:colNum===6?'right':colNum<=3?'center':'left', vertical:'middle', wrapText:colNum===4||colNum===5, indent:colNum>3?1:0};
       if(colNum===6) cell.numFmt = '#,##0';
     });
   });
@@ -4170,10 +4184,7 @@ function applyScreenEarly() {
   if (!VALID_SCREENS.includes(name)) name = 'home';
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name)?.classList.add('active');
-  VALID_SCREENS.forEach(n => {
-    document.getElementById('snav-' + n)?.classList.toggle('active', n === name);
-    document.getElementById('mnav-' + n)?.classList.toggle('active', n === name);
-  });
+  markNav(name);
 }
 
 // Simpan isi form transaksi baru selagi modal terbuka
