@@ -5,6 +5,7 @@ import org.json.JSONObject;
 
 /** Satu transaksi. Tidak pernah diubah di tempat: mengedit berarti membuat objek baru dengan id yang sama. */
 final class Tx {
+    static final int DESC = 1000;           // batas huruf keterangan; sama dengan api/data.js dan app.js di situs
     final String id, desc, cat, icon, date, time, svc;
     final boolean income;
     final long amount;
@@ -15,7 +16,7 @@ final class Tx {
     Tx(String id, boolean income, String desc, String cat, String icon, long amount, String date, String time, int km, String svc) {
         this.id = clip(id, 64);
         this.income = income;
-        this.desc = clip(desc, 200);
+        this.desc = clip(desc, DESC);
         this.cat = clip(cat, 60);
         this.icon = clip(icon, 16);
         this.amount = amount;
@@ -58,6 +59,11 @@ final class Tx {
 
     boolean valid() { return id.length() > 0 && amount >= 0 && amount <= 10000000000000L && Fmt.valid(date); }
     long signed() { return income ? amount : -amount; }
+
+    /** Baris pertama keterangan, jadi judul di daftar. */
+    String title() { int i = desc.indexOf('\n'); return i < 0 ? desc : desc.substring(0, i).trim(); }
+    /** Baris sisanya disambung koma: "1. kartu 3, 2. kartu x". */
+    String items() { int i = desc.indexOf('\n'); return i < 0 ? "" : desc.substring(i + 1).trim().replaceAll("\\s*\\n\\s*", ", "); }
 
     boolean matches(String q) {
         return desc.toLowerCase().contains(q) || cat.toLowerCase().contains(q) || svc.toLowerCase().contains(q)

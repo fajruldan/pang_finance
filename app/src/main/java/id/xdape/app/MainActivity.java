@@ -28,7 +28,6 @@ public class MainActivity extends Activity implements Store.Listener {
     NavBar nav;
     private int pull;
     private static final ArrayList<Integer> past = new ArrayList<>();      // tab yang pernah dibuka, untuk tombol kembali
-    private long lastBack;
     private final Screen[] tabs = new Screen[5];
     private final ArrayList<Screen> subs = new ArrayList<>();
     private final ArrayList<Sheet> sheets = new ArrayList<>();
@@ -199,18 +198,27 @@ public class MainActivity extends Activity implements Store.Listener {
         v.animate().alpha(1).translationX(0).translationY(0).setDuration(240).setInterpolator(Ui.OUT).start();
         content.removeView(old);
     }
-    /** Tombol atau gerakan kembali: tutup lembar, lalu sub-halaman, lalu tab sebelumnya. Keluar hanya kalau ditekan dua kali di Beranda. */
+    /**
+     * Tombol atau gerakan kembali: tutup lembar, lalu sub-halaman, lalu tab sebelumnya, terakhir Beranda.
+     * Tidak pernah mengeluarkan pengguna dari aplikasi; hanya layar login yang boleh ditinggalkan.
+     */
     void goBack() {
-        if (cur == null || login != null) moveTaskToBack(true);
+        if (login != null) { if (Store.uid.length() == 0) moveTaskToBack(true); }
+        else if (cur == null) return;                        // masih memuat
         else if (back()) return;
         else if (!past.isEmpty()) go(past.remove(past.size() - 1));
         else if (lastTab != 0) go(0);
-        else if (System.currentTimeMillis() - lastBack < 2500) { lastBack = 0; moveTaskToBack(true); }
-        else { lastBack = System.currentTimeMillis(); toast("Tekan kembali sekali lagi untuk keluar"); }
     }
+    /** Cadangan untuk HP yang masih memakai jalur tombol kembali lama. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() { goBack(); }
     /** Tutup lembar teratas, atau kembali dari sub-halaman. false = tidak ada yang bisa ditutup. */
     boolean back() {
-        if (!sheets.isEmpty()) { close(sheets.get(sheets.size() - 1)); return true; }
+        if (!sheets.isEmpty()) {
+            Sheet s = sheets.get(sheets.size() - 1);
+            if (s.locked) toast("Tekan tombol X untuk menutup"); else close(s);
+            return true;
+        }
         if (subs.isEmpty()) return false;
         Form.hide(root);
         subs.remove(subs.size() - 1);
@@ -291,7 +299,8 @@ public class MainActivity extends Activity implements Store.Listener {
         TextView t = Ui.text(this, s, 14.5f, fg, 7);
         l.addView(t, new LinearLayout.LayoutParams(Ui.W, Ui.W));
         FrameLayout.LayoutParams lp = Ui.fl(Ui.W, Ui.W, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        lp.setMargins(Ui.dp(20), top + Ui.dp(12), Ui.dp(20), 0);
+        boolean form = !sheets.isEmpty() && sheets.get(sheets.size() - 1).locked;      // jangan menutupi tombol X
+        lp.setMargins(Ui.dp(20), top + Ui.dp(form ? 62 : 12), Ui.dp(20), 0);
         root.addView(l, lp);
         toast = l;
         l.setTranslationY(-Ui.dp(70));

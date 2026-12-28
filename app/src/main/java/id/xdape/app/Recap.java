@@ -27,6 +27,17 @@ final class Recap extends Screen.Page {
         return Fmt.day(s[0]) + " " + Fmt.BLN[Fmt.month(s[0])] + " – " + Fmt.tgl(s[1]);
     }
 
+    /** Tekan nama periode: daftar bulan, tahun, atau minggu muncul dari bawah, mundur sampai catatan pertama. */
+    private void pick() {
+        String t = Fmt.today(), old = t;
+        for (Tx x : Store.txs) if (x.date.compareTo(old) < 0) old = x.date;
+        int years = Fmt.year(t) - Fmt.year(old), n = mode == 2 ? years : mode == 1 ? years * 12 + Fmt.month(t) - Fmt.month(old) : (int) (Fmt.epoch(t) - Fmt.epoch(old)) / 7;
+        n = Math.max(-off, Math.min(mode == 0 ? 52 : 240, Math.max(mode == 2 ? 2 : 11, n)));
+        String[] o = new String[n + 1];
+        for (int i = 0; i <= n; i++) o[i] = name(span(-i));
+        Sheet.choose(a, mode == 2 ? "Pilih tahun" : mode == 1 ? "Pilih bulan" : "Pilih 7 hari", o, -off, i -> { off = -i; first = true; refresh(); });
+    }
+
     @Override void fill() {
         body.addView(header("Rekap", null));
         LinearLayout c = Ui.row(a);
@@ -41,7 +52,16 @@ final class Recap extends Screen.Page {
         LinearLayout m = Ui.row(a);
         m.setBackground(Ui.box(Ui.surface, 17));
         Ui.add(m, Ui.iconBtn(a, "back", Ui.text, "Sebelumnya", () -> { off--; first = true; refresh(); }), 48, 48, 0, 0, 0, 0, 0);
-        Ui.grow(m, Ui.center(Ui.text(a, name(s), 15.5f, Ui.text, 7)), 0);
+        LinearLayout now = Ui.row(a);
+        now.setGravity(android.view.Gravity.CENTER);
+        now.setBackground(Ui.tap(0, 14));
+        now.addView(Ui.text(a, name(s), 15.5f, Ui.text, 7));
+        android.widget.ImageView dn = Ui.icon(a, "chevron-right", Ui.sub, 16);
+        dn.setRotation(90);
+        Ui.add(now, dn, 16, 16, 0, 6, 0, 0, 0);
+        now.setContentDescription("Pilih periode, sekarang " + name(s));
+        Ui.press(now, this::pick);
+        Ui.add(m, now, 0, 48, 1, 0, 0, 0, 0);
         View nx = Ui.iconBtn(a, "chevron-right", off < 0 ? Ui.text : Ui.line, "Berikutnya", () -> { if (off < 0) { off++; first = true; refresh(); } });
         Ui.add(m, nx, 48, 48, 0, 0, 0, 0, 0);
         Ui.add(body, m, 10);
@@ -109,14 +129,20 @@ final class Recap extends Screen.Page {
 
         // ── tren ──
         LinearLayout t = card(10);
-        t.addView(Ui.text(a, mode == 2 ? "Tren per bulan" : "Tren harian", 16.5f, Ui.text, 8));
+        t.addView(Ui.text(a, mode == 2 ? "Tren per bulan — " + s[0].substring(0, 4) : mode == 1 ? "Tren harian — " + Fmt.BULAN[Fmt.month(s[0])] : "Tren harian", 16.5f, Ui.text, 8));
         int cnt = mode == 2 ? 12 : (int) (Fmt.epoch(s[1]) - Fmt.epoch(s[0])) + 1;
         long[] ti = new long[cnt], to = new long[cnt];
         long z = Fmt.epoch(s[0]);
         for (Tx x : l) { int i = mode == 2 ? Fmt.month(x.date) - 1 : (int) (Fmt.epoch(x.date) - z); if (x.income) ti[i] += x.amount; else to[i] += x.amount; }
         Charts.Lines g = new Charts.Lines(a);
-        Ui.add(t, g, Ui.M, 170, 0, 0, 16, 0, 0);
-        g.set(ti, to, mode == 2 ? "Jan" : Fmt.day(s[0]) + " " + Fmt.BLN[Fmt.month(s[0])], mode == 2 ? "Des" : Fmt.day(s[1]) + " " + Fmt.BLN[Fmt.month(s[1])], first);
+        Ui.add(t, g, Ui.M, 250, 0, 0, 14, 0, 0);
+        String[] lab = new String[cnt], full = new String[cnt];
+        for (int i = 0; i < cnt; i++) {
+            String d1 = mode == 2 ? "" : Fmt.fromEpoch(z + i);
+            lab[i] = mode == 2 ? Fmt.BLN[i + 1] : Fmt.HR[Fmt.dow(d1)] + "/" + Fmt.day(d1);
+            full[i] = mode == 2 ? Fmt.BULAN[i + 1] + " " + s[0].substring(0, 4) : Fmt.HARI[Fmt.dow(d1)] + ", " + Fmt.tgl(d1);
+        }
+        g.set(ti, to, lab, full, first);
 
         TextView ex = Ui.btn(a, "Buat laporan PDF atau Excel", false, () -> a.openSub(new DataPage(a)));
         Ui.add(body, ex, 12);

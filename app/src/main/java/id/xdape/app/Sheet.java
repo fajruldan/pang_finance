@@ -17,6 +17,8 @@ class Sheet extends FrameLayout {
     private final View scrim;
     private final boolean full;
     boolean closing;
+    boolean locked;                    // hanya bisa ditutup lewat tombol X
+    private final android.widget.ImageView shut;
     Runnable onClose;
 
     Sheet(MainActivity a, String title, boolean full) {
@@ -40,7 +42,8 @@ class Sheet extends FrameLayout {
         LinearLayout head = Ui.row(a);
         Ui.pad(head, 20, full ? 10 : 18, 10, 6);
         Ui.grow(head, Ui.text(a, title, 20, Ui.text, 8), 0);
-        Ui.add(head, Ui.iconBtn(a, "x", Ui.sub, "Tutup", a::back), 44, 44, 0, 8, 0, 0, 0);
+        shut = Ui.iconBtn(a, "x", Ui.sub, "Tutup", () -> a.close(this));
+        Ui.add(head, shut, 44, 44, 0, 8, 0, 0, 0);
         panel.addView(head);
         scroll = new ScrollView(a);
         scroll.setVerticalScrollBarEnabled(false);
@@ -52,6 +55,12 @@ class Sheet extends FrameLayout {
         Ui.pad(foot, 20, 8, 20, 16);
         foot.setVisibility(GONE);
         panel.addView(foot);
+    }
+    /** Gerakan kembali tidak menutup lembar ini, supaya isian tidak hilang; tombol X dibuat merah tebal. */
+    void lock() {
+        locked = true;
+        shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(27), 3.4f));
+        shut.setBackground(Ui.tap(Ui.redBg, 15));
     }
     void footer(View v) { foot.setVisibility(VISIBLE); foot.addView(v, new LinearLayout.LayoutParams(Ui.M, Ui.W)); }
 

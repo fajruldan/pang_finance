@@ -9,7 +9,7 @@ import android.widget.TextView;
 
 /** Satu baris transaksi; dipakai ulang oleh daftar Riwayat. */
 final class TxRow extends LinearLayout {
-    private final TextView ic, name, sub, amt;
+    private final TextView ic, name, items, sub, amt;
     private final ImageView wait;
     TxRow(Context c) {
         super(c);
@@ -21,7 +21,9 @@ final class TxRow extends LinearLayout {
         LinearLayout m = Ui.col(c);
         name = Ui.one(Ui.text(c, "", 15, Ui.text, 7));
         sub = Ui.one(Ui.text(c, "", 12.5f, Ui.muted, 5));
+        items = Ui.one(Ui.text(c, "", 13, Ui.sub, 5));
         m.addView(name);
+        Ui.add(m, items, 4);
         Ui.add(m, sub, 5);
         Ui.grow(this, m, 0);
         amt = Ui.text(c, "", 14.5f, Ui.text, 7);
@@ -33,7 +35,10 @@ final class TxRow extends LinearLayout {
     void bind(Tx t, boolean date) {
         ic.setText(t.icon.length() > 0 ? t.icon : Cats.icon(t.cat));
         ic.setBackground(Ui.box(Ui.alpha(Cats.color(t.cat), Ui.dark ? .22f : .20f), 15));
-        name.setText(t.desc.length() > 0 ? t.desc : "Tanpa keterangan");
+        name.setText(t.title().length() > 0 ? t.title() : "Tanpa keterangan");
+        String more = t.items();
+        items.setText(more);
+        items.setVisibility(more.length() > 0 ? VISIBLE : GONE);
         String s = Cats.name(t.cat);
         if (t.svc.length() > 0) s = t.svc + (t.km > 0 ? ", " + Fmt.num(t.km) + " km" : "");
         sub.setText(date ? Fmt.hariPendek(t.date) + " · " + s : (t.time.length() > 0 ? t.time + " · " : "") + s);

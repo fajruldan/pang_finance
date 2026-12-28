@@ -64,7 +64,7 @@ function cleanTx(t) {
   const km = Math.round(Number(t.km));
   const time = /^\d{2}:\d{2}/.test(String(t.time || '')) ? String(t.time).slice(0, 5) : null;
   return {
-    id, type: t.type, descr: str(t.desc, 200), cat: str(t.cat, 60), icon: str(t.icon, 16),
+    id, type: t.type, descr: str(t.desc, 1000), cat: str(t.cat, 60), icon: str(t.icon, 16),
     amount, tx_date: t.date, tx_time: time,
     km: isFinite(km) && km > 0 && km <= 9999999 ? km : null,
     svc: str(t.svc, 40) || null

@@ -612,7 +612,7 @@ function dbPayload(t) {      // bentuk tetap yang dikirim/diterima server (tanpa
   const km = Math.round(Number(t.km));
   return {
     id: _dbClean(t.id, 64), type: t.type === 'income' ? 'income' : 'expense',
-    desc: _dbClean(t.desc, 200), cat: _dbClean(t.cat, 60), icon: _dbClean(t.icon, 16),
+    desc: _dbClean(t.desc, 1000), cat: _dbClean(t.cat, 60), icon: _dbClean(t.icon, 16),
     amount: Math.round(Number(t.amount) || 0), date: String(t.date || ''),
     time: /^\d{2}:\d{2}/.test(String(t.time || '')) ? String(t.time).slice(0, 5) : '',
     km: km > 0 && km <= 9999999 ? km : 0, svc: _dbClean(t.svc, 40)

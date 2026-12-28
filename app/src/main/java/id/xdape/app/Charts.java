@@ -126,62 +126,136 @@ final class Charts {
         }
     }
 
-    /** Garis pengeluaran (terisi) dan pemasukan sepanjang rentang. */
+    /** Tren pengeluaran dan pemasukan seperti di situs: skala nominal, label hari, titik tiap hari. Sentuh atau geser untuk melihat rinciannya. */
     static final class Lines extends View {
-        long[] in = {}, out = {}; String left = "", right = "";
-        private float t = 1;
+        private long[] in = {}, out = {};
+        private String[] lab = {}, full = {};
+        private float t = 1, dx, dy;
+        private int sel = -1;
+        private boolean drag;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path q = new Path();
+        private final RectF r = new RectF();
         Lines(Context c) { super(c); }
-        void set(long[] i, long[] o, String l, String r, boolean anim) {
-            in = i; out = o; left = l; right = r;
+        /** lab = label sumbu bawah, full = judul kotak rincian. */
+        void set(long[] in, long[] out, String[] lab, String[] full, boolean anim) {
+            this.in = in; this.out = out; this.lab = lab; this.full = full; sel = -1;
+            setContentDescription("Grafik tren pengeluaran dan pemasukan");
             if (anim) run(this, f -> t = f, 700); else { t = 1; invalidate(); }
+        }
+        private float left, right, top, base;
+
+        /** Jarak garis skala yang enak dibaca (1, 2, 2,5, 5 kali kelipatan sepuluh), paling banyak lima garis. */
+        static long step(long max) {
+            long p = 1;
+            while (p * 50 < max) p *= 10;
+            for (long k : new long[]{10, 20, 25, 50}) if ((k != 25 || p >= 10000) && p * k * 5 >= max * 10) return Math.max(1, p * k / 10);
+            return p * 10;
         }
         @Override protected void onDraw(Canvas c) {
             int n = in.length;
             if (n < 2) return;
-            float top = Ui.dp(8), base = getHeight() - Ui.dp(24), h = base - top;
             long max = 1;
             for (int i = 0; i < n; i++) max = Math.max(max, Math.max(in[i], out[i]));
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Ui.dp(1));
-            p.setColor(Ui.line);
-            for (int i = 0; i < 3; i++) c.drawLine(0, top + h * i / 2, getWidth(), top + h * i / 2, p);
-            c.save();
-            c.clipRect(0, 0, getWidth() * t, getHeight());
-            line(c, in, max, base, h, Ui.green, false);
-            line(c, out, max, base, h, Ui.red, true);
-            c.restore();
-            p.setStyle(Paint.Style.FILL);
+            long st = step(max), lines = (max + st - 1) / st, peak = st * lines;
             p.setTypeface(Ui.font(5));
-            p.setTextSize(Ui.dp(11.5f));
-            p.setColor(Ui.muted);
+            p.setTextSize(Ui.dp(12));
+            // keterangan warna di tengah atas
+            String a = "Pengeluaran", b = "Pemasukan";
+            float dot = Ui.dp(10), gap = Ui.dp(6), wa = p.measureText(a), wb = p.measureText(b), x = (getWidth() - wa - wb - 2 * (dot + gap) - Ui.dp(18)) / 2;
             p.setTextAlign(Paint.Align.LEFT);
-            c.drawText(left, 0, getHeight() - Ui.dp(5), p);
-            c.drawText(Fmt.shortRp(max), Ui.dp(2), top + Ui.dp(13), p);
+            for (int k = 0; k < 2; k++) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(k == 0 ? Ui.red : Ui.green);
+                r.set(x, Ui.dp(3), x + dot, Ui.dp(3) + dot);
+                c.drawRoundRect(r, Ui.dp(3), Ui.dp(3), p);
+                p.setColor(Ui.sub);
+                c.drawText(k == 0 ? a : b, x + dot + gap, Ui.dp(12.5f), p);
+                x += dot + gap + wa + Ui.dp(18);
+            }
+            // skala nominal
+            p.setTextSize(Ui.dp(11));
+            float wide = 0;
+            for (long k = 0; k <= lines; k++) wide = Math.max(wide, p.measureText(Fmt.shortRp(st * k)));
+            left = wide + Ui.dp(12); right = getWidth() - Ui.dp(6); top = Ui.dp(32); base = getHeight() - Ui.dp(24);
+            float h = base - top;
             p.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(right, getWidth(), getHeight() - Ui.dp(5), p);
+            for (long k = 0; k <= lines; k++) {
+                float y = base - h * k / lines;
+                p.setColor(Ui.line);
+                p.setStrokeWidth(Ui.dp(1));
+                c.drawLine(left - Ui.dp(4), y, right, y, p);
+                p.setColor(Ui.muted);
+                c.drawText(Fmt.shortRp(st * k), wide, y + Ui.dp(4), p);
+            }
+            // label hari atau bulan, dilewati beberapa kalau tidak muat
+            float each = (right - left) / (n - 1), lw = 0;
+            for (String s : lab) lw = Math.max(lw, p.measureText(s));
+            int skip = Math.max(1, (int) Math.ceil((lw + Ui.dp(8)) / each));
+            p.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < n; i += skip) c.drawText(lab[i], Math.min(getWidth() - p.measureText(lab[i]) / 2, left + each * i), getHeight() - Ui.dp(5), p);
+            if (sel >= 0) {
+                p.setColor(Ui.muted);
+                p.setStrokeWidth(Ui.dp(1));
+                c.drawLine(left + each * sel, top, left + each * sel, base, p);
+            }
+            c.save();
+            c.clipRect(0, 0, t >= 1 ? getWidth() : left + (right - left) * t, getHeight());
+            line(c, in, peak, h, each, Ui.green, .06f);
+            line(c, out, peak, h, each, Ui.red, .09f);
+            c.restore();
+            if (sel >= 0) tip(c, left + each * sel);
         }
-        private void line(Canvas c, long[] v, long max, float base, float h, int color, boolean fill) {
+        private void line(Canvas c, long[] v, long max, float h, float each, int color, float shade) {
             int n = v.length;
-            float dx = getWidth() / (float) (n - 1);
             q.reset();
             for (int i = 0; i < n; i++) {
-                float x = dx * i, y = base - h * v[i] / max;
+                float x = left + each * i, y = base - h * v[i] / max;
                 if (i == 0) q.moveTo(x, y);
-                else { float py = base - h * v[i - 1] / max, m = dx / 2; q.cubicTo(x - m, py, x - m, y, x, y); }
+                else { float py = base - h * v[i - 1] / max, m = each / 2; q.cubicTo(x - m, py, x - m, y, x, y); }
             }
             p.setColor(color);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(Ui.dp(2.2f));
+            p.setStrokeWidth(Ui.dp(2));
             p.setStrokeCap(Paint.Cap.ROUND);
             c.drawPath(q, p);
-            if (fill) {
-                q.lineTo(getWidth(), base); q.lineTo(0, base); q.close();
-                p.setStyle(Paint.Style.FILL);
-                p.setColor(Ui.alpha(color, .10f));
-                c.drawPath(q, p);
+            q.lineTo(right, base); q.lineTo(left, base); q.close();
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.alpha(color, shade));
+            c.drawPath(q, p);
+            p.setColor(color);
+            for (int i = 0; i < n; i++) c.drawCircle(left + each * i, base - h * v[i] / max, Ui.dp(i == sel ? 4.5f : n > 14 ? 2 : 3), p);
+        }
+        /** Kotak rincian untuk hari yang disentuh. */
+        private void tip(Canvas c, float at) {
+            String o = "Keluar " + Fmt.rp(out[sel]), i = "Masuk " + Fmt.rp(in[sel]);
+            p.setTypeface(Ui.font(7));
+            p.setTextSize(Ui.dp(12.5f));
+            float w = Math.max(p.measureText(full[sel]), Math.max(p.measureText(o), p.measureText(i))) + Ui.dp(24), x = at + Ui.dp(10);
+            if (x + w > getWidth()) x = Math.max(0, at - Ui.dp(10) - w);
+            r.set(x, top, x + w, top + Ui.dp(66));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Ui.raised);
+            c.drawRoundRect(r, Ui.dp(12), Ui.dp(12), p);
+            p.setTextAlign(Paint.Align.LEFT);
+            p.setColor(Ui.text); c.drawText(full[sel], x + Ui.dp(12), top + Ui.dp(20), p);
+            p.setColor(Ui.red); c.drawText(o, x + Ui.dp(12), top + Ui.dp(38), p);
+            p.setColor(Ui.green); c.drawText(i, x + Ui.dp(12), top + Ui.dp(55), p);
+        }
+        @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+            int a = e.getActionMasked();
+            if (in.length < 2) return false;
+            if (a == android.view.MotionEvent.ACTION_DOWN) { dx = e.getX(); dy = e.getY(); drag = false; return true; }
+            if (a == android.view.MotionEvent.ACTION_MOVE && !drag && Math.abs(e.getX() - dx) > Ui.dp(8) && Math.abs(e.getX() - dx) > Math.abs(e.getY() - dy)) {
+                drag = true;                                  // geser mendatar: baca grafik; geser tegak: halaman tetap bergulir
+                getParent().requestDisallowInterceptTouchEvent(true);
             }
+            if (drag && a == android.view.MotionEvent.ACTION_MOVE || !drag && a == android.view.MotionEvent.ACTION_UP) {
+                int k = Math.max(0, Math.min(in.length - 1, Math.round((e.getX() - left) / (right - left) * (in.length - 1))));
+                sel = !drag && k == sel ? -1 : k;
+                invalidate();
+            }
+            return true;
         }
     }
 

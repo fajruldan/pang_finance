@@ -44,6 +44,7 @@ final class TxForm {
         svc = v != null ? v.svc : "";
         picked = v != null;
         s = new Sheet(a, old != null ? "Ubah transaksi" : fill != null ? "Hasil scan" : "Catat transaksi", true);
+        s.lock();
         s.body.addView(new Form.Two(a, "Uang keluar", "Uang masuk", income, () -> { income = !income; cat = ""; svc = ""; picked = false; guess(); chips(); extra(); tint(); }), new LinearLayout.LayoutParams(Ui.M, Ui.W));
 
         LinearLayout big = Ui.row(a);
@@ -61,9 +62,12 @@ final class TxForm {
         big.setOnClickListener(x -> Form.keyboard(amt));
         Ui.add(s.body, big, 10);
 
-        desc = Form.input(a, "Untuk apa? Contoh: makan siang", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 200);
+        desc = Form.input(a, "Untuk apa? Contoh: makan siang", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, Tx.DESC);
+        Ui.pad(desc, 16, 15, 16, 15);
+        desc.setLineSpacing(0, 1.25f);
         if (v != null) desc.setText(v.desc);
         Ui.add(s.body, desc, 4);
+        Nomor.on(desc);
         Form.watch(desc, () -> { if (guess()) { chips(); extra(); } });
 
         Form.label(s.body, "Kategori");
@@ -79,7 +83,7 @@ final class TxForm {
 
         LinearLayout f = Ui.row(a);
         if (old != null) {
-            android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus transaksi", () -> Sheet.confirm(a, "Hapus transaksi?", old.desc + ", " + Fmt.rp(old.amount) + ". Tindakan ini juga menghapusnya dari database.", "Hapus", true, 0, () -> {
+            android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus transaksi", () -> Sheet.confirm(a, "Hapus transaksi?", old.title() + ", " + Fmt.rp(old.amount) + ". Tindakan ini juga menghapusnya dari database.", "Hapus", true, 0, () -> {
                 a.close(s); Store.remove(old); a.toast("Transaksi dihapus"); }));
             del.setBackground(Ui.tap(Ui.redBg, 17));
             Ui.add(f, del, 54, 54, 0, 0, 0, 10, 0);

@@ -196,7 +196,9 @@ final class Report {
             Tx t = l.get(i);
             font(9.5f, INK, false);
             String d = plain(t.desc), e = plain(t.svc);
-            List<String> desc = doc.wrap(d.length() > 0 ? d : "Tanpa keterangan", 138);
+            List<String> desc = new ArrayList<>();
+            for (String p : t.desc.split("\n")) if (plain(p).length() > 0) desc.addAll(doc.wrap(plain(p), 138));
+            if (desc.isEmpty() || desc.size() > 40) desc = doc.wrap(d.length() > 0 ? d : "Tanpa keterangan", 138);   // terlalu panjang untuk satu halaman: disambung
             if (t.km > 0) e += (e.length() > 0 ? "  \u00b7  " : "") + Fmt.num(t.km) + " km";
             font(8.5f, INK, false);
             List<String> cat = doc.wrap(cat(t), 70);
