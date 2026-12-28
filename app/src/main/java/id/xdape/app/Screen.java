@@ -53,7 +53,7 @@ abstract class Screen {
             refresh();
             return s;
         }
-        @Override void room(int bottom) { if (body != null) body.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(sub() ? 104 : 176) + bottom); }
+        @Override void room(int bottom) { if (body != null) body.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(104) + bottom); }
         @Override void refresh() {
             if (body == null) return;
             body.removeAllViews();

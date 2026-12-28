@@ -26,7 +26,6 @@ public class MainActivity extends Activity implements Store.Listener {
 
     FrameLayout root, content;
     NavBar nav;
-    private View fab;                                  // tombol tambah, melayang sendiri di kanan bawah
     private int pull;
     private final Screen[] tabs = new Screen[5];
     private final ArrayList<Screen> subs = new ArrayList<>();
@@ -76,10 +75,6 @@ public class MainActivity extends Activity implements Store.Listener {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) nav.getLayoutParams();
             lp.setMargins(left + Ui.dp(16), 0, right + Ui.dp(16), bottom > 0 ? bottom + Ui.dp(6) : Ui.dp(14));
             nav.setLayoutParams(lp);
-            FrameLayout.LayoutParams fp = (FrameLayout.LayoutParams) fab.getLayoutParams();
-            fp.setMargins(0, 0, right + Ui.dp(18), lp.bottomMargin + Ui.dp(NavBar.TALL + 14));
-            fab.setLayoutParams(fp);
-            showFab();
             nav.setVisibility(keyboard ? View.GONE : View.VISIBLE);       // tidak menutupi hasil pencarian saat mengetik
         }
         if (cur != null) cur.room(keyboard ? 0 : bottom);
@@ -138,17 +133,10 @@ public class MainActivity extends Activity implements Store.Listener {
     private void startApp() {
         content = new FrameLayout(this);
         root.addView(content, 0, Ui.fl(Ui.M, Ui.M, 0));
-        nav = new NavBar(this, this::showTab);
+        nav = new NavBar(this, i -> { if (i == NavBar.ADD) openForm(null, false); else showTab(i); });
         FrameLayout.LayoutParams lp = Ui.fl(Ui.M, 68, Gravity.BOTTOM);
         lp.setMargins(Ui.dp(16), 0, Ui.dp(16), Ui.dp(14));
         root.addView(nav, 1, lp);
-        fab = Ui.icon(this, "plus", Ui.INK, 27);
-        fab.setBackground(Ui.tap(Ui.NOTE, 20));
-        fab.setElevation(Ui.dp(8));
-        fab.setContentDescription("Catat transaksi");
-        Ui.press(fab, () -> openForm(null, false));
-        root.addView(fab, 2, Ui.fl(58, 58, Gravity.BOTTOM | Gravity.END));
-        nav.fab = fab;
         fitEdges();
         tabs[0] = new Home(this); tabs[1] = new History(this); tabs[3] = new Recap(this); tabs[4] = new More(this);
         for (Screen s : tabs) if (s != null) s.view = null;
@@ -161,9 +149,6 @@ public class MainActivity extends Activity implements Store.Listener {
             Reminder.schedule(this);
         });
     }
-
-    /** Tombol tambah tampil di empat halaman utama; sub-halaman punya tombol tambahnya sendiri. */
-    private void showFab() { fab.setVisibility(keyboard || !subs.isEmpty() ? View.GONE : View.VISIBLE); }
 
     /** Dipanggil halaman saat digulir. Ke bawah: tulisan menu disembunyikan. Ke atas atau di puncak: muncul lagi. */
     void scrolled(int dy, boolean top) {
@@ -189,7 +174,6 @@ public class MainActivity extends Activity implements Store.Listener {
         final View old = cur == null ? null : cur.view;
         nav.mini(false);
         pull = 0;
-        showFab();
         cur = s;
         if (s.view == null) s.view = s.build(); else s.refresh();
         s.room(keyboard ? 0 : bottom);

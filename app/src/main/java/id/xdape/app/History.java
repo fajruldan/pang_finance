@@ -129,7 +129,7 @@ final class History extends Screen {
         if (!search.getText().toString().trim().equals(query)) search.setText(query);
         rebuild();
     }
-    @Override void room(int bottom) { if (list != null) list.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(176) + bottom); }
+    @Override void room(int bottom) { if (list != null) list.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(104) + bottom); }
     @Override void sync() { ad.notifyDataSetChanged(); }
 
     private void rebuild() {
