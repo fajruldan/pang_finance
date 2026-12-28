@@ -19,6 +19,10 @@ final class History extends Screen {
     static String ym = Fmt.today().substring(0, 7);      // "" = semua waktu
     static int kind;                                      // 0 semua, 1 masuk, 2 keluar, 3 belum terkirim
     static String query = "";
+    private String day = "";                               // tanggal yang disentuh di kalender
+    private boolean cal;
+    private TextView[] mode = new TextView[2];
+    private FrameLayout find;
 
     private final ArrayList<Object> rows = new ArrayList<>();
     private LinearLayout top, chips;
@@ -30,13 +34,25 @@ final class History extends Screen {
     private final Ad ad = new Ad();
     History(MainActivity a) { super(a, 1); }
 
-    static void only(String q, String month) { query = q; ym = month; kind = 0; }
+    static void only(String q, String month) { query = q; ym = month; kind = 0; Store.setFlag("kalender", false); }
 
     @Override View build() {
         LinearLayout p = Ui.col(a);
         top = Ui.col(a);
         Ui.pad(top, 18, 10, 18, 6);
-        LinearLayout h = header("Riwayat", null);
+        cal = Store.flag("kalender");
+        LinearLayout sw = Ui.row(a);
+        sw.setBackground(Ui.box(Ui.raised, 15));
+        Ui.pad(sw, 3, 3, 3, 3);
+        String[] nm = {"Daftar", "Kalender"};
+        for (int i = 0; i < 2; i++) {
+            final boolean k = i == 1;
+            mode[i] = Ui.center(Ui.fit(a, nm[i], 13, Ui.sub, 7));
+            Ui.pad(mode[i], 12, 0, 12, 0);
+            Ui.press(mode[i], () -> { Store.setFlag("kalender", k); day = ""; rebuild(); list.setSelection(0); });
+            Ui.add(sw, mode[i], Ui.W, 36, 0, 0, 0, 0, 0);
+        }
+        LinearLayout h = header("Riwayat", sw);
         top.addView(h);
         LinearLayout m = Ui.row(a);
         m.setBackground(Ui.box(Ui.surface, 17));
@@ -47,7 +63,7 @@ final class History extends Screen {
         Ui.grow(m, month, 0);
         Ui.add(m, Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> step(1)), 48, 48, 0, 0, 0, 0, 0);
         Ui.add(top, m, 8);
-        FrameLayout f = new FrameLayout(a);
+        FrameLayout f = find = new FrameLayout(a);
         search = Form.input(a, "Cari catatan atau kategori", InputType.TYPE_CLASS_TEXT, 60);
         Ui.size(search, 15);
         search.setMinHeight(Ui.dp(48));
@@ -81,6 +97,7 @@ final class History extends Screen {
     }
     private void step(int n) {
         ym = ym.length() == 0 ? Fmt.today().substring(0, 7) : Fmt.ymPlus(ym, n);
+        day = "";
         rebuild();
         list.setSelection(0);
     }
@@ -89,10 +106,10 @@ final class History extends Screen {
         s.add(Fmt.today().substring(0, 7));
         for (Tx t : Store.txs) s.add(t.date.substring(0, 7));
         final ArrayList<String> k = new ArrayList<>(s);
-        k.add(0, "");
+        if (!cal) k.add(0, "");
         String[] o = new String[k.size()];
-        for (int i = 0; i < o.length; i++) o[i] = i == 0 ? "Semua waktu" : Fmt.ymLabel(k.get(i));
-        Sheet.choose(a, "Pilih bulan", o, k.indexOf(ym), i -> { ym = k.get(i); rebuild(); list.setSelection(0); });
+        for (int i = 0; i < o.length; i++) o[i] = k.get(i).length() == 0 ? "Semua waktu" : Fmt.ymLabel(k.get(i));
+        Sheet.choose(a, "Pilih bulan", o, k.indexOf(ym), i -> { ym = k.get(i); day = ""; rebuild(); list.setSelection(0); });
     }
     @Override void refresh() {
         if (list == null) return;
@@ -103,17 +120,24 @@ final class History extends Screen {
     @Override void sync() { ad.notifyDataSetChanged(); }
 
     private void rebuild() {
+        cal = Store.flag("kalender");
+        if (cal && ym.length() == 0) ym = Fmt.today().substring(0, 7);
+        if (cal && kind == 3) kind = 0;
+        for (int i = 0; i < 2; i++) { boolean on = cal == (i == 1); mode[i].setBackground(on ? Ui.box(Ui.NOTE, 12) : Ui.none()); mode[i].setTextColor(on ? Ui.INK : Ui.sub); }
+        find.setVisibility(cal ? View.GONE : View.VISIBLE);
         month.setText(ym.length() == 0 ? "Semua waktu" : Fmt.ymLabel(ym));
         boolean stuck = Store.pending() > 0 && Store.syncError.length() > 0;
         if (!stuck && kind == 3) kind = 0;
         chips.removeAllViews();
         String[] n = {"Semua", "Masuk", "Keluar", "Belum terkirim"};
-        for (int i = 0; i < (stuck ? 4 : 3); i++) {
+        for (int i = 0; i < (stuck && !cal ? 4 : 3); i++) {
             final int k = i;
             Ui.add(chips, Ui.chip(a, n[i], kind == i, () -> { kind = k; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, i == 0 ? 0 : 8, 0, 0, 0);
         }
         rows.clear();
-        String q = query.toLowerCase();
+        String q = cal ? "" : query.toLowerCase();
+        Month mo = cal ? new Month() : null;
+        if (cal) rows.add(mo);
         long in = 0, out = 0;
         int cnt = 0;
         Day d = null;
@@ -121,17 +145,20 @@ final class History extends Screen {
             if (kind == 1 && !t.income || kind == 2 && t.income || kind == 3 && t.synced) continue;
             if (kind != 3 && ym.length() > 0 && !t.date.startsWith(ym)) continue;       // yang belum terkirim tampil dari bulan mana pun
             if (q.length() > 0 && !t.matches(q)) continue;
+            if (cal) { if (t.income) mo.in[Fmt.day(t.date)] += t.amount; else mo.out[Fmt.day(t.date)] += t.amount; }
+            cnt++;
+            if (t.income) in += t.amount; else out += t.amount;
+            if (cal && day.length() > 0 && !t.date.equals(day)) continue;
             if (d == null || !d.date.equals(t.date)) { d = new Day(t.date); rows.add(d); }
             d.net += t.signed();
             rows.add(t);
-            cnt++;
-            if (t.income) in += t.amount; else out += t.amount;
         }
+        if (cal && rows.size() == 1) rows.add(day.length() > 0 ? "Tidak ada transaksi pada " + Fmt.tgl(day) : "Belum ada transaksi di " + Fmt.ymLabel(ym));
         boolean hide = Store.flag("hide");
         sum.setText(cnt == 0 ? "" : Fmt.num(cnt) + " transaksi" + (hide ? "" : "  ·  +" + Fmt.num(in) + "  ·  -" + Fmt.num(out)));
         ad.notifyDataSetChanged();
         if (none != null) { holder.removeView(none); none = null; }
-        if (cnt == 0) {
+        if (cnt == 0 && !cal) {
             none = q.length() > 0 ? Ui.empty(a, "search", "Tidak ditemukan", "Coba kata lain, atau tekan nama bulan lalu pilih Semua waktu.")
                     : Ui.empty(a, "clipboard-list", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan di " + Fmt.ymLabel(ym) + ".");
             holder.addView(none, Ui.fl(Ui.M, Ui.W, Gravity.TOP));
@@ -140,16 +167,34 @@ final class History extends Screen {
 
     private static final class Day { final String date; long net; Day(String d) { date = d; } }
 
+    private static final class Month { final long[] in = new long[32], out = new long[32]; }
+
     private final class Ad extends BaseAdapter {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 2; }
-        @Override public int getItemViewType(int i) { return rows.get(i) instanceof Day ? 0 : 1; }
+        @Override public int getViewTypeCount() { return 4; }
+        @Override public int getItemViewType(int i) { Object o = rows.get(i); return o instanceof Day ? 0 : o instanceof Tx ? 1 : o instanceof Month ? 2 : 3; }
         @Override public boolean isEnabled(int i) { return rows.get(i) instanceof Tx; }
         @Override public boolean areAllItemsEnabled() { return false; }
         @Override public View getView(int i, View v, ViewGroup p) {
             Object o = rows.get(i);
+            if (o instanceof Month) {
+                Kalender k = (Kalender) v;
+                if (k == null) {
+                    k = new Kalender(a, true, d -> { day = d.equals(day) ? "" : d; rebuild(); });
+                    k.setBackground(Ui.box(Ui.surface, 22));
+                    Ui.pad(k, 8, 10, 8, 8);
+                }
+                k.set(ym, day, ((Month) o).in, ((Month) o).out, Store.flag("hide"));
+                return k;
+            }
+            if (o instanceof String) {
+                TextView t = v == null ? Ui.center(Ui.text(a, "", 14, Ui.muted, 5)) : (TextView) v;
+                Ui.pad(t, 20, 30, 20, 30);
+                t.setText((String) o);
+                return t;
+            }
             if (o instanceof Day) {
                 Day d = (Day) o;
                 LinearLayout l = (LinearLayout) v;
@@ -165,7 +210,7 @@ final class History extends Screen {
             }
             TxRow r = (TxRow) v;
             if (r == null) r = new TxRow(a);
-            boolean up = i == 0 || rows.get(i - 1) instanceof Day, dn = i + 1 >= rows.size() || rows.get(i + 1) instanceof Day;
+            boolean up = i == 0 || rows.get(i - 1) instanceof Day, dn = i + 1 >= rows.size() || !(rows.get(i + 1) instanceof Tx);
             float a1 = Ui.dp(up ? 20 : 0), b1 = Ui.dp(dn ? 20 : 0);
             android.graphics.drawable.GradientDrawable g = Ui.box(Ui.surface, 0);
             g.setCornerRadii(new float[]{a1, a1, a1, a1, b1, b1, b1, b1});

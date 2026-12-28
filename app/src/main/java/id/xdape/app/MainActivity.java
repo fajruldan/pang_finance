@@ -21,7 +21,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity implements Store.Listener {
-    static final int REQ_CAMERA = 1, REQ_GALLERY = 2, REQ_NOTIF = 3;
+    static final int REQ_CAMERA = 1, REQ_GALLERY = 2, REQ_NOTIF = 3, REQ_FOTO_KAMERA = 4, REQ_FOTO_GALERI = 5;
     private static int lastTab;                         // diingat selama aplikasi hidup (mis. saat ganti tema)
 
     FrameLayout root, content;
@@ -33,7 +33,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private Login login;
     private View toast;
     private boolean front;
-    private long lastPull, lastRenew;
+    private long lastPull, lastRenew, lastFoto;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -92,6 +92,7 @@ public class MainActivity extends Activity implements Store.Listener {
     void loggedIn(JSONObject user) {
         Store.setUser(user);
         lastTab = 0;
+        lastFoto = 0; lastRenew = 0;
         Form.hide(root);
         final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
@@ -202,7 +203,12 @@ public class MainActivity extends Activity implements Store.Listener {
     void openForm(Tx t, boolean income) { TxForm.open(this, t, income, null); }
 
     // ── data ──
-    void pull() { lastPull = System.currentTimeMillis(); renew(); Store.sync(true); }
+    void pull() { lastPull = System.currentTimeMillis(); renew(); Store.sync(true); foto(); }
+    private void foto() {
+        if (!Store.flag("foto_kirim") && System.currentTimeMillis() - lastFoto < 600000L) return;
+        lastFoto = System.currentTimeMillis();
+        Foto.sync(null);
+    }
     private void renew() {                               // selama dipakai, sesi di server diperpanjang tiap jam
         if (System.currentTimeMillis() - lastRenew < 3600000L) return;
         lastRenew = System.currentTimeMillis();
@@ -274,6 +280,8 @@ public class MainActivity extends Activity implements Store.Listener {
         super.onActivityResult(req, res, d);
         if (res != RESULT_OK || Store.uid.length() == 0) return;
         if (req == REQ_CAMERA) Scan.read(this, FileProv.uri("struk.jpg"));
+        else if (req == REQ_FOTO_KAMERA) Foto.edit(this, FileProv.uri("struk.jpg"));
+        else if (req == REQ_FOTO_GALERI && d != null && d.getData() != null) Foto.edit(this, d.getData());
         else if (req == REQ_GALLERY && d != null && d.getData() != null) Scan.read(this, d.getData());
     }
     @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {

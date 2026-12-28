@@ -23,8 +23,8 @@ final class DataPage extends Screen.Page {
     @Override void fill() {
         body.addView(header("Laporan & data", null));
         section("Buat laporan");
-        item(body, "file-text", "Laporan PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
-        item(body, "table", "Excel (.xlsx)", "Untuk diolah lagi di Excel atau Google Sheets", null, () -> ask(false));
+        item(body, "file-text", "Export PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
+        item(body, "table", "Export Excel", "Untuk diolah lagi di Excel atau Google Sheets", null, () -> ask(false));
 
         section("Database");
         int p = Store.pending();
@@ -52,39 +52,70 @@ final class DataPage extends Screen.Page {
                 Sheet.confirm(a, "Benar-benar hapus?", "Tindakan ini tidak bisa dibatalkan.", "Hapus", true, 3, () -> { Store.wipe(); a.toast(Fmt.num(n) + " transaksi dihapus"); }));
     }
 
-    static final String[] PERIOD = {"Bulan ini", "Bulan lalu", "2 minggu terakhir", "3 bulan terakhir", "1 tahun terakhir", "Semua data"};
+    static final String[] PERIOD = {"Bulan Ini", "Bulan Lalu", "2 Minggu Terakhir", "3 Bulan Terakhir", "1 Tahun Terakhir", "Semua Data"};
     static String[] span(int i) {
         String t = Fmt.today(), ym = t.substring(0, 7);
         if (i == 0) return new String[]{ym + "-01", t};
         if (i == 1) { String m = Fmt.ymPlus(ym, -1); return new String[]{m + "-01", Fmt.ymLast(m)}; }
         if (i == 2) return new String[]{Fmt.plus(t, -13), t};
         if (i == 5) {
-            String lo = t, hi = t;
+            String lo = "9999-12-31", hi = "0000-01-01";
             for (Tx x : Store.txs) { if (x.date.compareTo(lo) < 0) lo = x.date; if (x.date.compareTo(hi) > 0) hi = x.date; }
-            return new String[]{lo, hi};
+            return Store.txs.isEmpty() ? new String[]{t, t} : new String[]{lo, hi};
         }
         String m = Fmt.ymPlus(ym, i == 3 ? -3 : -12);
         return new String[]{Fmt.plus(m + "-" + Fmt.two(Math.min(Fmt.day(t), Fmt.day(Fmt.ymLast(m)))), 1), t};
     }
 
+    private static final String[] SHORT = {"Bulan-Ini", "Bulan-Lalu", "2-Minggu", "3-Bulan", "1-Tahun", "Semua"};
+    private static int period;
+
     private void ask(final boolean pdf) {
-        Sheet.choose(a, pdf ? "Periode laporan PDF" : "Periode Excel", PERIOD, -1, i -> {
-            final String[] s = span(i);
-            final List<Tx> l = Store.range(s[0], s[1]);
-            if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return; }
-            a.toast("Menyiapkan laporan...");
-            final String user = Store.user, name = "x-dape " + PERIOD[i] + " " + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
-            App.web.execute(() -> {
-                boolean ok = true, kept = false;
-                File f = FileProv.file(name);
-                try (OutputStream o = new FileOutputStream(f)) {
-                    if (pdf) Report.write(o, l, PERIOD[i], s[0], s[1], user); else Xlsx.write(o, l, PERIOD[i] + " (" + Fmt.tgl(s[0]) + " - " + Fmt.tgl(s[1]) + ")");
-                } catch (Exception e) { ok = false; }
-                if (ok) kept = download(f, name);
-                final boolean good = ok, saved = kept;
-                App.main.post(() -> { if (a.isFinishing()) return; if (good) ready(name, saved); else a.toast("Laporan gagal dibuat, coba lagi", true); });
-            });
+        final Sheet s = new Sheet(a, pdf ? "Export PDF" : "Export Excel", false);
+        final Charts.Toggle list = toggle(true), recap = toggle(true);
+        if (pdf) {
+            option(s.body, "Daftar transaksi", "Semua transaksi pada periode ini", list);
+            option(s.body, "Ringkasan", "Total, grafik, dan pengeluaran per kategori", recap);
+        }
+        final android.widget.TextView[] t = new android.widget.TextView[1];
+        t[0] = Form.picker(s.body, "Periode", "calendar", PERIOD[period], () -> Sheet.choose(a, "Periode", PERIOD, period, i -> { period = i; t[0].setText(PERIOD[i]); }));
+        s.footer(Ui.btn(a, pdf ? "Buat PDF" : "Buat Excel", true, () -> {
+            if (pdf && !list.on && !recap.on) { a.toast("Pilih minimal satu isi laporan", true); return; }
+            if (make(pdf, period, recap.on, list.on)) a.close(s);
+        }));
+        a.open(s);
+    }
+    private Charts.Toggle toggle(boolean on) { return new Charts.Toggle(a, on); }
+    private void option(LinearLayout p, String title, String sub, final Charts.Toggle g) {
+        LinearLayout r = Ui.row(a), t = Ui.col(a);
+        r.setBackground(Ui.tap(Ui.surface, 16));
+        Ui.pad(r, 16, 13, 14, 13);
+        t.addView(Ui.text(a, title, 15, Ui.text, 7));
+        Ui.add(t, Ui.text(a, sub, 13, Ui.muted, 5), 4);
+        Ui.grow(r, t, 0);
+        Ui.add(r, g, 50, 30, 0, 10, 0, 0, 0);
+        Ui.press(r, g::flip);
+        Ui.add(p, r, 8);
+    }
+
+    private boolean make(final boolean pdf, final int i, final boolean recap, final boolean list) {
+        final String[] s = span(i);
+        final List<Tx> l = Store.range(s[0], s[1]);
+        if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return false; }
+        a.toast("Menyiapkan laporan...");
+        final String user = Store.user, name = "xdape-laporan-" + SHORT[i] + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
+        App.web.execute(() -> {
+            boolean ok = true, kept = false;
+            File f = FileProv.file(name);
+            try (OutputStream o = new FileOutputStream(f)) {
+                if (pdf) Report.write(o, l, PERIOD[i], s[0], s[1], user, recap, list);
+                else Xlsx.write(o, l, PERIOD[i] + " (" + Fmt.tgl(s[0]) + " - " + Fmt.tgl(s[1]) + ")");
+            } catch (Exception e) { ok = false; }
+            if (ok) kept = download(f, name);
+            final boolean good = ok, saved = kept;
+            App.main.post(() -> { if (a.isFinishing()) return; if (good) ready(name, saved); else a.toast("Laporan gagal dibuat, coba lagi", true); });
         });
+        return true;
     }
     private void ready(final String name, boolean saved) {
         final Sheet s = new Sheet(a, "Laporan siap", false);

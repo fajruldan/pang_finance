@@ -46,15 +46,61 @@ function publicDoc(doc) {
   return out;
 }
 
+// ── Foto profil ──
+// Disimpan di tabel sendiri (bukan di doc) karena doc ikut dibaca di setiap permintaan.
+//   GET ?part=photo&rev=<versi di perangkat>  -> { rev } kalau belum berubah, { rev, photo } kalau ada yang baru
+//   PUT { photo: 'data:image/jpeg;base64,...' | null }  -> { rev }
+const MAX_PHOTO = 200000;       // panjang teks base64, kira-kira 150 KB gambar
+let _photoReady = null;
+function ensurePhoto(sql) {
+  if (!_photoReady) {
+    _photoReady = sql`CREATE TABLE IF NOT EXISTS user_photo (user_id TEXT PRIMARY KEY, photo TEXT, rev BIGINT NOT NULL)`
+      .catch((e) => { _photoReady = null; throw e; });
+  }
+  return _photoReady;
+}
+// hanya JPEG sungguhan yang diterima: diperiksa dari isinya, bukan dari namanya
+function cleanPhoto(v) {
+  if (typeof v !== 'string' || v.length > MAX_PHOTO) return null;
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(v);
+  if (!m) return null;
+  const b = Buffer.from(m[1], 'base64');
+  if (b.length < 100 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null;
+  return 'data:image/jpeg;base64,' + b.toString('base64');
+}
+
 module.exports = async (req, res) => {
   if (!guard(req, res, ['GET', 'PUT'])) return;
   try {
     const user = await requireUser(req, res);
     if (!user) return;
 
-    if (req.method === 'GET') return send(res, 200, { doc: publicDoc(user.doc) });
+    if (req.method === 'GET') {
+      const q = req.query || Object.fromEntries(new URL(req.url, 'http://x').searchParams);
+      if (q.part === 'photo') {
+        const sql = getSql();
+        await ensurePhoto(sql);
+        const known = parseInt(q.rev, 10) || 0;
+        const rows = await sql`
+          SELECT rev, CASE WHEN rev = ${known}::bigint THEN NULL ELSE photo END AS photo FROM user_photo WHERE user_id = ${String(user.id)}`;
+        const rev = rows[0] ? Number(rows[0].rev) : 0;
+        return send(res, 200, rev === known ? { rev } : { rev, photo: rows[0] ? rows[0].photo : null });
+      }
+      return send(res, 200, { doc: publicDoc(user.doc) });
+    }
 
     const body = await readJson(req);
+    if (body && typeof body === 'object' && 'photo' in body) {
+      const photo = body.photo === null ? null : cleanPhoto(body.photo);
+      if (body.photo !== null && !photo) return fail(res, 400, 'bad-photo', 'Foto tidak valid atau terlalu besar');
+      const sql = getSql();
+      await ensurePhoto(sql);
+      const rows = await sql`
+        INSERT INTO user_photo (user_id, photo, rev) VALUES (${String(user.id)}, ${photo}, ${Date.now()}::bigint)
+        ON CONFLICT (user_id) DO UPDATE SET photo = EXCLUDED.photo, rev = GREATEST(EXCLUDED.rev, user_photo.rev + 1)
+        RETURNING rev`;
+      return send(res, 200, { rev: Number(rows[0].rev) });
+    }
     const data = body && body.data;
     if (!data || typeof data !== 'object') return fail(res, 400, 'bad-request', 'Data tidak valid');
 

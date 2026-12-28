@@ -1,0 +1,136 @@
+package id.xdape.app;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/** Kalender satu bulan seperti kalender dinding Indonesia: mulai hari Minggu, Minggu berwarna merah. */
+final class Kalender extends View {
+    interface Got { void on(String date); }
+    private final Got got;
+    private final boolean money;                 // tampilkan uang masuk dan keluar di tiap tanggal
+    private String ym = Fmt.today().substring(0, 7), sel = "";
+    private long[] in = new long[32], out = new long[32];
+    private boolean hide;
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+
+    Kalender(Context c, boolean money, Got got) { super(c); this.money = money; this.got = got; }
+
+    void set(String ym, String sel, long[] in, long[] out, boolean hide) {
+        this.ym = ym; this.sel = sel; this.hide = hide;
+        if (in != null) { this.in = in; this.out = out; }
+        setContentDescription("Kalender " + Fmt.ymLabel(ym));
+        requestLayout();
+        invalidate();
+    }
+    private int first() { return Fmt.dow(ym + "-01"); }
+    private int days() { return Fmt.daysIn(Fmt.year(ym + "-01"), Fmt.month(ym + "-01")); }
+    private int cell() { return Ui.dp(money ? 56 : 46); }
+    private int head() { return Ui.dp(30); }
+    int tall() { return head() + (first() + days() + 6) / 7 * cell() + getPaddingTop() + getPaddingBottom(); }
+
+    @Override protected void onMeasure(int w, int h) { setMeasuredDimension(MeasureSpec.getSize(w), tall()); }
+
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_UP) {
+            int d = at(e.getX(), e.getY());
+            if (d > 0) got.on(ym + "-" + Fmt.two(d));
+        }
+        return a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_UP;
+    }
+    private int at(float x, float y) {
+        float w = (getWidth() - getPaddingLeft() - getPaddingRight()) / 7f;
+        int c = (int) ((x - getPaddingLeft()) / w), k = (int) Math.floor((y - getPaddingTop() - head()) / cell());
+        int d = k * 7 + c - first() + 1;
+        return c < 0 || c > 6 || k < 0 || d < 1 || d > days() ? 0 : d;
+    }
+
+    private static String mini(long n) {
+        if (n >= 1000000) { long d = Math.round(n / 1e5); return d >= 100 || d % 10 == 0 ? d / 10 + "jt" : d / 10 + "," + d % 10 + "jt"; }
+        return n >= 1000 ? Math.round(n / 1e3) + "rb" : Long.toString(n);
+    }
+    @Override protected void onDraw(Canvas c) {
+        float x0 = getPaddingLeft(), w = (getWidth() - x0 - getPaddingRight()) / 7f, y0 = getPaddingTop(), h = cell();
+        String today = Fmt.today();
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 7; i++) {
+            p.setTypeface(Ui.font(7));
+            p.setTextSize(Ui.dp(12));
+            p.setColor(i == 0 ? Ui.red : Ui.muted);
+            c.drawText(Fmt.HR[i], x0 + w * i + w / 2, y0 + Ui.dp(16), p);
+        }
+        for (int d = 1; d <= days(); d++) {
+            int k = first() + d - 1;
+            float x = x0 + w * (k % 7), y = y0 + head() + h * (k / 7), cx = x + w / 2, g = Ui.dp(2);
+            String s = ym + "-" + Fmt.two(d);
+            boolean on = s.equals(sel), now = s.equals(today);
+            r.set(x + g, y + g, x + w - g, y + h - g);
+            if (on || money && (in[d] > 0 || out[d] > 0)) {
+                p.setColor(on ? Ui.NOTE : Ui.bg);
+                c.drawRoundRect(r, Ui.dp(12), Ui.dp(12), p);
+            }
+            if (now && !on) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Ui.dp(1.6f));
+                p.setColor(Ui.green);
+                c.drawRoundRect(r, Ui.dp(12), Ui.dp(12), p);
+                p.setStyle(Paint.Style.FILL);
+            }
+            p.setTypeface(Ui.font(now || on ? 8 : 7));
+            p.setTextSize(Ui.dp(14.5f));
+            p.setColor(on ? Ui.INK : k % 7 == 0 ? Ui.red : Ui.text);
+            c.drawText("" + d, cx, y + (money ? Ui.dp(19) : h / 2 + Ui.dp(5)), p);
+            if (!money) continue;
+            if (hide) {
+                if (in[d] > 0) { p.setColor(on ? Ui.INK : Ui.green); c.drawCircle(cx - (out[d] > 0 ? Ui.dp(4) : 0), y + Ui.dp(33), Ui.dp(2.5f), p); }
+                if (out[d] > 0) { p.setColor(on ? Ui.INK : Ui.red); c.drawCircle(cx + (in[d] > 0 ? Ui.dp(4) : 0), y + Ui.dp(33), Ui.dp(2.5f), p); }
+                continue;
+            }
+            float ty = y + Ui.dp(33);
+            if (in[d] > 0) { small(c, "+" + mini(in[d]), cx, ty, w, on ? Ui.INK : Ui.green); ty += Ui.dp(12.5f); }
+            if (out[d] > 0) small(c, "-" + mini(out[d]), cx, ty, w, on ? Ui.INK : Ui.red);
+        }
+    }
+    private void small(Canvas c, String s, float x, float y, float w, int color) {
+        p.setTypeface(Ui.font(7));
+        p.setTextSize(Ui.dp(10.5f));
+        float n = p.measureText(s), max = w - Ui.dp(6);
+        if (n > max) p.setTextSize(Ui.dp(10.5f) * max / n);
+        p.setColor(color);
+        c.drawText(s, x, y, p);
+    }
+
+    /** Pemilih tanggal berbahasa Indonesia. */
+    static void pick(final MainActivity a, final String cur, final Got g) {
+        final Sheet s = new Sheet(a, "Pilih tanggal", false);
+        final String[] m = {cur.substring(0, 7)};
+        final Kalender[] k = new Kalender[1];
+        final TextView label = Ui.center(Ui.text(a, "", 16, Ui.text, 7));
+        final Runnable show = () -> { label.setText(Fmt.ymLabel(m[0])); k[0].set(m[0], cur, null, null, false); };
+        k[0] = new Kalender(a, false, d -> { a.close(s); g.on(d); });
+        LinearLayout r = Ui.row(a);
+        r.setBackground(Ui.box(Ui.surface, 17));
+        Ui.add(r, Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);
+        label.setMinHeight(Ui.dp(48));
+        final int y0 = Fmt.year(Fmt.today());
+        final String[] ys = new String[21];
+        for (int i = 0; i < ys.length; i++) ys[i] = "" + (y0 - 10 + i);
+        Ui.press(label, () -> Sheet.choose(a, "Pilih tahun", ys, Fmt.year(m[0] + "-01") - y0 + 10, i -> { m[0] = ys[i] + m[0].substring(4); show.run(); }));
+        Ui.grow(r, label, 0);
+        Ui.add(r, Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> { m[0] = Fmt.ymPlus(m[0], 1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);
+        s.body.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        Ui.add(s.body, k[0], 12);
+        show.run();
+        s.footer(Ui.btn(a, "Hari ini", false, () -> { a.close(s); g.on(Fmt.today()); }));
+        a.open(s);
+    }
+}

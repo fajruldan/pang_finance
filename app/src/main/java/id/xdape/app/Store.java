@@ -74,6 +74,7 @@ final class Store {
     static void signOut() {
         final boolean keep = pending() > 0 || queue.length() > 0;
         final File f = file();
+        Foto.forget();
         gen++;
         uid = ""; user = "";
         reset();

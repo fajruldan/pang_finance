@@ -1,6 +1,5 @@
 package id.xdape.app;
 
-import android.app.DatePickerDialog;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -29,7 +28,7 @@ final class TxForm {
     private TextView hint;
 
     static void date(MainActivity a, String cur, final Got g) {
-        new DatePickerDialog(a, Ui.dark ? R.style.DialogDark : R.style.DialogLight, (v, y, m, d) -> g.on(Fmt.ymd(y, m + 1, d)), Fmt.year(cur), Fmt.month(cur) - 1, Fmt.day(cur)).show();
+        Kalender.pick(a, cur, g::on);
     }
     /** fill = isi awal dari scan struk (belum tersimpan). */
     static void open(MainActivity a, Tx old, boolean income, Tx fill) { new TxForm(a, old, income, fill); }

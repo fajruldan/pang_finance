@@ -47,6 +47,7 @@ final class Cats {
         v("🏛️", "Deposito", "#64748b", "deposito berjangka");
         v("📈", "Hasil Investasi", "#22c55e", "dividen profit bunga hasil cuan");
         COLOR.put("🔧 Perawatan Kendaraan", 0xff94a3b8);
+        COLOR.put("🪙 Pendapatan Lainnya", 0xff84cc16);
     }
     private static void o(String i, String n, String c, String w) { reg(OUT, i, n, c, w); }
     private static void i(String i, String n, String c, String w) { reg(IN, i, n, c, w); }
@@ -60,6 +61,8 @@ final class Cats {
         Integer c = COLOR.get(cat);
         return c != null ? c : FALLBACK[Math.floorMod(cat.hashCode(), FALLBACK.length)];
     }
+    /** Warna kategori yang dikenal, 0 kalau tidak ada di daftar. */
+    static int known(String cat) { Integer c = COLOR.get(cat); return c == null ? 0 : c; }
     static String name(String cat) {
         int i = cat.indexOf(' ');
         return i > 0 && !Character.isLetterOrDigit(cat.charAt(0)) ? cat.substring(i + 1) : cat.length() == 0 ? "Lainnya" : cat;

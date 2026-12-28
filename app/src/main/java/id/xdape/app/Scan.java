@@ -29,24 +29,24 @@ final class Scan {
         final Sheet s = new Sheet(a, "Scan struk", false);
         s.body.addView(Ui.lines(Ui.text(a, "Foto nota dengan cahaya cukup dan pastikan total belanja terlihat. Hasilnya bisa Anda periksa sebelum disimpan.", 14.5f, Ui.sub, 5)));
         android.widget.LinearLayout r = Ui.row(a);
-        Ui.grow(r, Ui.btn(a, "Pilih gambar", false, () -> { a.close(s); gallery(a); }), 0);
-        Ui.grow(r, Ui.btn(a, "Ambil foto", true, () -> { a.close(s); camera(a); }), 10);
+        Ui.grow(r, Ui.btn(a, "Pilih gambar", false, () -> { a.close(s); gallery(a, MainActivity.REQ_GALLERY); }), 0);
+        Ui.grow(r, Ui.btn(a, "Ambil foto", true, () -> { a.close(s); camera(a, MainActivity.REQ_CAMERA); }), 10);
         s.footer(r);
         a.open(s);
     }
-    private static void camera(MainActivity a) {
+    static void camera(MainActivity a, int req) {
         Uri u = FileProv.uri("struk.jpg");
         Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u);
         i.setClipData(ClipData.newRawUri("", u));
         i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try { a.startActivityForResult(i, MainActivity.REQ_CAMERA); } catch (ActivityNotFoundException e) { a.toast("Aplikasi kamera tidak ditemukan", true); }
+        try { a.startActivityForResult(i, req); } catch (ActivityNotFoundException e) { a.toast("Aplikasi kamera tidak ditemukan", true); }
     }
-    private static void gallery(MainActivity a) {
-        try { a.startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), MainActivity.REQ_GALLERY); }
+    static void gallery(MainActivity a, int req) {
+        try { a.startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), req); }
         catch (ActivityNotFoundException e) { a.toast("Aplikasi galeri tidak ditemukan", true); }
     }
 
-    private static final class Fail extends Exception { Fail(String m) { super(m); } }
+    static final class Fail extends Exception { Fail(String m) { super(m); } }
 
     static void read(final MainActivity a, final Uri u) {
         final Sheet s = new Sheet(a, "Membaca struk...", false);
@@ -72,34 +72,39 @@ final class Scan {
         });
     }
 
-    /** Perkecil foto (sisi terpanjang 1600 piksel) dan tegakkan arahnya. */
-    private static String image(Uri u) throws IOException, Fail {
-        File f = FileProv.file("struk-baca.jpg");
+    /** Buka gambar, perkecil sampai sisi terpanjang max piksel, dan tegakkan arahnya. */
+    static Bitmap load(Uri u, int max) throws IOException, Fail {
+        File f = FileProv.file("baca.jpg");
         try (InputStream in = App.ctx().getContentResolver().openInputStream(u); FileOutputStream o = new FileOutputStream(f)) {
             if (in == null) throw new Fail("Gambar tidak bisa dibuka");
             byte[] b = new byte[16384];
             int n;
             while ((n = in.read(b)) > 0) o.write(b, 0, n);
         }
-        BitmapFactory.Options q = new BitmapFactory.Options();
-        q.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(f.getPath(), q);
-        int big = Math.max(q.outWidth, q.outHeight);
-        if (big <= 0) throw new Fail("Gambar tidak bisa dibuka");
-        q.inJustDecodeBounds = false;
-        q.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, big / 1600)));
-        Bitmap b = BitmapFactory.decodeFile(f.getPath(), q);
-        if (b == null) throw new Fail("Gambar tidak bisa dibuka");
-        int o = new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
-        Matrix m = new Matrix();
-        float k = Math.min(1f, 1600f / Math.max(b.getWidth(), b.getHeight()));
-        m.postScale(k, k);
-        m.postRotate(o == 6 ? 90 : o == 3 ? 180 : o == 8 ? 270 : 0);
-        b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        try {
+            BitmapFactory.Options q = new BitmapFactory.Options();
+            q.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), q);
+            int big = Math.max(q.outWidth, q.outHeight);
+            if (big <= 0) throw new Fail("Gambar tidak bisa dibuka");
+            q.inJustDecodeBounds = false;
+            q.inSampleSize = Integer.highestOneBit(Math.max(1, big / max));
+            Bitmap b = BitmapFactory.decodeFile(f.getPath(), q);
+            if (b == null) throw new Fail("Gambar tidak bisa dibuka");
+            int o = new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
+            Matrix m = new Matrix();
+            float k = Math.min(1f, max / (float) Math.max(b.getWidth(), b.getHeight()));
+            m.postScale(k, k);
+            m.postRotate(o == 6 ? 90 : o == 3 ? 180 : o == 8 ? 270 : 0);
+            return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+        } finally {
+            f.delete();
+            FileProv.file("struk.jpg").delete();
+        }
+    }
+    private static String image(Uri u) throws IOException, Fail {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        b.compress(Bitmap.CompressFormat.JPEG, 82, out);
-        f.delete();
-        FileProv.file("struk.jpg").delete();
+        load(u, 1600).compress(Bitmap.CompressFormat.JPEG, 82, out);
         return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
     }
 

@@ -14,16 +14,19 @@ final class More extends Screen.Page {
     @Override void fill() {
         body.addView(header("Menu", null));
         LinearLayout p = Ui.row(a);
-        p.setBackground(Ui.box(Ui.surface, 22));
+        p.setBackground(Ui.tap(Ui.surface, 22));
         Ui.pad(p, 16, 16, 16, 16);
-        TextView av = Ui.center(Ui.text(a, Store.user.length() > 0 ? Store.user.substring(0, 1).toUpperCase() : "?", 22, Ui.INK, 8));
-        av.setBackground(Ui.box(Ui.NOTE, 18));
-        Ui.add(p, av, 54, 54, 0, 0, 0, 14, 0);
+        Ui.add(p, new Foto.Avatar(a), 60, 60, 0, 0, 0, 14, 0);
         LinearLayout n = Ui.col(a);
         n.addView(Ui.one(Ui.text(a, Store.user, 18, Ui.text, 8)));
         String s = Store.syncing ? "Menyinkronkan..." : Store.syncError.length() > 0 ? Store.syncError : Store.lastSync > 0 ? "Sinkron " + Fmt.waktu(Store.lastSync) : "Belum pernah sinkron";
         Ui.add(n, Ui.fit(a, s, 13, Store.syncError.length() > 0 ? Ui.amber : Ui.muted, 5), 6);
         Ui.grow(p, n, 0);
+        ImageView cam = Ui.icon(a, "camera", Ui.green, 20);
+        cam.setBackground(Ui.box(Ui.greenBg, 13));
+        cam.setContentDescription("Ganti foto profil");
+        Ui.add(p, cam, 40, 40, 0, 10, 0, 0, 0);
+        Ui.press(p, () -> Foto.menu(a));
         Ui.add(body, p, 8);
 
         long goal = 0;

@@ -38,7 +38,10 @@ final class Home extends Screen.Page {
         n.addView(Ui.fit(a, salam() + ", " + Store.user, 19, Ui.text, 8));
         state = Ui.one(Ui.text(a, status(), 13, Store.syncError.length() > 0 ? Ui.amber : Ui.muted, 5));
         Ui.add(n, state, 6);
-        Ui.grow(h, n, 2);
+        Foto.Avatar av = new Foto.Avatar(a);
+        Ui.press(av, () -> Foto.menu(a));
+        Ui.add(h, av, 46, 46, 0, 0, 0, 12, 0);
+        Ui.grow(h, n, 0);
         final ImageView rf = Ui.iconBtn(a, "refresh-cw", Ui.sub, "Sinkronkan", () -> { });
         Ui.press(rf, () -> { rf.animate().rotationBy(360).setDuration(700).start(); a.pull(); });
         Ui.add(h, rf, 44, 44, 0, 8, 0, 0, 0);
