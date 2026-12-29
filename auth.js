@@ -3,10 +3,10 @@
     // data lokal per-user yang ikut dipindahkan dari akun lama
     const LOCAL_BASES = ['mm_pro_v2', 'mm_hide_bal', 'xdape_notif_sent', 'xdape_openai_key'];
 
-    async function api(path, method, body) {
+    async function api(path, method, body, ms) {
       let res;
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 20000);
+      const timer = setTimeout(() => ctl.abort(), ms || 20000);
       try {
         res = await fetch('/api/' + path, {
           method: method || 'GET',
@@ -17,7 +17,7 @@
           body: body ? JSON.stringify(body) : undefined
         });
       } catch (e) {
-        const err = new Error('Tidak ada koneksi internet');
+        const err = new Error(navigator.onLine ? 'Server belum menjawab' : 'Tidak ada koneksi internet');
         err.code = 'network-error';
         throw err;
       } finally {
@@ -117,8 +117,11 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) onActivity(); });
     setInterval(checkIdle, 60000);
 
+    let _logoutP = Promise.resolve();
     window._authLogin = async (username, password) => {
+      await _logoutP;                                      // jawaban logout yang terlambat akan menghapus cookie login yang baru
       const d = await api('login', 'POST', { username, password });
+      try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {}   // kalau tertinggal, halaman berikutnya malah dikeluarkan lagi
       cacheUser(d.user);
       handleAuthChange(d.user);
       return d.user;
@@ -130,9 +133,12 @@
       cacheUser(null);
       try { localStorage.setItem(LOGOUT_PENDING, '1'); } catch (e) {}
       handleAuthChange(null);
-      api('logout', 'POST', {}).then(() => { try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {} })
-        .catch(e => { if (!(e && e.code === 'network-error')) { try { localStorage.removeItem(LOGOUT_PENDING); } catch (x) {} } });
+      sendLogout();
     };
+    function sendLogout() {
+      _logoutP = api('logout', 'POST', {}, 8000).then(() => { try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {} })
+        .catch(e => { if (!(e && e.code === 'network-error')) { try { localStorage.removeItem(LOGOUT_PENDING); } catch (x) {} } });
+    }
     // ganti username dan/atau password dalam satu permintaan
     window._authChangeAccount = async ({ currentPassword, username, newPassword }) => {
       const d = await api('change-password', 'POST', { currentPassword, username, newPassword });
@@ -235,6 +241,7 @@
           masukApp(user, { firstLoad: isInitial });
         } else {
           localStorage.removeItem('xdape_session');
+          if (window._endData) window._endData();          // data akun ini tidak boleh ikut ke akun berikutnya
           window._appBooted = false;
           window._userId    = null;
           window._userName  = null;
@@ -267,9 +274,10 @@
     // supaya app tetap bisa dipakai (data tersimpan di perangkat); kalau sesi ditolak (401) -> halaman login.
     async function start() {
       if (localStorage.getItem(LOGOUT_PENDING)) {          // logout terakhir belum sampai ke server
-        try { await api('logout', 'POST', {}); localStorage.removeItem(LOGOUT_PENDING); }
-        catch (e) { if (!(e && e.code === 'network-error')) localStorage.removeItem(LOGOUT_PENDING); }
-        if (localStorage.getItem(LOGOUT_PENDING)) { cacheUser(null); handleAuthChange(null); return; }   // masih offline: tetap di halaman login
+        cacheUser(null);
+        sendLogout();                                      // di latar: halaman login tidak perlu menunggu
+        handleAuthChange(null);
+        return;
       }
       const cached = cachedUser();
       if (cached && idleExpired()) {                       // 7 hari tidak dibuka: jangan tampilkan data sama sekali
@@ -294,14 +302,24 @@
         }
         return;
       }
-      let user = null;
-      try {
-        const d = await api('me');
-        user = d.user;
-        cacheUser(user);
-      } catch (e) {
-        if (e.status === 401) cacheUser(null);
+      let user = null, why = '';
+      const note = document.getElementById('loading-note');
+      const slow = setTimeout(() => { if (note) note.textContent = 'Server sedang disiapkan, tunggu sebentar…'; }, 3000);
+      for (let i = 0; i < 2; i++) {                        // paling lama ±16 detik, lalu halaman login
+        try {
+          const d = await api('me', 'GET', null, 8000);
+          user = d.user; why = '';
+          cacheUser(user);
+          break;
+        } catch (e) {
+          why = e.status === 401 ? '' : (e.message || 'Server bermasalah');
+          if (e.status === 401) { cacheUser(null); break; }
+          if (!navigator.onLine) break;
+        }
       }
+      clearTimeout(slow);
+      if (note) note.textContent = '';
+      if (why) { const el = document.getElementById('login-error'); if (el) el.textContent = why + '. Coba masuk lagi.'; }
       handleAuthChange(user);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

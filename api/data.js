@@ -134,6 +134,7 @@ module.exports = async (req, res) => {
         for (const k of META_KEYS) {
           if (!(k in body.meta)) continue;
           const v = body.meta[k];
+          if (k === 'wallets' && Array.isArray(v) && !v.length) continue;   // setelah dipakai selalu ada dompet utama: daftar kosong berarti salinan pengirimnya hilang
           if (!Array.isArray(v)) { rejected++; continue; }
           const json = JSON.stringify(v);
           if (json.length > MAX_META_BYTES) { rejected++; continue; }

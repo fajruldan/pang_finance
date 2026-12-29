@@ -1081,6 +1081,8 @@ select.form-input option { background: var(--raised); }
   opacity: 0;
   pointer-events: none;
 }
+#loading-note { min-height: 22px; color: var(--sub); font-size: 14px; text-align: center; padding: 0 24px; }
+#bal-num.waiting { font-size: .6em; color: var(--sub); }
 .loading-logo {
   font-family: var(--font);
   font-size: 32px;
@@ -1697,6 +1699,7 @@ div[data-more] { border-top: 1px solid var(--border); }
 <!-- LOADING SCREEN -->
 <div id="loading-screen">
   <div class="loader"></div>
+  <div id="loading-note" role="status"></div>
 </div>
 
 <!-- AUTH TRANSITION OVERLAY (login welcome / logout zoom-out) -->

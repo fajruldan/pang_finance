@@ -562,14 +562,19 @@ let state = {
   wallets: [],     // daftar dompet; yang pertama = dompet utama dan membawa tanda nyala (on)
   moves: []        // pindah uang antar dompet: bukan pemasukan maupun pengeluaran
 };
+const _EMPTY_STATE_JSON = JSON.stringify(state);
+let _sess = 0, _sessN = 0;                                                   // naik tiap kali data akun dimuat; 0 = belum ada data yang layak disimpan
 const _DEFAULT_BUDGETS_JSON = JSON.stringify(state.budgets);   // anggaran bawaan (belum diubah pengguna)
 
-const save = () => { localStorage.setItem(userStorageKey(SK), JSON.stringify(state)); if (typeof dbSchedule === 'function') dbSchedule(); };
+// Setelah keluar atau sebelum datanya dimuat, isi layar masih kosong: jangan sampai tersimpan sebagai data akun.
+const save = () => { if (window._userId && !_sess) return; localStorage.setItem(userStorageKey(SK), JSON.stringify(state)); if (typeof dbSchedule === 'function') dbSchedule(); };
 const load = () => {
+  state = JSON.parse(_EMPTY_STATE_JSON);                         // tanpa sisa data akun sebelumnya
   let d = localStorage.getItem(userStorageKey(SK));
   if (!d) d = localStorage.getItem(SK);
-  if(d) {
-    const parsed = JSON.parse(d);
+  let parsed = null;
+  try { parsed = d ? JSON.parse(d) : null; } catch (e) { console.error('salinan di perangkat rusak, diambil ulang dari database'); }
+  if(parsed && typeof parsed === 'object') {
     if(parsed.transactions) {
       const seen = new Set();
       parsed.transactions = parsed.transactions.filter(t => {
@@ -581,7 +586,10 @@ const load = () => {
     }
     state = {...state, ...parsed};
   }
+  for (const k of ['transactions', 'moves', 'goals', 'budgets', 'recurring', 'wallets']) if (!Array.isArray(state[k])) state[k] = [];
+  _sess = ++_sessN;
 };
+window._endData = () => { _sess = 0; };                          // dipanggil auth.js saat sesi berakhir
 
 
 // ─── LOG AKTIVITAS (siapa, transaksi apa, kapan) ───────────────────────────
@@ -696,6 +704,7 @@ function visiblePending() {
 
 // ── Tarik perubahan dari server (bertahap: hanya yang berubah sejak sinkron terakhir) ──
 async function dbPull() {
+  const sess = _sess;
   const st = dbSt(), first = st.txh === null, txh = first ? {} : st.txh;
   const local = new Map();
   dbAll().forEach(t => { if (t) local.set(String(t.id), t); });
@@ -703,7 +712,7 @@ async function dbPull() {
     , more = true, meta = null, touched = false;
   while (more) {
     const d = await window._authApi('data?w=1&after=' + after + '&limit=500');
-    if (!window._userId) throw new Error('logout');
+    if (!window._userId || sess !== _sess) throw new Error('logout');
     for (const it of d.items) {
       const id = String(it.id), lt = local.get(id);
       // perubahan di perangkat ini yang belum terkirim menang (kecuali perangkat ini baru pertama kali sinkron)
@@ -746,7 +755,7 @@ async function dbPull() {
     const lh = dbMetaHash(k), sh = dbHash(JSON.stringify(meta[k]));
     if (st.mh[k] === undefined) {                          // perangkat ini belum pernah sinkron
       if (dbPristine(k)) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }   // perangkat baru: ikut server
-    } else if (st.mh[k] === lh && sh !== lh) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }
+    } else if ((st.mh[k] === lh || (k === 'wallets' && dbPristine(k))) && sh !== lh) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }
   }
   st.txh = txh; st.cursor = after; st.w = 1; dbSaveSt();
   if (touched || metaTouched) { save(); renderAll(); if (typeof renderBudgets === 'function' && isScreenActive('budget')) renderBudgets(); if (metaTouched && typeof renderGoals === 'function' && isScreenActive('goals')) renderGoals(); if (metaTouched) walSync(); }
@@ -758,6 +767,7 @@ function dbSplit(all) {
 
 // ── Kirim perubahan perangkat ini ke server ──
 async function dbFlush() {
+  const sess = _sess;
   const st = dbSt();
   if (st.txh === null) return 0;
   const { put, del, norm } = dbDiff();
@@ -771,7 +781,7 @@ async function dbFlush() {
   if (put.length > 300) showToast('⏳ Memindahkan ' + put.length.toLocaleString('id-ID') + ' transaksi ke database...');
   const metaPut = {}, mh = {};
   DB_META.forEach(k => {
-    if (k === 'wallets' && st.mh[k] === undefined && !(state.wallets || []).length) return;   // belum pernah dipakai di sini: jangan menimpa daftar di server
+    if (k === 'wallets' && !(state.wallets || []).length) return;   // daftar dompet tidak pernah kosong lagi setelah dipakai: jangan menimpa daftar di server
     mh[k] = dbMetaHash(k); if (st.mh[k] !== mh[k]) metaPut[k] = state[k] || [];
   });
   const hasMeta = Object.keys(metaPut).length > 0;
@@ -785,7 +795,7 @@ async function dbFlush() {
     if (b.length) body.del = b;
     if (i === nb - 1 && hasMeta) body.meta = metaPut;
     await window._authApi('data', 'POST', body);
-    if (!window._userId) throw new Error('logout');
+    if (!window._userId || sess !== _sess) throw new Error('logout');
     batch.forEach(x => { st.txh[x[0].id] = x[1]; x[2].synced = true; });
     b.forEach(id => delete st.txh[id]);
     if (i === nb - 1 && hasMeta) Object.keys(metaPut).forEach(k => { st.mh[k] = mh[k]; });
@@ -794,22 +804,37 @@ async function dbFlush() {
   return put.length;
 }
 
+let _dbTries = 0, _dbRetryT = null;
+// Perangkat ini belum pernah menerima data dari database: angkanya belum diketahui, jadi jangan ditulis Rp 0
+const dbWaiting = () => !!window._userId && !!_sess && dbSt().txh === null && !state.transactions.length;
+// Salinan di perangkat hilang padahal dulu sudah pernah sinkron: catatan sinkronnya dibuang supaya semuanya diambil ulang,
+// bukan dianggap sudah dihapus oleh pengguna.
+function dbCheckCopy() {
+  const st = dbSt();
+  if (!state.transactions.length && !(state.moves || []).length && st.txh && Object.keys(st.txh).length) { _dbState = { cursor: 0, txh: null, mh: {}, last: null }; dbSaveSt(); }
+}
 async function dbRun(mode) {
-  if (!window._userId || !window._authApi || !navigator.onLine) return;
+  if (!window._userId || !_sess || !window._authApi || !navigator.onLine) return;
+  clearTimeout(_dbRetryT);
+  const sess = _sess;
   dbStatus.state = 'syncing'; updateSyncUI('syncing');
   let sent = 0;
+  const first = dbWaiting();
   try {
     const st = dbSt();
     if (mode !== 'flush' || st.txh === null) await dbPull();
     sent = await dbFlush();
     st.last = new Date().toISOString(); dbSaveSt();
-    dbStatus.state = 'ok'; dbStatus.err = '';
+    dbStatus.state = 'ok'; dbStatus.err = ''; _dbTries = 0;
     dbStatus.stuck = state.transactions.filter(t => t && !dbValid(dbPayload(t))).length;
   } catch (e) {
-    if (e && e.message === 'logout') { dbStatus.state = 'idle'; return; }
+    if (sess !== _sess || (e && e.message === 'logout')) { if (sess === _sess) dbStatus.state = 'idle'; return; }
     dbStatus.state = 'error';
-    dbStatus.err = e && e.code === 'network-error' ? 'tidak ada koneksi' : ((e && e.message) || 'gagal');
+    dbStatus.err = e && e.code === 'network-error' ? (navigator.onLine ? 'server belum menjawab' : 'tidak ada koneksi') : ((e && e.message) || 'gagal');
+    // coba lagi sendiri: 2, 5, 10, 20, lalu tiap 40 detik
+    if (!e || e.status !== 401) _dbRetryT = setTimeout(() => dbSync('full'), [2, 5, 10, 20, 40][Math.min(_dbTries++, 4)] * 1000);
   }
+  if (first) { renderBalance(); renderHomeTx(); }                // tulisan "mengambil data" diganti isi atau sebabnya
   updateSyncUI(dbStatus.state === 'error' ? 'error' : 'online');
   if (sent) { renderHomeTx(); if (isScreenActive('history')) renderHistory(); }   // tanda "pending" ikut hilang
   renderDbStatus();
@@ -1051,7 +1076,7 @@ async function doLogin() {
   } catch(e) {
     let msg = 'Username atau password salah';
     if(e.code === 'too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
-    else if(e.code === 'network-error')     msg = 'Tidak ada koneksi internet';
+    else if(e.code === 'network-error')     msg = navigator.onLine ? 'Server belum menjawab, coba lagi' : 'Tidak ada koneksi internet';
     else if(e.code !== 'invalid-credentials' && e.code !== 'bad-request') msg = 'Server bermasalah, coba lagi';
     errEl.textContent = msg;
     document.getElementById('login-pass').value = '';
@@ -1075,6 +1100,7 @@ function doLogout() {
   if (!getPending().includes('openaiKey')) localField.set('openaiKey', '');
   _userDoc = null; _userDocFor = null;
   localStorage.removeItem(userStorageKey('xdape_photo')); _photoAt = 0;
+  _sess = 0;
   window._userId = null;            // hentikan sinkron database untuk akun ini sebelum isi layar dikosongkan
 
   state = {
@@ -1271,34 +1297,26 @@ let historyDateAuto = true;   // true = filter tanggal Riwayat otomatis mengikut
 let currentChartPeriod = 'week';
 
 async function bootApp() {
-  dbStart();
   load();
+  dbStart();
+  dbCheckCopy();
+  // satu bagian yang gagal digambar tidak boleh menghentikan sisanya (terutama pengambilan data di bawah)
+  const step = f => { try { f(); } catch (e) { console.error('mulai:', e); } };
   dbMarkSynced();
   applyHistoryMonthDefault();   // Riwayat langsung menampilkan bulan ini (tgl 1 s/d akhir bulan)
   applyScreenEarly();   // langsung tampilkan tab terakhir, tanpa kedip ke Beranda
   const savedHide = localStorage.getItem(userStorageKey(HK));
   balHidden = savedHide === 'true';
   investOn = localStorage.getItem(userStorageKey(INV_KEY)) === '1';
-  populateCatSelects();
+  step(populateCatSelects);
 
   // PERF: tampilkan dulu dari data di perangkat. Dulu di sini ada `await` ke server (Neon bisa "tidur" ±1 detik),
   // sehingga layar kosong sampai jaringan menjawab.
-  updateUserInfo();
-  walSync();
   window._chartsWanted = true;
-  initCharts();
-  renderAll();
-  renderRecurring();
-  checkBudgetAlerts();
-  checkOffline();
-  updateSyncUI();
-  updateNotifToggleUI();
-  loadOpenAIKey();
-  applyBalVis();
+  [updateUserInfo, walSync, initCharts, renderAll, renderRecurring, checkBudgetAlerts, checkOffline, updateSyncUI, updateNotifToggleUI, loadOpenAIKey, applyBalVis].forEach(step);
 
-  const lastScreen = localStorage.getItem('xdape_last_screen') || 'home';
-  goScreen(lastScreen);
-  restoreTxModal();     // kalau sebelum refresh sedang input transaksi, buka lagi
+  step(() => goScreen(localStorage.getItem('xdape_last_screen') || 'home'));
+  step(restoreTxModal); // kalau sebelum refresh sedang input transaksi, buka lagi
 
   setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
@@ -1710,17 +1728,18 @@ function renderBalance() {
   const title = document.getElementById('bal-title');
   if(title) title.textContent = !act ? 'Total Saldo' : act.length === 1 ? 'Saldo ' + walName(act[0]) : 'Total ' + act.length + ' dompet';
   const balNum = document.getElementById('bal-num');
-  if(balNum) balNum.textContent = rp(bal);
+  const wait = dbWaiting();
+  if(balNum) { balNum.textContent = wait ? 'Memuat…' : rp(bal); balNum.classList.toggle('waiting', wait); }
   const moveEl = document.getElementById('bal-move');
   if(moveEl) { moveEl.textContent = rp(moved); moveEl.parentElement.hidden = !moved; document.getElementById('bal-move-label').textContent = moved > 0 ? 'Pindahan dari dompet lain' : 'Dipindah ke dompet lain'; }
   const carryEl = document.getElementById('bal-carry');
   if(carryEl) { carryEl.textContent = rp(carry); carryEl.parentElement.hidden = !carry; }
 
   const totalInc = document.getElementById('total-inc');
-  if(totalInc) totalInc.textContent = fmt(inc);
+  if(totalInc) totalInc.textContent = wait ? '…' : fmt(inc);
 
   const totalExp = document.getElementById('total-exp');
-  if(totalExp) totalExp.textContent = fmt(exp);
+  if(totalExp) totalExp.textContent = wait ? '…' : fmt(exp);
 
   const rateEl = document.getElementById('savings-rate');
   if(rateEl) {
@@ -1801,7 +1820,11 @@ async function confirmDeleteTx(id) {
 function renderHomeTx() {
   const txs = filterByPeriod(state.transactions, currentPeriod).slice(0,6);
   const container = document.getElementById('home-tx');
-  if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : '<div class="tx-empty">Belum ada transaksi</div>';
+  if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : dbWaiting() ? dbWaitHtml() : '<div class="tx-empty">Belum ada transaksi</div>';
+}
+function dbWaitHtml() {
+  if (navigator.onLine && dbStatus.state !== 'error') return '<div class="tx-empty">Mengambil data dari database…</div>';
+  return '<div class="tx-empty">Data belum bisa diambil: ' + _esc(navigator.onLine ? dbStatus.err : 'tidak ada koneksi internet') + '.<br>Data Anda tetap aman di database.<br><button type="button" class="add-item-btn" style="margin:16px auto 0;" onclick="dbStatus.state=\'syncing\';renderHomeTx();dbSync(\'full\')">Coba lagi</button></div>';
 }
 
 function renderHistory() {
@@ -2985,6 +3008,7 @@ function updateSyncUI(status) {
 function checkOffline() {
   const bar = document.getElementById('offline-bar');
   if(bar) bar.classList.toggle('show',!navigator.onLine);
+  if (dbWaiting()) renderHomeTx();
   updateSyncUI();
 }
 
