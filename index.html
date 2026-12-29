@@ -392,9 +392,9 @@ body::before {
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 body.sub-screen .topbar .avatar { display: none; }
-.side-me { display: flex; align-items: center; gap: 12px; margin: 14px 14px 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--raised); }
-.side-me .avatar { width: 40px; height: 40px; font-size: 16px; background: var(--surface); }
-.side-me b { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .sidebar-head { justify-content: flex-start; gap: 12px; }
+.sidebar-head .avatar { width: 38px; height: 38px; font-size: 15px; }
+.sidebar-head b { font-size: 17px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-pic { position: relative; flex-shrink: 0; }
 .me-pic .avatar { width: 56px; height: 56px; font-size: 21px; }
 .me-pic i { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--text); color: var(--bg); border: 2px solid var(--surface); }
@@ -456,6 +456,9 @@ body.modal-open .fab {
   margin-bottom: 16px;
   position: relative; overflow: hidden;
 }
+.bal-carry { font-size: 13px; color: var(--sub); margin: -6px 0 12px; }
+.bal-carry[hidden] { display: none; }
+#bal-carry.hidden-val { filter: blur(6px); user-select: none; }
 @media(min-width:600px) { .balance-hero { padding: 28px 28px 22px; } }
 .balance-hero::after {
   content: '';
@@ -1208,6 +1211,10 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
 .sidebar-item.active { background: var(--raised); color: var(--text); }
 .sidebar-item.active .ico { color: var(--text); }
 .sidebar-item.active::before { content: ''; position: absolute; left: -14px; top: 13px; bottom: 13px; width: 4px; border-radius: 0 4px 4px 0; background: var(--text); }
+/* layar pendek (laptop, browser diperbesar): menu merapat supaya semuanya tetap terlihat */
+@media (max-height: 710px) { .sidebar { padding: 12px 0 !important; } .sidebar .sidebar-item { min-height: 44px; } }
+@media (max-height: 640px) { .sidebar .sidebar-item { min-height: 38px; font-size: 15px; } .sidebar-item .ico { font-size: 20px; } .sidebar-label { padding-top: 8px; } }
+@media (max-height: 570px) { .sidebar .sidebar-item { min-height: 32px; } .sidebar-head { padding-top: 8px; } .sidebar .sidebar-nav { gap: 1px; } }
 @media (hover: hover) { .sidebar-item:hover { background: var(--raised); color: var(--text); } .sidebar-item:hover .ico { color: var(--text); } }
 .sidebar .sidebar-foot { padding: 12px 14px calc(14px + var(--safe-b)) !important; border-top: 1px solid var(--border); display: grid; gap: 8px; }
 .sidebar .sync-pill { width: 100%; font-family: inherit; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--raised); color: var(--sub); font-size: 14.5px; font-weight: 500; cursor: pointer; transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-1); }
@@ -1669,9 +1676,8 @@ div[data-more] { border-top: 1px solid var(--border); }
   <!-- SIDEBAR (desktop saja; di HP memakai menu bawah) -->
   <nav class="sidebar" id="app-sidebar" aria-label="Navigasi utama">
     <div class="sidebar-head">
-      <div class="sidebar-logo">x-<em>dape</em></div>
+      <span class="avatar" aria-hidden="true"></span><b class="me-name"></b>
     </div>
-    <div class="side-me"><span class="avatar" aria-hidden="true"></span><b class="me-name"></b></div>
     <div class="sidebar-label">Menu</div>
     <div class="sidebar-nav">
       <button type="button" class="sidebar-item active" id="snav-home" onclick="goScreen('home')"><svg class="ico" aria-hidden="true"><use href="#i-house"/></svg><span>Beranda</span></button>
@@ -1714,6 +1720,7 @@ div[data-more] { border-top: 1px solid var(--border); }
             <button class="eye-btn" id="eye-btn" onclick="toggleBalance()" aria-label="Tampilkan atau sembunyikan saldo"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button>
           </div>
           <div class="bal-amount" id="bal-display"><span id="bal-num">Rp 0</span></div>
+          <div class="bal-carry" hidden>Termasuk sisa sebelumnya <span id="bal-carry"></span></div>
           <div style="margin-bottom:16px;">
             <span id="savings-rate" style="display:none;font-size:13px;background:rgba(74,222,128,.08);padding:3px 10px;border-radius:100px;border:1px solid rgba(74,222,128,.15);"></span>
           </div>

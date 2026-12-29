@@ -1114,6 +1114,7 @@ function toggleHideDefault(el) {
 function applyBalVis() {
   const balDisplay = document.getElementById('bal-display');
   if(balDisplay) balDisplay.classList.toggle('hidden-val', balHidden);
+  document.getElementById('bal-carry')?.classList.toggle('hidden-val', balHidden);
   const eyeBtn = document.getElementById('eye-btn');
   if(eyeBtn) eyeBtn.querySelector('use')?.setAttribute('href', balHidden ? '#i-eye-off' : '#i-eye');
   document.querySelectorAll('.bs-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
@@ -1661,10 +1662,19 @@ function renderBalance() {
   const txs = filterByPeriod(state.transactions, currentPeriod);
   const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const bal = inc - exp;
+  const net = inc - exp;
+  // Saldo = uang yang benar-benar tersisa, termasuk sisa dari sebelum periode ini. Periode hanya memilih pemasukan dan pengeluarannya.
+  // 'Bln Lalu' menampilkan sisa uang pada akhir bulan lalu.
+  const sisa = ok => state.transactions.reduce((s,t) => t && ok(t) ? s + (t.type==='income' ? 1 : -1) * (Number(t.amount)||0) : s, 0);
+  const range = currentPeriod === 'all' ? null : getDateRange(currentPeriod);
+  const bal = sisa(t => currentPeriod !== 'prev' || t.date <= range.to);
+  const carry = range ? sisa(t => t.date < range.from) : 0;
+  const rp = n => (n < 0 ? '-' : '') + fmt(n);
 
   const balNum = document.getElementById('bal-num');
-  if(balNum) balNum.textContent = fmt(bal);
+  if(balNum) balNum.textContent = rp(bal);
+  const carryEl = document.getElementById('bal-carry');
+  if(carryEl) { carryEl.textContent = rp(carry); carryEl.parentElement.hidden = !carry; }
 
   const totalInc = document.getElementById('total-inc');
   if(totalInc) totalInc.textContent = fmt(inc);
@@ -1675,7 +1685,7 @@ function renderBalance() {
   const rateEl = document.getElementById('savings-rate');
   if(rateEl) {
     if(inc > 0) {
-      const rate = Math.round((bal / inc) * 100);
+      const rate = Math.round((net / inc) * 100);
       const color = rate >= 20 ? 'var(--green)' : rate >= 0 ? 'var(--amber)' : 'var(--red)';
       rateEl.textContent = (rate >= 0 ? '+' : '') + rate + '% tabungan';
       rateEl.style.color = color;
