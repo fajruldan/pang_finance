@@ -32,6 +32,8 @@ function applyChartDefaults() {
   // (pembatas devicePixelRatio dihapus: selisih DPR asli vs DPR terbatas membuat Chart.js
   //  menghitung ulang kanvas saat layar berubah ukuran -> chart bisa tampil mengecil)
   if (Chart.defaults.animation && window.matchMedia && matchMedia('(max-width: 899.98px)').matches) Chart.defaults.animation.duration = 350;
+  Chart.defaults.font.family = 'Nunito, system-ui, sans-serif'; Chart.defaults.font.weight = 600;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true; Chart.defaults.plugins.legend.labels.boxHeight = 7;
   Chart.register(keepCanvasScale);
 }
 
@@ -109,12 +111,6 @@ function chunkedMore(container) {
     container._io = new IntersectionObserver(es => { if(es[0].isIntersecting) chunkedMore(container); }, { rootMargin: '600px 0px' });
     container._io.observe(el);
   }
-}
-function recapRowHtml(t) {
-  return '<tr><td style="color:var(--muted);font-size:15px;padding:12px 8px;white-space:nowrap;">'+_esc(fmtTanggal(t.date))+'</td>'
-    +'<td style="font-size:16px;font-weight:500;padding:12px 8px;">'+_esc(t.icon||'')+'&nbsp;'+_esc(t.desc||'-')+'</td>'
-    +'<td style="font-size:15px;color:var(--muted);padding:12px 8px;">'+_esc(t.cat||'-')+'</td>'
-    +'<td style="font-size:16px;font-weight:600;text-align:right;padding:12px 8px;white-space:nowrap;color:'+(t.type==='income'?'var(--green)':'var(--red)')+';">'+(t.type==='income'?'+':'-')+' '+fmt(t.amount)+'</td></tr>';
 }
 
 // ─── DATA AKUN DI NEON: OPENAI API KEY ─────────────────────────────────────
@@ -373,14 +369,16 @@ function enhanceCatPicker(id) {
   inp.autocomplete = 'off'; inp.autocapitalize = 'off'; inp.spellcheck = false;
   inp.setAttribute('enterkeyhint', 'done');
   inp.setAttribute('inputmode', 'none');   // ketuk pertama: hanya buka daftar (keyboard HP tidak muncul)
-  inp.placeholder = 'Ketik untuk cari kategori…';
+  inp.placeholder = 'Ketik kategori, misalnya makan';
+  inp.setAttribute('aria-label', 'Kategori');
   const list = document.createElement('div');
   list.className = 'cat-list'; list.style.display = 'none';
   wrap.append(inp, list);
   sel.insertAdjacentElement('afterend', wrap);
 
   let items = [], active = 0, armed = false, switching = false;
-  const show = () => { inp.value = sel.value || ''; };
+  // di form Catat pilihannya terlihat di tombol-tombol di bawahnya, jadi kolom ini kosong siap dicari
+  const show = () => { inp.value = sel.dataset.chips || !sel.value ? '' : CAT_ART[catName(sel.value)] ? catName(sel.value) : sel.value; if (sel.dataset.chips) txChips(); };
   const close = () => { list.style.display = 'none'; inp.setAttribute('inputmode', 'none'); armed = false; show(); };
   const pick = v => {
     sel.value = v;
@@ -391,7 +389,7 @@ function enhanceCatPicker(id) {
     const q = _plain(inp.dataset.q || '');
     const opts = [...sel.options];
     let html = '', n = 0; items = [];
-    const addItem = o => { items.push(o.value); html += '<div class="cat-item' + (o.value === sel.value ? ' sel' : '') + '" data-i="' + (n++) + '">' + _esc(o.value) + '</div>'; };
+    const addItem = o => { items.push(o.value); html += '<div class="cat-item' + (o.value === sel.value ? ' sel' : '') + '" data-i="' + (n++) + '">' + (CAT_ART[catName(o.value)] ? catBadge(o.value, 34) + _esc(catName(o.value)) : _esc(o.value)) + '</div>'; };
     if (q) {
       opts.map(o => [catSearchRank(o, q), o]).filter(x => x[0] >= 0)
         .sort((x, y) => x[0] - y[0]).forEach(x => addItem(x[1]));
@@ -418,7 +416,7 @@ function enhanceCatPicker(id) {
   const fit = () => {
     if (list.style.display === 'none') return;
     const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight, top0 = vv ? vv.offsetTop : 0;
-    const scroller = wrap.closest('.modal');
+    const scroller = wrap.closest('.tx-body, .modal');
     if (scroller) {
       const r = wrap.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
       const want = Math.max(top0, sr.top) + 10;
@@ -511,6 +509,7 @@ function fillSvcOptions(kind) {
   }
 }
 function onTxCatChange(want) {
+  txChips();
   const box = document.getElementById('tx-vehicle'), sel = document.getElementById('tx-svc');
   if (!box || !sel) return;
   const kind = svcKind(document.getElementById('tx-cat')?.value);
@@ -1138,7 +1137,7 @@ function doLogout() {
   historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
   editingTxId = null;
   walFilter = '';
-  currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
+  currentPeriod = 'month'; currentFilter = 'all'; currentRecapPeriod = 'month';
   localStorage.removeItem('xdape_last_screen');
   try { sessionStorage.removeItem('xdape_tx_modal_draft'); } catch(e) {}
   document.getElementById('login-user').value = '';
@@ -1170,7 +1169,7 @@ let balHidden = true;
 function toggleBalance() {
   balHidden = !balHidden;
   localStorage.setItem(userStorageKey(HK), balHidden);
-  applyBalVis();
+  applyBalVis(); renderAll(); renderOpen();
 }
 function toggleHideDefault(el) {
   el.classList.toggle('on');
@@ -1179,40 +1178,29 @@ function toggleHideDefault(el) {
   applyBalVis();
 }
 function applyBalVis() {
-  const balDisplay = document.getElementById('bal-display');
-  if(balDisplay) balDisplay.classList.toggle('hidden-val', balHidden);
-  document.getElementById('bal-carry')?.classList.toggle('hidden-val', balHidden);
   const eyeBtn = document.getElementById('eye-btn');
   if(eyeBtn) eyeBtn.querySelector('use')?.setAttribute('href', balHidden ? '#i-eye-off' : '#i-eye');
-  document.querySelectorAll('.bs-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
-  document.querySelectorAll('.wal-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
-  document.querySelectorAll('.tx-amt').forEach(el => el.classList.toggle('hidden-val', balHidden));
+  document.body.classList.toggle('saldo-tutup', balHidden);          // angka di daftar dikaburkan lewat gaya
   const t = document.getElementById('toggle-hide');
   if(t) t.classList.toggle('on', balHidden);
 }
 
 // ─── BOOT ──────────────────────────────────────────────────────────────────
-let mainChart, donutChart, trendChart;
+let mainChart, trendChart;
 
 // ─── TEMA (TERANG / GELAP / OTOMATIS) ──────────────────────────────────────
 const THEME_KEY = 'xdape_theme';
 const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const getThemePref = () => { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch(e) { return 'auto'; } };
-const resolveTheme = pref => {
-  if (pref === 'light' || pref === 'dark') return pref;
-  return (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
-};
 
 function applyChartTheme() {
-  const txt = cssVar('--chart-text'), grid = cssVar('--chart-grid');
+  const txt = cssVar('--sub'), grid = cssVar('--border'), inc = cssVar('--green'), exp = cssVar('--red'), soft = c => c + '14';
   try {
-    if (donutChart) {
-      donutChart.options.plugins.legend.labels.color = txt;
-      donutChart.update('none');
-    }
     if (mainChart) {
       mainChart.options.plugins.legend.labels.color = txt;
       mainChart.options.scales.x.ticks.color = txt;
+      mainChart.data.datasets[0].backgroundColor = inc;
+      mainChart.data.datasets[1].backgroundColor = exp;
       mainChart.update('none');
     }
     if (trendChart) {
@@ -1220,6 +1208,7 @@ function applyChartTheme() {
       trendChart.options.scales.y.grid.color = grid;
       trendChart.options.scales.y.ticks.color = txt;
       trendChart.options.scales.x.ticks.color = txt;
+      [exp, inc].forEach((c, i) => Object.assign(trendChart.data.datasets[i], { borderColor: c, pointBackgroundColor: c, backgroundColor: soft(c) }));
       trendChart.update('none');
     }
   } catch (e) { console.warn('applyChartTheme:', e); }
@@ -1228,17 +1217,13 @@ function applyChartTheme() {
 function syncThemeUI(theme) {
   // ikon/label menunjukkan mode TUJUAN saat ditekan
   const next = theme === 'dark' ? 'light' : 'dark';
-  document.querySelectorAll('.theme-ico use, #mob-theme-btn use').forEach(u => u.setAttribute('href', next === 'light' ? '#i-sun' : '#i-moon'));
-  document.querySelectorAll('.theme-label').forEach(el => el.textContent = next === 'light' ? 'Light' : 'Dark');
+  document.querySelectorAll('#mob-theme-btn use').forEach(u => u.setAttribute('href', next === 'light' ? '#i-sun' : '#i-moon'));
   const mb = document.getElementById('mob-theme-btn');
-  if (mb) { const lbl = next === 'light' ? 'Ganti ke Light' : 'Ganti ke Dark'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
+  if (mb) { const lbl = next === 'light' ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'; mb.title = lbl; mb.setAttribute('aria-label', lbl); }
 }
 
 function applyTheme() {
-  const theme = resolveTheme(getThemePref());
-  document.documentElement.setAttribute('data-theme', theme);
-  const m = document.getElementById('meta-theme-color');
-  if (m) m.setAttribute('content', theme === 'light' ? '#f5f5f4' : '#0a0a0a');
+  const theme = XT.paint(XT.saved());           // warna, gaya ikon, dan menu bawah: lihat theme.js
   syncThemeUI(theme);
   applyChartTheme();
 }
@@ -1303,9 +1288,9 @@ if (window.matchMedia) {
   const onSys = () => { if (getThemePref() === 'auto') applyTheme(); };
   mq.addEventListener ? mq.addEventListener('change', onSys) : mq.addListener && mq.addListener(onSys);
 }
-syncThemeUI(resolveTheme(getThemePref())); // script ada di akhir <body>, elemen sudah tersedia
+syncThemeUI(XT.isDark(getThemePref()) ? 'dark' : 'light'); // script ada di akhir <body>, elemen sudah tersedia
 
-let currentPeriod='all', currentFilter='all', currentRecapPeriod='week';
+let currentPeriod='month', currentFilter='all', currentRecapPeriod='month';
 let txType='expense';
 let historyDateFrom = '', historyDateTo = '';
 let historyDateAuto = true;   // true = filter tanggal Riwayat otomatis mengikuti bulan berjalan (belum diubah manual)
@@ -1335,7 +1320,6 @@ async function bootApp() {
 
   setTimeout(() => checkGoalDeadlineNotif(), 3000);
 
-  initTopbarScrollBehavior();
   if(!window._netInit) {
     window._netInit = true;
     window.addEventListener('online',  ()=>{ checkOffline(); dbSync('full'); flushActivity(); });
@@ -1494,73 +1478,36 @@ async function photoDelete() {
   cv.addEventListener('wheel', e => { if (!_crop) return; e.preventDefault(); const p = at(e); photoZoom(_crop.k / _crop.min * Math.exp(-e.deltaY / 500), p.x, p.y); }, { passive: false });
 })();
 
-// ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
-function initTopbarScrollBehavior() {
-  if(window._topbarInit) return;            // jangan pasang ulang listener tiap login
-  window._topbarInit = true;
-  let lastY = 0, ticking = false;
-  const topbar = document.querySelector('.topbar');
-  const fab    = document.querySelector('.fab');
-
-  function isFabAlwaysHiddenOnActiveScreen() {
-    const active = document.querySelector('.screen.active');
-    if(!active) return false;
-    const screenName = active.id.replace('screen-', '');
-    return FAB_HIDDEN_SCREENS.has(screenName);
-  }
-
-  function onScroll(y) {
-    const diff = y - lastY;
-
-    if(diff > 8 && y > 80) {
-      if(window.innerWidth < 900 && topbar) topbar.classList.add('topbar-hidden');
-      if(fab) {
-        fab.classList.add('fab-scroll-hidden');
-      }
-    } else if(diff < -8) {
-      if(topbar) topbar.classList.remove('topbar-hidden');
-      if(fab && !isFabAlwaysHiddenOnActiveScreen()) {
-        fab.classList.remove('fab-scroll-hidden');
-      }
-    }
-    lastY = y;
-  }
-
-  const mc = document.querySelector('.main-content');
-  const frame = getY => { if(ticking) return; ticking = true; requestAnimationFrame(() => { ticking = false; onScroll(getY()); }); };
-  window.addEventListener('scroll', () => frame(() => window.scrollY), { passive: true });
-  if(mc) mc.addEventListener('scroll', () => frame(() => mc.scrollTop), { passive: true });
-}
-
+let _wide = null;
 window.addEventListener('resize', () => {
-  if(window.innerWidth >= 900) {
-    document.body.style.overflow = '';
-    document.querySelector('.topbar')?.classList.remove('topbar-hidden');
-  }
+  const w = window.innerWidth >= 900;
+  if (_wide !== null && w !== _wide) { const n = getActiveScreenName(); if (n === 'menu') goScreen('settings'); else if (n === 'home') renderHomeDays(); }
+  _wide = w;
 });
 
 // ─── NAV ───────────────────────────────────────────────────────────────────
-const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings','wallet']);
-
-// Menu bawah di HP hanya 5. Halaman lain (Budget, Tabungan, Terjadwal, Log) dibuka dari Pengaturan > Menu Lainnya
-// atau dari Beranda, dan punya tombol kembali di bilah atas.
-const MAIN_TABS = ['home','recap','history','data','settings'];
-let _lastTab = 'settings';
+// Menu bawah di HP: Beranda, Riwayat, Rekap, Menu. Halaman lain dibuka dari Menu dan punya tombol kembali.
+// Di layar lebar semuanya ada di menu atas; Tampilan dan Log dibuka dari Pengaturan.
+const MAIN_TABS = ['home','history','recap','menu'];
+const isWide = () => window.innerWidth >= 900;
+let _lastTab = 'menu';
 function markNav(name) {
   const isMain = MAIN_TABS.includes(name);
   if (isMain) _lastTab = name;
-  VALID_SCREENS.forEach(n => document.getElementById('snav-' + n)?.classList.toggle('active', n === name));
-  const tab = isMain ? name : 'settings';
+  const top = isMain || !(name === 'look' || name === 'log') ? name : 'settings';
+  VALID_SCREENS.forEach(n => document.getElementById('snav-' + n)?.classList.toggle('active', n === top));
+  const tab = isMain ? name : 'menu';
   MAIN_TABS.forEach(n => {
     const el = document.getElementById('mnav-' + n);
     if (!el) return;
     el.classList.toggle('active', n === tab);
     if (n === name) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
   });
-  document.getElementById('bottom-nav')?.style.setProperty('--i', MAIN_TABS.indexOf(tab));
+  document.documentElement.setAttribute('data-scr', name);
+  XT.bar();
   document.body.classList.toggle('sub-screen', !isMain);
 }
-function goBack() { goScreen(_lastTab); }
+function goBack() { goScreen(isWide() ? 'settings' : _lastTab); }
 
 // Keyboard HP terbuka: menu bawah & tombol + disembunyikan supaya tidak naik menutupi kolom isian
 (function() {
@@ -1578,20 +1525,9 @@ function goBack() { goScreen(_lastTab); }
 
 let _navToken = 0;
 function goScreen(name) {
-  if (name === 'settings' && typeof renderDbStatus === 'function') renderDbStatus();
-  document.querySelector('.topbar')?.classList.remove('topbar-hidden');
-
-  const fab = document.querySelector('.fab');
-  if(fab) {
-    fab.style.display = '';
-    fab.classList.remove('fab-scroll-hidden');
-    if(FAB_HIDDEN_SCREENS.has(name)) {
-      fab.classList.add('fab-hidden');
-    } else {
-      fab.classList.remove('fab-hidden');
-    }
-  }
-
+  if (name === 'menu' && isWide()) name = 'settings';      // halaman Menu hanya untuk HP
+  if (name === 'data') renderDbStatus();
+  if (name !== 'look') lookLeave();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-'+name);
   if(target) target.classList.add('active');
@@ -1604,15 +1540,17 @@ function goScreen(name) {
   const token = ++_navToken;
   requestAnimationFrame(() => setTimeout(() => {
     if(token !== _navToken) return;                       // pengguna sudah pindah lagi
-    if(name==='home')      updateMainChart();
+    if(name==='home')      { renderHomeDays(); updateMainChart(); }
     if(name==='budget')    renderBudgets();
     if(name==='goals')     renderGoals();
-    if(name==='recap')     { initDonutChart(); renderRecap(); }   // renderRecap sudah memanggil buildRecapSelectors
+    if(name==='recap')     renderRecap();
+    if(name==='menu' || name==='settings') renderMenu();
+    if(name==='look')      lookOpen();
     if(name==='history')   { if(historyDateAuto) applyHistoryMonthDefault(); renderHistory(); }
     if(name==='recurring') renderRecurring();
     if(name==='log')       openActivityLog();
     if(name==='wallet')    renderWallets();
-    try { localStorage.setItem('xdape_last_screen', name); } catch(e) {}
+    try { localStorage.setItem('xdape_last_screen', name === 'look' ? 'menu' : name); } catch(e) {}
   }, 0));
 }
 
@@ -1670,17 +1608,13 @@ function filterByPeriod(txs, period) {
 }
 function setPeriod(el, period) {
   currentPeriod = period;
-  document.querySelectorAll('.period-pill').forEach(p => p.classList.remove('active'));
-  if(el) el.classList.add('active');
-  renderBalance(); renderHomeTx(); updateMainChart();
+  syncPeriodPill();
+  renderBalance();
 }
 
 function syncPeriodPill() {
-  document.querySelectorAll('.period-pill').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.period-pill').forEach(p => {
-    const onclick = p.getAttribute('onclick') || '';
-    if(onclick.includes(`'${currentPeriod}'`)) p.classList.add('active');
-  });
+  const el = document.getElementById('hero-period');
+  if(el) el.value = currentPeriod;
 }
 
 // ─── RENDER ────────────────────────────────────────────────────────────────
@@ -1696,8 +1630,16 @@ function renderAll() {
   if(isScreenActive('budget'))  renderBudgets();
   if(isScreenActive('goals'))   renderGoals();
   if(isScreenActive('history')) renderHistory();
-  if(isScreenActive('home'))    updateMainChart();
+  if(isScreenActive('home'))    { renderHomeDays(); updateMainChart(); }
+  if(isScreenActive('recap'))   renderRecap();
+  if(isScreenActive('menu') || isScreenActive('settings')) renderMenu();
   updateSyncUI();
+}
+
+// Halaman yang tidak ikut renderAll tetapi menampilkan uang
+function renderOpen() {
+  if(isScreenActive('budget')) renderBudgets();
+  if(look) lookDraw();
 }
 
 function updateMainChart() {
@@ -1723,78 +1665,48 @@ function fixMainChartSize() {
 }
 
 function renderBalance() {
-  // Dompet menyala: kartu saldo hanya menjumlahkan dompet yang diaktifkan.
+  // Kartu saldo hanya menjumlahkan dompet yang diaktifkan.
   const act = walOn() ? walActives() : null;
   const mine = walTxs();
   const txs = filterByPeriod(mine, currentPeriod);
-  const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const net = inc - exp;
+  const inc = jumlah(txs, 'income'), exp = jumlah(txs, 'expense');
   // Saldo = uang yang benar-benar tersisa, termasuk sisa dari sebelum periode ini. Periode hanya memilih pemasukan dan pengeluarannya.
-  // 'Bln Lalu' menampilkan sisa uang pada akhir bulan lalu.
+  // 'Bulan lalu' menampilkan sisa uang pada akhir bulan lalu.
   const pindah = ok => act ? (state.moves || []).reduce((s,m) => m && ok(m) ? s + walFlow(m, act) : s, 0) : 0;
   const sisa = ok => pindah(ok) + mine.reduce((s,t) => t && ok(t) ? s + (t.type==='income' ? 1 : -1) * (Number(t.amount)||0) : s, 0);
   const range = currentPeriod === 'all' ? null : getDateRange(currentPeriod);
   const bal = sisa(t => currentPeriod !== 'prev' || t.date <= range.to);
-  const carry = range ? sisa(t => t.date < range.from) : 0;
-  const rp = n => (n < 0 ? '-' : '') + fmt(n);
+  const wait = dbWaiting(), put = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
 
-  const moved = pindah(t => !range || (t.date >= range.from && (currentPeriod !== 'prev' || t.date <= range.to)));
-
-  const title = document.getElementById('bal-title');
-  if(title) title.textContent = 'Total Saldo';
-  const balNum = document.getElementById('bal-num');
-  const wait = dbWaiting();
-  if(balNum) { balNum.textContent = wait ? 'Memuat…' : rp(bal); balNum.classList.toggle('waiting', wait); }
-  const moveEl = document.getElementById('bal-move');
-  if(moveEl) { moveEl.textContent = rp(moved); moveEl.parentElement.hidden = !moved; document.getElementById('bal-move-label').textContent = moved > 0 ? 'Pindahan dari dompet lain' : 'Dipindah ke dompet lain'; }
-  const carryEl = document.getElementById('bal-carry');
-  if(carryEl) { carryEl.textContent = rp(carry); carryEl.parentElement.hidden = !carry; }
-
-  const totalInc = document.getElementById('total-inc');
-  if(totalInc) totalInc.textContent = wait ? '…' : fmt(inc);
-
-  const totalExp = document.getElementById('total-exp');
-  if(totalExp) totalExp.textContent = wait ? '…' : fmt(exp);
-
-  const rateEl = document.getElementById('savings-rate');
-  if(rateEl) {
-    if(inc > 0) {
-      const rate = Math.round((net / inc) * 100);
-      const color = rate >= 20 ? 'var(--green)' : rate >= 0 ? 'var(--amber)' : 'var(--red)';
-      rateEl.textContent = (rate >= 0 ? '+' : '') + rate + '% tabungan';
-      rateEl.style.color = color;
-      rateEl.style.display = 'inline';
-    } else {
-      rateEl.style.display = 'none';
-    }
-  }
-
-  const pendingCount = document.getElementById('pending-count');
-  if(pendingCount) pendingCount.textContent = visiblePending();
-
+  put('bal-title', currentPeriod === 'prev' ? 'Saldo akhir bulan lalu' : 'Total saldo');
+  put('bal-num', wait ? 'Memuat…' : balHidden ? 'Rp ••••••••' : (bal < 0 ? '-' : '') + fmt(bal));
+  const num = document.getElementById('bal-num');
+  if(num) { num.classList.toggle('waiting', wait); num.classList.toggle('neg', !wait && !balHidden && bal < 0); num.style.setProperty('--n', num.textContent.length); }
+  put('total-inc', wait ? '…' : balHidden ? 'Rp ••••••' : fmt(inc));
+  put('total-exp', wait ? '…' : balHidden ? 'Rp ••••••' : fmt(exp));
+  put('hero-say', wait ? 'Mengambil data…' : sisaKalimat(inc, exp, currentPeriod, balHidden));
+  const t = todayStr();
+  put('hero-date', tglPanjang(t) + ' ' + t.slice(0, 4));
+  syncPeriodPill();
   applyBalVis();
 }
 
-function txCard(t, home) {
+/** Satu baris transaksi. mode: 'home' menulis harinya, 'recap' menulis tanggalnya, lainnya hanya jamnya. */
+function txCard(t, mode) {
   if(!t) return '';
-  const amount = Number(t.amount) || 0;
-  const icon = t.icon || '💸';
-  const desc = t.desc || 'Tanpa keterangan';
-  const date = t.date ? fmtTanggal(t.date) : '-';
-  const cat = t.cat || 'Lainnya';
-
-  return `<div class="tx-item" id="tx-${_esc(t.id)}" onclick="openEditTx(${_jsArg(t.id)})">
-    <div class="tx-ico">${_esc(icon)}</div>
+  const lain = mode !== 'home' && walOn() && walActives().length > 1 && walOf(t) !== WAL_MAIN ? walLabel(t.wallet) : '';
+  const when = mode === 'home' ? (t.date === todayStr() ? ('hari ini ' + jam(t.time)).trim() : hariDekat(t.date || todayStr())) : mode === 'recap' ? fmtTanggal(t.date) : jam(t.time);
+  const km = (t.km > 0 || t.svc) ? [t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(', ') : '';
+  return `<div class="tx-item" id="tx-${_esc(t.id)}" role="button" tabindex="0" onclick="openEditTx(${_jsArg(t.id)})" onkeydown="if(event.key==='Enter')this.click()">
+    ${catBadge(t.cat, 42, t.icon)}
     <div class="tx-meta">
-      <div class="tx-name">${_esc(desc)}</div>
-      <div class="tx-sub">${_esc(date)}${!home && walOn() && walActives().length > 1 && walOf(t) !== WAL_MAIN ? ' · ' + _esc(walLabel(t.wallet)) : ''} · ${_esc(cat)}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${_esc([t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · '))}</div>` : ''}
+      <div class="tx-name">${_esc(t.desc || 'Tanpa keterangan')}</div>
+      <div class="tx-sub">${_esc([catBrief(t.cat), when, lain].filter(Boolean).join(', '))}</div>${km ? `<div class="tx-sub tx-km">${_esc(km)}</div>` : ''}
     </div>
     <div class="tx-right">
-      <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
-      <div class="tx-sync${t.synced?' ok':''}"></div>
+      <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'}${fmt(Number(t.amount) || 0)}</div>
+      ${t.synced ? '' : '<div class="tx-sync" title="Belum terkirim"></div>'}
     </div>
-    <button class="icon-btn sm danger tx-del" onclick="event.stopPropagation();deleteTx(${_jsArg(t.id)})" title="Hapus" aria-label="Hapus transaksi">${ico('trash-2')}</button>
   </div>`;
 }
 
@@ -1814,7 +1726,7 @@ function deleteTx(id) {
         <button onclick="document.getElementById('del-dialog').remove()"
           style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
         <button onclick="confirmDeleteTx(${_jsArg(id)})"
-          style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+          style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--bad);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -1827,14 +1739,16 @@ async function confirmDeleteTx(id) {
   save();
   if (delTx) logActivity('tx_delete', delTx);
   document.getElementById('del-dialog')?.remove();
+  if(editingTxId) { document.getElementById('tx-overlay').classList.remove('open'); closeEditMode(); }
   renderAll();
   showToast(navigator.onLine ? 'Transaksi dihapus' : 'Dihapus — akan terkirim ke database saat online');
 }
 
 function renderHomeTx() {
-  const txs = filterByPeriod(walTxs(), currentPeriod).slice(0,6);
   const container = document.getElementById('home-tx');
-  if(container) container.innerHTML = txs.length ? txs.map(t => txCard(t, true)).join('') : dbWaiting() ? dbWaitHtml() : '<div class="tx-empty">Belum ada transaksi</div>';
+  if(!container) return;
+  const txs = walTxs().filter(Boolean).slice().sort((a,b) => b.date.localeCompare(a.date)).slice(0,5);
+  container.innerHTML = txs.length ? txs.map(t => txCard(t, 'home')).join('') : dbWaiting() ? dbWaitHtml() : '<div class="tx-empty">Belum ada transaksi</div>';
 }
 function dbWaitHtml() {
   if (navigator.onLine && dbStatus.state !== 'error') return '<div class="tx-empty">Mengambil data dari database…</div>';
@@ -1848,6 +1762,9 @@ function renderHistory() {
   if(currentFilter==='income')  txs = txs.filter(t=>t.type==='income');
   if(currentFilter==='expense') txs = txs.filter(t=>t.type==='expense');
   if(currentFilter==='pending') txs = txs.filter(t=>!t.synced);
+  const wait = document.getElementById('hist-pending');
+  if(wait) wait.hidden = currentFilter !== 'pending' && !visiblePending();
+  histHead();
   renderWalletFilter();
   if(walFilter) txs = txs.filter(t => walOf(t) === walFilter);
   // Default "bulan ini" tidak boleh menyembunyikan transaksi pending dari bulan lain
@@ -1856,48 +1773,33 @@ function renderHistory() {
   if(historyDateTo   && !skipAutoRange) txs = txs.filter(t => t.date <= historyDateTo);
   if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q) || (t.svc||'').toLowerCase().includes(q) || (walOn() && t.wallet && walName(t.wallet).toLowerCase().includes(q)));
 
+  const inc = jumlah(txs, 'income'), exp = jumlah(txs, 'expense');
   const sumEl = document.getElementById('history-summary');
-  if(sumEl) {
-    const inc = txs.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
-    const exp = txs.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
-    sumEl.innerHTML = txs.length
-      ? `<span style="color:var(--sub);font-size:14px;">${txs.length} transaksi</span> &nbsp; <span style="color:var(--green);font-size:14px;">+${fmt(inc)}</span> &nbsp; <span style="color:var(--red);font-size:14px;">-${fmt(exp)}</span>`
-      : '';
-  }
+  if(sumEl) sumEl.innerHTML = txs.length ? `<span>${txs.length} transaksi</span>${inc ? `<b class="plus">+${polos(inc)}</b>` : ''}${exp ? `<b class="minus">-${polos(exp)}</b>` : ''}` : '';
 
   const container = document.getElementById('history-tx');
   if(container) {
-    if(txs.length) renderChunked(container, txs, t => txCard(t), { chunk: 40 });
+    txs.sort((a,b) => String(b.date).localeCompare(String(a.date)));        // urutan dalam satu hari tetap
+    const day = {}, head = new Set();
+    let last = '';
+    for(const t of txs) { const d = day[t.date] || (day[t.date] = [0, 0]); d[t.type === 'income' ? 0 : 1] += Number(t.amount) || 0; if(t.date !== last) { head.add(t); last = t.date; } }
+    const now = todayStr(), judul = d => !d ? '-' : d === now ? 'Hari ini' : d === dayPlus(now, -1) ? 'Kemarin' : tglPanjang(d) + (d.slice(0, 4) === now.slice(0, 4) ? '' : ' ' + d.slice(0, 4));
+    const row = t => (head.has(t) ? `<div class="day-hd"><h3>${_esc(judul(t.date))}</h3>${day[t.date][0] ? `<b class="plus">+${polos(day[t.date][0])}</b>` : ''}${day[t.date][1] ? `<b class="minus">-${polos(day[t.date][1])}</b>` : ''}</div>` : '') + txCard(t);
+    if(txs.length) renderChunked(container, txs, row, { chunk: 40 });
     else { if(container._io) container._io.disconnect(); container.innerHTML = '<div class="tx-empty">Tidak ada transaksi</div>'; }
   }
 }
 
 function setFilter(el, f) {
   currentFilter = f;
-  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#hist-filters .filter-pill').forEach(p => p.classList.remove('active'));
   if(el) el.classList.add('active');
   renderHistory();
 }
 
 // ─── CHARTS ────────────────────────────────────────────────────────────────
-function initDonutChart() {
-  if(donutChart) return;
-  if(typeof Chart === 'undefined') return;
-  const donutEl = document.getElementById('donut-chart');
-  if(!donutEl) return;
-  donutChart = new Chart(donutEl.getContext('2d'), {
-    type:'doughnut',
-    data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderWidth:0, hoverOffset:6 }] },
-    options:{
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout:'68%',
-      plugins:{ legend:{ position:'bottom', labels:{color:cssVar('--chart-text'),font:{size:12},padding:14,boxWidth:10} } }
-    }
-  });
-}
 
-const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:cssVar('--chart-text'), font:{size:12} } } } });
+const chartBase = () => ({ responsive:true, plugins:{ legend:{ labels:{ color:cssVar('--sub'), font:{size:12} } } } });
 
 function initCharts() {
   const chartEl = document.getElementById('main-chart');
@@ -1909,15 +1811,15 @@ function initCharts() {
   mainChart = new Chart(ctx, {
     type:'bar',
     data:{ labels:d.labels, datasets:[
-      { label:'Pemasukan',   data:d.inc.map(v=>v||null), backgroundColor:'rgba(74,222,128,.7)',  borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 },
-      { label:'Pengeluaran', data:d.exp.map(v=>v||null), backgroundColor:'rgba(248,113,113,.7)', borderRadius:4, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 }
+      { label:'Masuk',   data:d.inc.map(v=>v||null), borderRadius:6, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 },
+      { label:'Keluar', data:d.exp.map(v=>v||null), borderRadius:6, borderSkipped:false, barPercentage:0.5, categoryPercentage:0.9 }
     ]},
     options:{ ...chartBase(),
       maintainAspectRatio:false,   // tinggi mengikuti kotak .chart-canvas-box, bukan rasio lebar/tinggi
       skipNull: true,
       scales:{
         y:{ display:false },
-        x:{ grid:{display:false}, ticks:{ color:cssVar('--chart-text'), font:{size:12} } }
+        x:{ grid:{display:false}, ticks:{ color:cssVar('--sub'), font:{size:12} } }
       }
     }
   });
@@ -1927,14 +1829,15 @@ function initCharts() {
   trendChart = new Chart(document.getElementById('trend-chart').getContext('2d'), {
     type:'line',
     data:{ labels:[], datasets:[
-      { label:'Pengeluaran', data:[], borderColor:'#f87171', tension:.4, fill:true, backgroundColor:'rgba(248,113,113,.06)', pointRadius:2, pointBackgroundColor:'#f87171' },
-      { label:'Pemasukan',  data:[], borderColor:'#4ade80', tension:.4, fill:true, backgroundColor:'rgba(74,222,128,.04)',  pointRadius:2, pointBackgroundColor:'#4ade80' }
+      { label:'Keluar', data:[], tension:.35, fill:true, pointRadius:2 },
+      { label:'Masuk',  data:[], tension:.35, fill:true, pointRadius:2 }
     ]},
     options:{ ...chartBase(), maintainAspectRatio:false, scales:{
-      y:{ grid:{color:cssVar('--chart-grid')}, ticks:{color:cssVar('--chart-text'),font:{size:11},callback:v=>fmtShort(v)} },
-      x:{ grid:{display:false}, ticks:{color:cssVar('--chart-text'),font:{size:11}} }
+      y:{ grid:{color:cssVar('--border')}, ticks:{color:cssVar('--sub'),font:{size:11},callback:v=>fmtShort(v)} },
+      x:{ grid:{display:false}, ticks:{color:cssVar('--sub'),font:{size:11}} }
     }}
   });
+  applyChartTheme();
 }
 
 function getChartData(period) {
@@ -1996,57 +1899,21 @@ function switchChartPeriod(el, p) {
 // ─── RECAP ─────────────────────────────────────────────────────────────────
 function setRecapPeriod(el, p) {
   currentRecapPeriod = p;
-  document.querySelectorAll('.recap-tab').forEach(t=>t.classList.remove('active'));
-  if(el) el.classList.add('active');
-  const ms = document.getElementById('recap-month-select');
-  const ys = document.getElementById('recap-year-select');
-  if(ms) ms.style.display = p==='pilih-bulan' ? 'block' : 'none';
-  if(ys) ys.style.display = p==='pilih-tahun' ? 'block' : 'none';
-  if(p === 'pilih-bulan') {
-    buildRecapSelectors();
-    const months = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
-    if(months.length) { currentRecapPeriod = 'ym:' + months[0]; renderRecap(); }
-  } else if(p === 'pilih-tahun') {
-    buildRecapSelectors();
-    const years = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
-    if(years.length) { currentRecapPeriod = 'yr:' + years[0]; renderRecap(); }
-  } else {
-    renderRecap();
-  }
+  renderRecap();
 }
 
+// Pilihan periode: hanya bulan dan tahun yang punya transaksi
 function buildRecapSelectors() {
-  const months = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
-  const years  = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
-  const activeYm = currentRecapPeriod.startsWith('ym:') ? currentRecapPeriod.slice(3) : (months[0]||'');
-  const activeYr = currentRecapPeriod.startsWith('yr:') ? currentRecapPeriod.slice(3) : (years[0]||'');
-
-  const ms = document.getElementById('recap-month-select');
-  if(ms && months.length) {
-    ms.innerHTML = '<div class="rc-picker-wrap"><div class="rc-picker-label">Pilih Bulan</div><div class="rc-chips" id="rc-month-chips"></div></div>';
-    const container = document.getElementById('rc-month-chips');
-    months.forEach(m => {
-      const [y,mo] = m.split('-');
-      const chip = document.createElement('div');
-      chip.className = 'rc-chip' + (m===activeYm ? ' active' : '');
-      chip.innerHTML = '<span class="rc-chip-month">' + (BULAN_PANJANG[parseInt(mo)] || '') + '</span>';
-      chip.addEventListener('click', function() { currentRecapPeriod = 'ym:' + m; buildRecapSelectors(); renderRecap(); });
-      container.appendChild(chip);
-    });
-  }
-
-  const ys = document.getElementById('recap-year-select');
-  if(ys && years.length) {
-    ys.innerHTML = '<div class="rc-picker-wrap"><div class="rc-picker-label">Pilih Tahun</div><div class="rc-chips" id="rc-year-chips"></div></div>';
-    const container = document.getElementById('rc-year-chips');
-    years.forEach(y => {
-      const chip = document.createElement('div');
-      chip.className = 'rc-chip rc-chip-year-only' + (y===activeYr ? ' active' : '');
-      chip.textContent = y;
-      chip.addEventListener('click', function() { currentRecapPeriod = 'yr:' + y; buildRecapSelectors(); renderRecap(); });
-      container.appendChild(chip);
-    });
-  }
+  const el = document.getElementById('recap-period');
+  if(!el) return;
+  const txs = walTxs().filter(t => t && t.date), uniq = n => [...new Set(txs.map(t => t.date.slice(0,n)))].sort().reverse();
+  const now = todayStr(), opt = (v, n) => '<option value="' + v + '">' + _esc(n) + '</option>';
+  el.innerHTML = '<optgroup label="Terbaru">' + opt('week', '7 hari terakhir') + opt('month', ymLabel(now)) + opt('prev', ymLabel(ymPlus(now.slice(0,7), -1))) + '</optgroup>' +
+    '<optgroup label="Per bulan">' + uniq(7).map(m => opt('ym:' + m, ymLabel(m))).join('') + '</optgroup>' +
+    '<optgroup label="Per tahun">' + uniq(4).map(y => opt('yr:' + y, 'Tahun ' + y)).join('') + '</optgroup>';
+  el.value = currentRecapPeriod;
+  if(!el.value) el.value = currentRecapPeriod = 'month';
+  document.getElementById('recap-label').textContent = el.selectedOptions[0].textContent;
 }
 
 function fmtTanggal(ds) {
@@ -2059,72 +1926,59 @@ function fmtTanggal(ds) {
 
 function renderRecap() {
   buildRecapSelectors();
-  if(currentRecapPeriod==='pilih-bulan' || currentRecapPeriod==='pilih-tahun') return;
-  const txs = filterByPeriod(walTxs(), currentRecapPeriod);
-  const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
-  const sel = inc - exp;
-  const summaryEl = document.getElementById('recap-summary');
-  if(summaryEl) {
-    summaryEl.innerHTML=`
-      <div class="recap-box"><div class="recap-box-label">Pemasukan</div><div class="recap-box-val" style="color:var(--green)">${fmt(inc)}</div></div>
-      <div class="recap-box"><div class="recap-box-label">Pengeluaran</div><div class="recap-box-val" style="color:var(--red)">${fmt(exp)}</div></div>
-      <div class="recap-box"><div class="recap-box-label">Selisih</div><div class="recap-box-val" style="color:${sel>=0?'var(--green)':'var(--red)'}">${fmt(sel)}</div></div>
-      <div class="recap-box"><div class="recap-box-label">Transaksi</div><div class="recap-box-val" style="color:var(--sub)">${txs.length}</div></div>
-    `;
-  }
+  const p = currentRecapPeriod, r = getDateRange(p), year = p.startsWith('yr:');
+  const txs = filterByPeriod(walTxs(), p).filter(Boolean);
+  const inc = jumlah(txs, 'income'), exp = jumlah(txs, 'expense'), sel = inc - exp;
+  const rp = n => balHidden ? 'Rp ••••••' : fmt(n);
+  const part = exp > 0 ? Math.min(100, exp / Math.max(inc, exp) * 100) : 0;
+  document.getElementById('recap-summary').innerHTML = `<div class="split-card">
+    <span>Uang masuk</span><b class="plus big">${rp(inc)}</b>
+    <div class="split" aria-hidden="true">${part > 0 ? `<i class="out" style="flex:${part}"></i>` : ''}${part < 100 && inc > 0 ? `<i class="left" style="flex:${100 - part}"></i>` : ''}</div>
+    <div class="split-two"><div><span>Keluar</span><b class="minus">${rp(exp)}</b></div><div><span>${sel < 0 ? 'Kurang' : 'Sisa'}</span><b class="${sel < 0 ? 'minus' : 'rest'}">${rp(sel)}</b></div></div></div>`;
 
-  const catMap={};
-  txs.filter(t=>t && t.type==='expense').forEach(t=>{ catMap[t.cat]=(catMap[t.cat]||0)+(Number(t.amount)||0); });
-  const cats=Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]);
-  const CAT_COLORS = CAT_HEX;
-  const COLS=['#f87171','#fb923c','#facc15','#a78bfa','#34d399','#f472b6','#38bdf8','#fbbf24','#4ade80','#6366f1','#818cf8','#e879f9'];
+  // ke mana uang pergi dan dari mana uang masuk
+  const where = (type, id, total) => {
+    const m = {};
+    txs.forEach(t => { if(t.type === type) m[t.cat || 'Lainnya'] = (m[t.cat || 'Lainnya'] || 0) + (Number(t.amount) || 0); });
+    const l = Object.keys(m).sort((a,b) => m[b] - m[a]);
+    document.getElementById(id + '-sec').hidden = !l.length;
+    document.getElementById(id).innerHTML = l.map(c => { const v = CAT_ART[catName(c)], pc = m[c] / Math.max(1, total) * 100;
+      return `<button type="button" class="where" onclick="openCatHistory(${_jsArg(catName(c))})">${catBadge(c, 30)}<span class="w-name">${_esc(catBrief(c))}</span><span class="w-bar" data-k="${v ? v[2] : 'x'}" style="--c:${v ? v[1] : CAT_HEX[c] || '#0797b8'}"><i style="width:${Math.max(4, m[c] / m[l[0]] * 100)}%"></i></span><span class="w-num"><b>${rp(m[c])}</b><small>${pc < .5 ? '<1' : Math.round(pc)}%</small></span></button>`; }).join('');
+  };
+  where('expense', 'recap-out', exp);
+  where('income', 'recap-in', inc);
 
-  if(donutChart) {
-    donutChart.data.labels=cats;
-    donutChart.data.datasets[0].data=cats.map(c=>catMap[c]);
-    donutChart.data.datasets[0].backgroundColor=cats.map((c,i)=>CAT_COLORS[c]||COLS[i%COLS.length]);
-    donutChart.update();
-  }
-
-  const r = getDateRange(currentRecapPeriod)||{from:'2020-01-01',to:localDateStr(new Date())};
-  let tL=[],tI=[],tE=[];
-  const from=new Date(r.from), to=new Date(r.to);
-  const diffDays = (to-from)/86400000;
-
-  let trendTitle = 'Tren Harian';
-  if(currentRecapPeriod.startsWith('ym:')) { const [y,mo]=currentRecapPeriod.slice(3).split('-'); trendTitle='Tren Harian — '+(BULAN_PANJANG[parseInt(mo)] || ''); }
-  else if(currentRecapPeriod.startsWith('yr:')) trendTitle='Tren Per Bulan — '+currentRecapPeriod.slice(3);
-  const trendTitleEl = document.getElementById('trend-chart-title');
-  if(trendTitleEl) trendTitleEl.textContent = trendTitle;
-
-  if(currentRecapPeriod.startsWith('yr:') || diffDays > 60) {
-    const mI=new Array(12).fill(0), mE=new Array(12).fill(0);
-    txs.forEach(t=>{ const m=parseInt(t.date.slice(5,7))-1; if(t.type==='income') mI[m]+= (Number(t.amount)||0); else mE[m]+= (Number(t.amount)||0); });
-    tL=BULAN_PENDEK.slice(1); tI=mI; tE=mE;
+  // keluar per hari, atau per bulan untuk satu tahun
+  const now = todayStr();
+  let L, tI, tE;
+  if(year) {
+    const y = p.slice(3);
+    tI = new Array(12).fill(0); tE = new Array(12).fill(0);
+    txs.forEach(t => { (t.type === 'income' ? tI : tE)[+t.date.slice(5,7) - 1] += Number(t.amount) || 0; });
+    L = BULAN_PENDEK.slice(1);
+    drawDays('recap-days', tE.map((v,i) => ({ v, few: L[i], full: L[i] + ' ' + y, now: y + '-' + String(i+1).padStart(2,'0') === now.slice(0,7) })));
   } else {
-    for(let d=new Date(from);d<=to;d.setDate(d.getDate()+1)) {
-      const ds=localDateStr(d);
-      tL.push(['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()]+'/'+d.getDate());
-      const dx=txs.filter(t=>t.date===ds);
-      tI.push(dx.filter(t=>t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0));
-      tE.push(dx.filter(t=>t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0));
-    }
+    const to = p === 'month' ? monthRangeOf(r.from).to : r.to;
+    const out = dayItems(txs, r.from, to, 'expense');
+    drawDays('recap-days', out);
+    tE = out.map(x => x.v); tI = dayItems(txs, r.from, to, 'income').map(x => x.v);
+    L = out.map(x => HARI_PENDEK[dateOf(x.d).getDay()] + '/' + (+x.d.slice(8,10)));
   }
+  document.getElementById('recap-days-sec').hidden = !exp;
+  document.getElementById('recap-days-title').textContent = year ? 'Keluar per bulan' : 'Keluar per hari';
+  document.getElementById('trend-chart-title').textContent = year ? 'Tren per bulan ' + p.slice(3) : p === 'week' ? 'Tren harian' : 'Tren harian ' + BULAN_PANJANG[+r.from.slice(5,7)];
   if(trendChart) {
-    trendChart.data.labels=tL;
-    trendChart.data.datasets[0].data=tE;
-    trendChart.data.datasets[1].data=tI;
+    trendChart.data.labels = L;
+    trendChart.data.datasets[0].data = tE;
+    trendChart.data.datasets[1].data = tI;
     trendChart.update();
   }
 
-  const tbody = document.getElementById('recap-tbody');
-  if(tbody) {
-    const recapRows = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));
-    if(tbody._io) tbody._io.disconnect();
-    if(recapRows.length) renderChunked(tbody, recapRows, recapRowHtml, { chunk: 40, row: true });
-    else tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-size:17px;">Tidak ada transaksi</td></tr>';
-  }
+  const list = document.getElementById('recap-tbody');
+  const rows = txs.slice().sort((a,b) => b.date.localeCompare(a.date));
+  if(list._io) list._io.disconnect();
+  if(rows.length) renderChunked(list, rows, t => txCard(t, 'recap'), { chunk: 40 });
+  else list.innerHTML = '<div class="tx-empty">Tidak ada transaksi</div>';
 }
 
 // ─── BUDGET ────────────────────────────────────────────────────────────────
@@ -2143,47 +1997,12 @@ function budgetSpentList() {
 }
 
 function renderBudgets() {
-  const spentList = budgetSpentList();
   const container = document.getElementById('budget-list');
   if(!container) return;
-
-  const sumEl = document.getElementById('budget-summary');
-  if(sumEl) {
-    const totalLimit = state.budgets.reduce((s,b) => s + (Number(b.limit)||0), 0);
-    const totalSpent = spentList.reduce((a,b) => a + b, 0);
-    const pctTotal = totalLimit > 0 ? Math.min(100, Math.round(totalSpent/totalLimit*100)) : 0;
-    const warn = pctTotal >= 80;
-    sumEl.innerHTML = `
-      <div class="recap-box">
-        <div class="recap-box-label">Total Budget</div>
-        <div class="recap-box-val">${fmt(totalLimit)}</div>
-      </div>
-      <div class="recap-box">
-        <div class="recap-box-label">Terpakai ${pctTotal}%</div>
-        <div class="recap-box-val" style="color:${warn?'var(--red)':'var(--green)'}">${fmt(totalSpent)}</div>
-      </div>`;
-  }
-
-  container.innerHTML = state.budgets.map((b, i) => {
-    const spent = spentList[i];
-    const pct = Math.min(100, Math.round(spent/(b.limit||1)*100));
-    const warn = pct >= 80;
-    return `<div class="budget-item">
-      <div class="budget-row">
-        <div class="budget-name"><span class="budget-ico">${_esc(b.icon)}</span><span>${_esc(b.name)}</span></div>
-        <div class="budget-actions">
-          <button class="icon-btn sm" onclick="editBudgetLimit(${i})" title="Edit limit" aria-label="Edit limit">${ico('pencil')}</button>
-          <button class="icon-btn sm danger" onclick="deleteBudget(${i})" title="Hapus" aria-label="Hapus budget">${ico('trash-2')}</button>
-        </div>
-      </div>
-      <div class="budget-meta">
-        <div class="budget-pct" style="color:${warn?'var(--red)':'var(--text)'}">${pct}%</div>
-        <div class="budget-nums">${fmt(spent)} dari ${fmt(b.limit)}</div>
-      </div>
-      <div class="budget-track"><div class="budget-fill" style="width:${pct}%;background:${warn?'var(--red)':_esc(b.color)}"></div></div>
-    </div>`;
-  }).join('');
-
+  const l = budgetThin(), left = l.reduce((s,x) => s + x.left, 0), t = todayStr();
+  document.getElementById('budget-summary').innerHTML = !l.length ? 'Tentukan batas belanja per kategori supaya pengeluaran terkendali.' :
+    `${left < 0 ? 'Lewat' : 'Sisa'} <b${left < 0 ? ' class="over"' : ''}>${balHidden ? 'Rp ••••' : fmt(left)}</b> sampai ${+monthRangeOf(t).to.slice(8)} ${BULAN_PANJANG[+t.slice(5,7)]}`;
+  container.innerHTML = l.sort((a,b) => a.i - b.i).map(x => tankHtml(x, 'editBudgetLimit(' + x.i + ')')).join('');
   checkBudgetAlerts();
 }
 
@@ -2193,14 +2012,15 @@ function editBudgetLimit(i) {
   const div = document.createElement('div'); div.id = 'budget-dialog';
   div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
-    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:4px;">${_esc(b.icon)} ${_esc(b.name)}</div>
-    <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:16px;">Ubah batas budget bulanan</div>
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:4px;">${_esc(b.name)}</div>
+    <div style="text-align:center;font-size:14px;color:var(--muted);margin-bottom:16px;">Batas per bulan</div>
     <input id="budget-limit-inp" type="text" inputmode="numeric" placeholder="0"
       style="width:100%;box-sizing:border-box;background:var(--raised);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;font-size:24px;font-weight:700;color:var(--text);text-align:right;outline:none;"
       oninput="fmtInput(this)"/>
     <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="trash" onclick="document.getElementById('budget-dialog').remove();deleteBudget(${i})" aria-label="Hapus budget">${ico('trash-2')}</button>
       <button onclick="document.getElementById('budget-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
-      <button onclick="confirmEditBudget(${i})" style="flex:2;padding:14px;border-radius:12px;border:none;background:var(--text);color:var(--bg);font-size:15px;font-weight:700;cursor:pointer;">Simpan</button>
+      <button onclick="confirmEditBudget(${i})" style="flex:2;padding:14px;border-radius:12px;border:none;background:var(--a);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Simpan</button>
     </div>
   </div>`;
   document.body.appendChild(div);
@@ -2275,7 +2095,7 @@ function deleteGoal(i) {
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(g.icon || '')} ${_esc(g.name || '')}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
-      <button onclick="confirmDeleteGoal(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+      <button onclick="confirmDeleteGoal(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--bad);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
     </div>
   </div>`;
   document.body.appendChild(div);
@@ -2317,70 +2137,40 @@ function confirmGoalMoney(i, isDeposit) {
 
 // ─── BUDGET NOTIFICATIONS ──────────────────────────────────────────────────
 function checkBudgetAlerts() {
-  const alerts = [];
-  const spentList = budgetSpentList();
-  state.budgets.forEach((b, i) => {
-    const spent = spentList[i];
-    const pct = b.limit > 0 ? Math.round(spent / b.limit * 100) : 0;
-    if(pct >= 100) alerts.push({ name: b.name, icon: b.icon, pct, level: 'over' });
-    else if(pct >= 80) alerts.push({ name: b.name, icon: b.icon, pct, level: 'warn' });
-  });
-
-  const container = document.getElementById('budget-alert-bar');
-  if(!container) return;
-  if(!alerts.length) { container.innerHTML = ''; container.style.display = 'none'; return; }
-
-  container.style.display = 'block';
-  container.innerHTML = alerts.map(a => {
-    const isOver = a.level === 'over';
-    const bg = isOver ? 'rgba(248,113,113,0.08)' : 'rgba(251,191,36,0.07)';
-    const border = isOver ? 'rgba(248,113,113,0.25)' : 'rgba(251,191,36,0.2)';
-    const color = isOver ? 'var(--red)' : 'var(--amber)';
-    const msg = isOver
-      ? `${_esc(a.icon)} <b>${_esc(a.name)}</b> — budget <b>melebihi batas</b> (${a.pct}%)`
-      : `${_esc(a.icon)} <b>${_esc(a.name)}</b> — budget hampir habis (${a.pct}%)`;
-    return `<div class="budget-alert-item" style="background:${bg};border:1px solid ${border};color:${color};" onclick="goScreen('budget')">${msg}</div>`;
-  }).join('');
+  renderHomeBudget();
+  const el = document.getElementById('budget-alert-bar');
+  if(!el) return;
+  const l = budgetThin().filter(x => x.pct <= 20), x = l[0];
+  if(!x) { el.innerHTML = ''; return; }
+  const n = _esc(catBrief(x.b.name)), more = l.length > 1 ? ', ' + (l.length - 1) + ' lainnya' : '';
+  const say = balHidden ? 'Budget ' + n + (x.left < 0 ? ' lewat batas' : ' menipis') : x.left < 0 ? 'Budget ' + n + ' lewat ' + fmt(x.left) : 'Budget ' + n + ' tinggal ' + fmt(x.left);
+  el.innerHTML = `<button type="button" class="alert-pill" onclick="goScreen('budget')"><i class="${x.left < 0 ? 'over' : ''}"></i><span>${say}${more}</span>${ico('chevron-right')}</button>`;
 }
 
 // ─── BUDGET ADD/DELETE ─────────────────────────────────────────────────────
-const BUDGET_EMOJIS = ['🍔','🛵','🛒','💊','🎮','📚','🏠','💼','✈️','☕','🎨','🎁','💇','⚽','🎵','💸'];
-let budgetEmoji = '💸';
-
 function openAddBudgetModal() {
-  budgetEmoji = '💸';
-  buildBudgetEmojiRow();
-  document.getElementById('new-budget-name').value = '';
+  const el = document.getElementById('new-budget-name');
+  el.innerHTML = CATS.expense.map(c => '<option value="' + _esc(catVal(c)) + '">' + _esc(c[1]) + '</option>').join('');
+  enhanceCatPicker('new-budget-name');
+  const free = CATS.expense.find(c => !state.budgets.some(b => b.name === c[1]));
+  el.value = catVal(free || CATS.expense[0]);
   document.getElementById('new-budget-limit').value = '';
   document.getElementById('new-budget-limit').dataset.raw = '0';
   document.getElementById('add-budget-overlay').classList.add('open');
-  setTimeout(() => autoFocus(document.getElementById('new-budget-name')), 300);
-}
-
-function buildBudgetEmojiRow() {
-  const c = document.getElementById('budget-emoji-row');
-  if(c) c.innerHTML = BUDGET_EMOJIS.map(e =>
-    `<div class="emoji-btn${e===budgetEmoji?' on':''}" onclick="selectBudgetEmoji(this,'${e}')">${e}</div>`
-  ).join('');
-}
-
-function selectBudgetEmoji(el, e) {
-  budgetEmoji = e;
-  document.querySelectorAll('#budget-emoji-row .emoji-btn').forEach(b => b.classList.remove('on'));
-  if(el) el.classList.add('on');
+  setTimeout(() => autoFocus(document.getElementById('new-budget-limit')), 300);
 }
 
 async function saveNewBudget() {
-  const name = document.getElementById('new-budget-name').value.trim();
+  const cat = document.getElementById('new-budget-name').value, name = catName(cat);
   const limit = getRaw('new-budget-limit');
-  if(!name) { showToast('Masukkan nama kategori'); return; }
-  if(!limit || limit <= 0) { showToast('Masukkan batas budget yang valid'); return; }
+  if(!limit || limit <= 0) { showToast('Isi batas budget'); return; }
+  if(state.budgets.some(b => b.name === name)) { showToast('Budget ' + name + ' sudah ada'); return; }
   const colors = ['#f97316','#3b82f6','#ec4899','#a855f7','#10b981','#f59e0b','#06b6d4','#84cc16'];
-  state.budgets.push({ name, icon: budgetEmoji, limit, color: colors[state.budgets.length % colors.length] });
+  state.budgets.push({ name, icon: cat.split(' ')[0], limit, color: colors[state.budgets.length % colors.length] });
   save();
   document.getElementById('add-budget-overlay').classList.remove('open');
   renderBudgets();
-  showToast(`Budget "${name}" ditambahkan`);
+  showToast(`Budget ${name} disimpan`);
 }
 
 function deleteBudget(i) {
@@ -2390,11 +2180,11 @@ function deleteBudget(i) {
   const div = document.createElement('div'); div.id = 'del-dialog';
   div.style.cssText = 'position:fixed;inset:0;background:var(--overlay);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;';
   div.innerHTML = `<div style="background:var(--surface);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;border:1px solid var(--border);">
-    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus Kategori Budget?</div>
+    <div style="text-align:center;font-size:17px;font-weight:700;margin-bottom:6px;">Hapus budget?</div>
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(b.icon)} ${_esc(b.name)}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
-      <button onclick="confirmDeleteBudget(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+      <button onclick="confirmDeleteBudget(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--bad);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
     </div>
   </div>`;
   document.body.appendChild(div);
@@ -2430,10 +2220,10 @@ function applyHistoryMonthDefault() {
 }
 
 function applyHistoryDateFilter() {
-  historyDateFrom = document.getElementById('hist-date-from')?.value || '';
-  historyDateTo   = document.getElementById('hist-date-to')?.value   || '';
+  const v = id => document.getElementById(id)?.value || '';
   historyDateAuto = false;                              // sudah diatur manual: jangan ditimpa lagi
-  renderHistory();
+  histView = 'daftar';
+  histRange(v('hist-date-from'), v('hist-date-to'));
 }
 
 // Tombol ✕: hapus batas tanggal -> tampilkan SEMUA riwayat
@@ -2442,6 +2232,7 @@ function clearHistoryDateFilter() {
   const f = document.getElementById('hist-date-from');
   const t = document.getElementById('hist-date-to');
   if(f) f.value = ''; if(t) t.value = '';
+  histView = 'daftar';                                  // kalender hanya untuk satu bulan
   renderHistory();
 }
 
@@ -2515,14 +2306,14 @@ function openEditTx(id) {
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = tx.date || todayStr();
   setTxType(tx.type || 'expense');
-  document.getElementById('modal-title-tx').textContent = 'Edit Transaksi';
+  document.getElementById('modal-title-tx').textContent = 'Ubah transaksi';
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(() => { autoFocus(inp); }, 300);
 }
 
 function closeEditMode() {
   editingTxId = null;
-  document.getElementById('modal-title-tx').textContent = 'Transaksi Baru';
+  document.getElementById('modal-title-tx').textContent = 'Catat transaksi';
 }
 
 // ─── DOMPET ────────────────────────────────────────────────────────────────
@@ -2578,10 +2369,8 @@ function walGet(id) {
 }
 // Tampilan yang bergantung pada nyala / matinya fitur
 function walSync() {
-  const cnt = document.getElementById('wallet-count');
   const note = document.getElementById('export-wallets');
   if (note) { note.hidden = !walOn() || walActives().length === state.wallets.length; note.textContent = 'Hanya dompet yang aktif: ' + walChoices().map(w => w.name).join(', ') + '. Nyalakan dompet lain kalau ingin ikut masuk laporan PDF dan Excel.'; }
-  if (cnt) cnt.textContent = walAll().length > 1 ? walAll().length + ' dompet, pindah uang' : 'Pisahkan uang di ATM, tunai, dan lainnya';
 }
 // Sekali saja per akun (tanda "utama" di dompet pertama, ikut tersimpan di database): transaksi lama yang terlanjur ada
 // di dompet lain dikembalikan ke dompet utama. Catatan isi awal dompet lain tetap di tempatnya.
@@ -2619,7 +2408,7 @@ function renderWalletFilter() {
 function setWalletFilter(id) { walFilter = id; renderHistory(); }
 function openWalletHistory(id) {
   walFilter = id;
-  historyDateAuto = false; historyDateFrom = ''; historyDateTo = '';          // dari halaman Dompet: semua waktu
+  histView = 'daftar'; historyDateAuto = false; historyDateFrom = ''; historyDateTo = '';          // dari halaman Dompet: semua waktu
   ['hist-date-from', 'hist-date-to'].forEach(x => { const e = document.getElementById(x); if (e) e.value = ''; });
   goScreen('history');
 }
@@ -2835,12 +2624,12 @@ async function deleteMove() {
 }
 
 // ─── MODAL TRANSAKSI ───────────────────────────────────────────────────────
-function formatAmountInput(el) { fmtInput(el); document.getElementById('tx-amount').value = el.dataset.raw; }
+function formatAmountInput(el) { fmtInput(el); document.getElementById('tx-amount').value = el.dataset.raw; amtFit(); }
 function openModal() {
   editingTxId = null;
   renderDrafts();
   const titleEl = document.getElementById('modal-title-tx');
-  if(titleEl) titleEl.textContent = 'Transaksi Baru';
+  if(titleEl) titleEl.textContent = 'Catat transaksi';
   const inp=document.getElementById('tx-amount-input');
   if(inp){inp.value='';} document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
@@ -2857,6 +2646,8 @@ function setTxType(t){
   txType=t;
   document.getElementById('tb-exp')?.classList.toggle('on',t==='expense');
   document.getElementById('tb-inc')?.classList.toggle('on',t==='income');
+  document.getElementById('tx-modal')?.classList.toggle('keluar', t !== 'income');
+  txChips(); amtFit();
   const wl=document.getElementById('tx-wallet-label'); if(wl) wl.textContent = t==='income' ? 'Masuk ke dompet' : 'Pakai dompet';
 }
 
@@ -2878,6 +2669,7 @@ function addDraftTx() {
   if(inp){inp.value='';inp.dataset.raw=0;}
   document.getElementById('tx-amount').value='';
   document.getElementById('tx-desc').value='';
+  amtFit();
   renderDrafts();
   saveTxModalDraft();
   autoFocus(inp);
@@ -2895,6 +2687,9 @@ function renderDrafts() {
   const saveBtn=document.getElementById('tx-save-btn');
   const editing=!!editingTxId;
   if(addBtn) addBtn.style.display = editing ? 'none' : '';
+  const delBtn=document.getElementById('tx-del-btn'), scanBtn=document.getElementById('tx-scan-btn');
+  if(delBtn) delBtn.hidden = !editing;
+  if(scanBtn) scanBtn.style.visibility = editing ? 'hidden' : '';
   if(saveBtn) saveBtn.textContent = (!editing && txDrafts.length) ? 'Simpan Semua' : 'Simpan';
   if(!box) return;
   box.textContent='';
@@ -2906,7 +2701,7 @@ function renderDrafts() {
     net += sign*d.amount;
     const row=document.createElement('div');
     row.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;';
-    const ic=document.createElement('span'); ic.textContent=d.icon;
+    const ic=document.createElement('span'); ic.innerHTML=catBadge(d.cat, 30, d.icon);
     const nm=document.createElement('span'); nm.textContent=d.desc+(d.km?' · '+fmtKm(d.km):'')+(d.wallet&&walOn()?' · '+walLabel(d.wallet):'');
     nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     const am=document.createElement('span'); am.textContent=(sign>0?'+':'−')+fmt(d.amount);
@@ -4196,7 +3991,7 @@ function deleteRecurring(i) {
     <div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:20px;">${_esc(item.icon)} ${_esc(item.desc)}</div>
     <div style="display:flex;gap:10px;">
       <button onclick="document.getElementById('del-dialog').remove()" style="flex:1;padding:14px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:15px;cursor:pointer;">Batal</button>
-      <button onclick="confirmDeleteRecurring(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--red);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
+      <button onclick="confirmDeleteRecurring(${i})" style="flex:1;padding:14px;border-radius:12px;border:none;background:var(--bad);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">Hapus</button>
     </div>
   </div>`;
   document.body.appendChild(div);
@@ -4221,7 +4016,7 @@ function renderRecurring() {
   const el = document.getElementById('recurring-list');
   if(!el) return;
   if(!state.recurring || !state.recurring.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-ico">${ico('repeat')}</div>Belum ada terjadwal.<br>Tambah untuk otomatisasi pencatatan!</div>`;
+    el.innerHTML = `<div class="empty-state"><div class="empty-ico">${ico('repeat')}</div>Belum ada transaksi rutin.<br>Yang rutin akan dicatat sendiri.</div>`;
     return;
   }
   el.innerHTML = state.recurring.map((r, i) => {
@@ -4234,10 +4029,10 @@ function renderRecurring() {
     const isInc = r.type === 'income';
     return `<div class="recur-card" style="opacity:${r.active?1:0.55};" onclick="openEditRecur(${i})">
       <div class="recur-top">
-        <div class="recur-ico">${_esc(r.icon)}</div>
+        ${catBadge(r.cat, 42, r.icon)}
         <div class="recur-main">
           <div class="recur-name">${_esc(r.desc)}</div>
-          <div class="recur-meta">${_esc(freqLabel)}${dayLabel?' · '+_esc(dayLabel):''} · ${_esc(r.cat||'-')}</div>
+          <div class="recur-meta">${_esc([freqLabel, dayLabel, catBrief(r.cat)].filter(Boolean).join(', '))}</div>
         </div>
         <div class="recur-amt" style="color:${isInc?'var(--green)':'var(--red)'};">${isInc?'+':'-'} ${fmt(r.amount)}</div>
       </div>
@@ -4690,18 +4485,6 @@ function syncFabToActiveScreen() {
   } else {
     document.body.classList.remove('modal-open');
   }
-
-  const fab = document.querySelector('.fab');
-  if(!fab) return;
-  const active = document.querySelector('.screen.active');
-  const screenName = active ? active.id.replace('screen-', '') : 'home';
-  const shouldHide = FAB_HIDDEN_SCREENS.has(screenName);
-  if(shouldHide) {
-    fab.classList.add('fab-hidden');
-  } else {
-    fab.classList.remove('fab-hidden');
-  }
-  fab.style.display = '';
 }
 window.addEventListener('load', syncFabToActiveScreen);
 document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
@@ -4710,9 +4493,6 @@ document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
   const observer = new MutationObserver(syncFabToActiveScreen);
   function startObserving() {
     document.querySelectorAll('.overlay').forEach(el => {
-      observer.observe(el, { attributes: true, attributeFilter: ['class'] });
-    });
-    document.querySelectorAll('.screen').forEach(el => {
       observer.observe(el, { attributes: true, attributeFilter: ['class'] });
     });
     const app = document.getElementById('app');
@@ -4729,7 +4509,7 @@ document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
 // ─── TAB & MODAL INPUT: TETAP DI TEMPAT (setelah simpan & setelah refresh) ──
 const LAST_SCREEN_KEY = 'xdape_last_screen';
 const TX_DRAFT_KEY    = 'xdape_tx_modal_draft';
-const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings','wallet'];
+const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings','wallet','menu','look'];
 
 function getActiveScreenName() {
   const a = document.querySelector('.screen.active');
@@ -4748,7 +4528,8 @@ function stayOnScreen(name) {
 // Hanya ganti class (cepat, sinkron) supaya setelah refresh tidak sempat kedip ke Beranda
 function applyScreenEarly() {
   let name = localStorage.getItem(LAST_SCREEN_KEY) || 'home';
-  if (!VALID_SCREENS.includes(name)) name = 'home';
+  if (!VALID_SCREENS.includes(name) || name === 'look') name = 'home';
+  if (name === 'menu' && isWide()) name = 'settings';
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name)?.classList.add('active');
   markNav(name);
@@ -4785,7 +4566,7 @@ function restoreTxModal() {
   openModal();                                   // reset + buka modal
   setTxType(d.type === 'income' ? 'income' : 'expense');
   const amt = document.getElementById('tx-amount-input');
-  if (amt && d.amount) { amt.value = d.amount; if (typeof fmtInput === 'function') fmtInput(amt); }
+  if (amt && d.amount) { amt.value = d.amount; if (typeof fmtInput === 'function') fmtInput(amt); amtFit(); }
   const raw = document.getElementById('tx-amount');
   if (raw && d.raw) raw.value = d.raw;
   if (d.desc) document.getElementById('tx-desc').value = d.desc;
@@ -4846,7 +4627,7 @@ function askConfirm({ title = 'Konfirmasi', message = '', okText = 'OK', cancelT
     ok.className = 'submit-btn';
     ok.textContent = okText;
     ok.style.marginTop = '0';
-    if (danger) ok.style.cssText += 'background:var(--red);color:#000;';
+    if (danger) ok.style.cssText += 'background:var(--bad);color:#fff;';
 
     if (swap) row.append(ok, cancel); else row.append(cancel, ok);   // swap: posisi tombol ditukar supaya klik berulang di tempat yang sama tidak lolos
     box.append(t, m, row);
