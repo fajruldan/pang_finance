@@ -488,7 +488,7 @@ body.modal-open .fab {
 .period-row { display: flex; gap: 6px; margin-top: 18px; }
 
 /* ─── DOMPET ─────────────────────────── */
-[hidden].wal-strip, [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-amount-wrap[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
+[hidden].wal-strip, [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-src[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
 .wal-strip { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
 .wal-strip::-webkit-scrollbar, .wal-pills::-webkit-scrollbar { display: none; }
 .wal-chip { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
@@ -501,7 +501,9 @@ body.modal-open .fab {
 .wal-val.hidden-val { filter: blur(6px); user-select: none; }
 .wal-pills { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .wal-pill { flex: 0 0 auto; padding: 7px 13px; border-radius: 100px; border: 1px solid var(--border-2); color: var(--sub); font-size: 13px; white-space: nowrap; cursor: pointer; }
-.wal-pill.active { background: var(--raised); border-color: var(--sub); color: var(--text); font-weight: 600; }
+.wal-src { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.wal-src .wal-pill { min-height: 40px; background: none; font-family: var(--font); }
+.wal-pill.active, .wal-src .wal-pill.active { background: var(--raised); border-color: var(--sub); color: var(--text); font-weight: 600; }
 .wal-total { margin: -6px 0 14px; color: var(--sub); font-size: 14px; }
 .wal-list { display: flex; flex-direction: column; gap: 8px; }
 .wal-row { display: flex; align-items: center; gap: 14px; padding: 13px 10px 13px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; }
@@ -1519,6 +1521,22 @@ button, [onclick], .icon-btn { -webkit-tap-highlight-color: transparent; touch-a
   .type-btn { min-height: 46px; border-radius: var(--rad-md); font-size: 15px; transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-2), border-color var(--dur-2), color var(--dur-2); }
   .type-btn:active { transform: scale(.97); }
 }
+/* Tombol simpan selalu terlihat: isi formulir yang digulir, bukan tombolnya */
+.modal { --mp: 32px; padding-bottom: var(--mp) !important; }
+@media (min-width: 900px) { .modal { --mp: 20px; } }
+@media (max-width: 899.98px) { .modal { --mp: 22px; } }
+.modal-foot { position: sticky; bottom: calc(-1 * var(--mp)); z-index: 2; display: flex; gap: 10px; margin: 0 -20px calc(-1 * var(--mp)); padding: 10px 20px var(--mp); background: var(--surface); }
+.modal-foot.col { flex-direction: column; gap: 8px; }
+.modal-foot .submit-btn { margin-top: 0; }
+@media (max-height: 700px) {
+  .modal { --mp: 14px; padding-top: 16px; }
+  .modal .form-group { margin-bottom: 10px; }
+  .modal .form-label { margin-bottom: 5px; }
+}
+/* tanggal dan dompet sebaris, turun sendiri kalau layarnya sempit sekali */
+.tx-pair { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.tx-pair .form-group { flex: 1 1 140px; min-width: 0; }
+.tx-pair select { text-overflow: ellipsis; }
 /* dialog buatan JS (hapus, edit budget, konfirmasi): masuk dengan halus */
 body > div[style*="z-index:999"], body > div[style*="z-index: 999"] { animation: dlgFade var(--dur-2) var(--ease-out) both; }
 body > div[style*="z-index:999"] > div, body > div[style*="z-index: 999"] > div { animation: dlgPop .42s var(--ease-out) both; }
@@ -2197,21 +2215,25 @@ div[data-more] { border-top: 1px solid var(--border); }
     </div>
     <div class="form-group">
       <label class="form-label">Keterangan</label>
-      <textarea class="form-input" id="tx-desc" placeholder="Nama transaksi..." rows="3" style="resize:none;line-height:1.5;"></textarea>
+      <textarea class="form-input" id="tx-desc" placeholder="Nama transaksi..." rows="2" style="resize:none;line-height:1.5;"></textarea>
     </div>
-    <div class="form-group">
-      <label class="form-label">Tanggal</label>
-      <input class="form-input" id="tx-date" type="date" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
-    </div>
-    <div class="form-group wal-field" hidden>
-      <label class="form-label" id="tx-wallet-label">Pakai dompet</label>
-      <select class="form-input" id="tx-wallet"></select>
+    <div class="tx-pair">
+      <div class="form-group">
+        <label class="form-label">Tanggal</label>
+        <input class="form-input" id="tx-date" type="date" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
+      </div>
+      <div class="form-group wal-field" hidden>
+        <label class="form-label" id="tx-wallet-label">Pakai dompet</label>
+        <select class="form-input" id="tx-wallet"></select>
+      </div>
     </div>
     <!-- Daftar transaksi yang sudah ditambahkan tapi belum disimpan -->
     <div id="tx-drafts" style="display:none;margin-top:6px;"></div>
+    <div class="modal-foot">
     <button class="submit-btn" id="tx-add-btn" onclick="addDraftTx()"
       style="background:var(--raised);color:var(--text);border:1.5px solid var(--border-2);">+ Tambah</button>
     <button class="submit-btn" id="tx-save-btn" onclick="saveTx()">Simpan</button>
+    </div>
   </div>
 </div>
 
@@ -2248,11 +2270,15 @@ div[data-more] { border-top: 1px solid var(--border); }
     </div>
     <div class="wal-note">Emoji diketik lewat keyboard: di HP tekan tombol emoji, di Windows tekan tombol Windows dan titik.</div>
     <div class="form-group" id="wallet-amount-wrap">
-      <label class="form-label" for="wallet-amount">Uang di dompet ini sekarang (boleh kosong)</label>
-      <input class="form-input" id="wallet-amount" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
+      <label class="form-label" for="wallet-amount" id="wallet-amount-label"></label>
+      <input class="form-input" id="wallet-amount" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this);walSource()" style="text-align:right;font-size:18px;font-weight:bold;"/>
+      <div class="wal-src" id="wallet-src">
+        <button type="button" class="wal-pill" id="wallet-src-new" onclick="walSource('new')">Uang baru</button>
+        <button type="button" class="wal-pill" id="wallet-src-main" onclick="walSource('main')"></button>
+      </div>
       <div class="wal-note" id="wallet-amount-note" style="margin:8px 0 0;"></div>
     </div>
-    <div class="photo-row">
+    <div class="photo-row modal-foot">
       <button type="button" class="submit-btn del" id="wallet-del" onclick="deleteWallet()" hidden>Hapus</button>
       <button type="button" class="submit-btn" onclick="saveWallet()">Simpan</button>
     </div>
@@ -2280,7 +2306,7 @@ div[data-more] { border-top: 1px solid var(--border); }
       <label class="form-label" for="move-date">Tanggal</label>
       <input class="form-input" id="move-date" type="date"/>
     </div>
-    <div class="photo-row">
+    <div class="photo-row modal-foot">
       <button type="button" class="submit-btn del" id="move-del" onclick="deleteMove()" hidden>Hapus</button>
       <button type="button" class="submit-btn" onclick="saveMove()">Simpan</button>
     </div>
@@ -2304,8 +2330,10 @@ div[data-more] { border-top: 1px solid var(--border); }
     <input class="form-input" id="mt-search" placeholder="Cari catatan atau kategori" autocomplete="off" oninput="_mtMax=60;mtDraw()"/>
     <div class="mt-bar"><span id="mt-count"></span><button type="button" id="mt-all" onclick="mtAll()"></button></div>
     <div class="mt-list" id="mt-list"></div>
-    <div class="wal-note" id="mt-after" style="margin:0;"></div>
-    <button type="button" class="submit-btn" id="mt-go" onclick="saveMoveTx()" style="margin-top:10px;"></button>
+    <div class="modal-foot col">
+      <div class="wal-note" id="mt-after" style="margin:0;"></div>
+      <button type="button" class="submit-btn" id="mt-go" onclick="saveMoveTx()"></button>
+    </div>
   </div>
 </div>
 
@@ -2470,7 +2498,7 @@ div[data-more] { border-top: 1px solid var(--border); }
         placeholder="1" style="text-align:center;font-size:18px;font-weight:bold;"/>
       <div style="font-size:11px;color:var(--muted);margin-top:4px;">Untuk mingguan: 0=Minggu, 1=Senin, ..., 6=Sabtu</div>
     </div>
-    <button class="submit-btn btn-ico" id="recur-submit-btn" onclick="saveRecurring()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Simpan Terjadwal</button>
+    <div class="modal-foot"><button class="submit-btn btn-ico" id="recur-submit-btn" onclick="saveRecurring()"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Simpan Terjadwal</button></div>
   </div>
 </div>
 

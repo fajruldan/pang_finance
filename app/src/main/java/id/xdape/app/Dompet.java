@@ -178,8 +178,14 @@ final class Dompet extends Screen.Page {
         s.body.addView(r);
         Ui.add(s.body, Ui.lines(Ui.text(a, "Emoji diketik lewat keyboard HP, bebas pilih yang mana saja.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
         final long free = Math.max(0, balances(null).get(MAIN));
-        final EditText amt = o != null ? null : Form.money(s.body, "Uang di dompet ini sekarang (boleh kosong)", 0);
-        if (amt != null) Ui.add(s.body, Ui.lines(Ui.text(a, "Diambil dari " + label(MAIN) + (Store.flag("hide") ? "" : " yang berisi " + Fmt.rp(free)) + ", jadi total saldo tidak berubah. Kalau uang ini belum pernah dicatat, kosongkan dulu lalu catat sebagai uang masuk ke dompet ini.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
+        final boolean isMain = o != null && o.optString("id").equals(MAIN);
+        final EditText amt = Form.money(s.body, o == null ? "Uang di dompet ini sekarang (boleh kosong)" : "Tambah uang ke dompet ini (boleh kosong)", 0);
+        final boolean[] fromMain = {false};              // asal uangnya: uang baru (dicatat sebagai pemasukan) atau dipindah dari dompet utama
+        final LinearLayout src = Ui.row(a);
+        final TextView note = Ui.lines(Ui.text(a, "", 13, Ui.muted, 5));
+        if (!isMain) Ui.add(s.body, src, 10);
+        Ui.add(s.body, note, Ui.M, Ui.W, 0, 2, 8, 0, 0);
+        source(src, note, fromMain);
         LinearLayout f = Ui.row(a);
         if (o != null && !o.optString("id").equals(MAIN)) {
             android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus dompet", () -> Sheet.confirm(a, "Hapus dompet?", o.optString("name") + " dihapus. Uang dan transaksinya pindah ke " + name(MAIN) + ", tidak ada catatan yang hilang.", "Hapus", true, 0, () -> {
@@ -192,8 +198,8 @@ final class Dompet extends Screen.Page {
             if (name.length() == 0) { a.toast("Isi nama dompet", true); return; }
             if (name.length() > 30) { a.toast("Nama dompet paling panjang 30 huruf", true); return; }
             for (String[] w : list()) if (w[2].equalsIgnoreCase(name) && (o == null || !w[0].equals(o.optString("id")))) { a.toast("Sudah ada dompet bernama " + w[2], true); return; }
-            long x = amt == null ? 0 : Fmt.digits(amt.getText());
-            if (x > free) { a.toast(name(MAIN) + " hanya berisi " + Fmt.rp(free), true); return; }
+            long x = Fmt.digits(amt.getText());
+            if (fromMain[0] && x > free) { a.toast(name(MAIN) + " hanya berisi " + Fmt.rp(free) + ". Pilih Uang baru kalau belum pernah dicatat", true); return; }
             String id = o == null ? UUID.randomUUID().toString() : o.optString("id");
             try {
                 JSONObject v = o == null ? new JSONObject().put("id", id) : o;
@@ -201,11 +207,20 @@ final class Dompet extends Screen.Page {
                 if (o == null) Store.wallets.put(v);
             } catch (JSONException y) { return; }
             a.close(s);
-            if (x > 0) Store.move(null, moveTx(null, MAIN, id, x, Fmt.today())); else Store.changed();
+            if (x <= 0) Store.changed();
+            else if (fromMain[0]) Store.move(null, moveTx(null, MAIN, id, x, Fmt.today()));
+            else Store.add(new Tx(UUID.randomUUID().toString(), true, (o == null ? "Saldo awal " : "Tambah saldo ") + name, "💵 Pendapatan Lainnya", "💵", x, Fmt.today(), Fmt.nowTime(), 0, "", id, ""), null);
             a.toast(o == null ? "Dompet ditambahkan" : "Dompet disimpan");
         }), 0);
         s.footer(f);
         a.open(s);
+    }
+    private void source(final LinearLayout r, final TextView note, final boolean[] main) {
+        r.removeAllViews();
+        Ui.add(r, Ui.chip(a, "Uang baru", !main[0], () -> { main[0] = false; source(r, note, main); }), Ui.W, 42, 0, 0, 0, 0, 0);
+        Ui.add(r, Ui.chip(a, "Dari " + name(MAIN), main[0], () -> { main[0] = true; source(r, note, main); }), Ui.W, 42, 0, 8, 0, 0, 0);
+        note.setText(main[0] ? "Dipindah dari " + label(MAIN) + (Store.flag("hide") ? "" : " yang berisi " + Fmt.signed(balances(null).get(MAIN))) + ". Total saldo tetap."
+                : "Uang yang belum pernah dicatat. Masuk sebagai pemasukan, jadi total saldo bertambah.");
     }
     private static Tx moveTx(Tx old, String from, String to, long n, String date) {
         return new Tx(old == null ? UUID.randomUUID().toString() : old.id, false, "Pindah uang", "", "", n, date, old == null ? Fmt.nowTime() : old.time, 0, "", from, to);

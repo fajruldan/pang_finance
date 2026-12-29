@@ -2578,11 +2578,23 @@ function openWalletEdit(id) {
   document.getElementById('wallet-emoji').value = w ? w.emoji : '';
   document.getElementById('wallet-name').value = w ? w.name : '';
   const amt = document.getElementById('wallet-amount'); amt.value = ''; amt.dataset.raw = 0;
-  document.getElementById('wallet-amount-wrap').hidden = !!w;
-  document.getElementById('wallet-amount-note').textContent = 'Diambil dari ' + walLabel(WAL_MAIN) + (balHidden ? '' : ' yang berisi ' + fmt(Math.max(0, walBalances(null)[WAL_MAIN]))) +
-    ', jadi total saldo tidak berubah. Kalau uang ini belum pernah dicatat, kosongkan dulu lalu catat sebagai pemasukan ke dompet ini.';
+  document.getElementById('wallet-amount-label').textContent = w ? 'Tambah uang ke dompet ini (boleh kosong)' : 'Uang di dompet ini sekarang (boleh kosong)';
+  document.getElementById('wallet-src').hidden = id === WAL_MAIN;
+  document.getElementById('wallet-src-main').textContent = 'Dari ' + walName(WAL_MAIN);
+  walSource('new');
   document.getElementById('wallet-del').hidden = !w || id === WAL_MAIN;
   document.getElementById('wallet-overlay').classList.add('open');
+}
+// Asal uang yang diisikan ke dompet: uang baru (dicatat sebagai pemasukan) atau dipindah dari dompet utama
+let _walSrc = 'new';
+function walSource(src) {
+  if (src) _walSrc = src;
+  const main = _walSrc === 'main', n = getRaw('wallet-amount') || 0;
+  document.getElementById('wallet-src-new').classList.toggle('active', !main);
+  document.getElementById('wallet-src-main').classList.toggle('active', main);
+  document.getElementById('wallet-amount-note').textContent = main
+    ? 'Dipindah dari ' + walLabel(WAL_MAIN) + (balHidden ? '' : ' yang berisi ' + rpSigned(walBalances(null)[WAL_MAIN])) + '. Total saldo tetap.'
+    : 'Uang yang belum pernah dicatat. Masuk sebagai pemasukan, jadi total saldo bertambah' + (n ? ' ' + fmt(n) : '') + '.';
 }
 const walNewId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random().toString(36).slice(2);
 function saveWallet() {
@@ -2593,13 +2605,15 @@ function saveWallet() {
   if (same) { showToast('Sudah ada dompet bernama ' + same.name); return; }
   const w = walEditing ? walFind(walEditing) : null;
   if (walEditing && !w) { document.getElementById('wallet-overlay').classList.remove('open'); return; }     // sudah dihapus dari perangkat lain
+  const n = getRaw('wallet-amount') || 0, free = Math.max(0, walBalances(null)[WAL_MAIN]), id = w ? w.id : walNewId();
+  if (_walSrc === 'main' && n > free) { showToast(walName(WAL_MAIN) + ' hanya berisi ' + fmt(free) + '. Pilih "Uang baru" kalau uangnya belum pernah dicatat'); return; }
   if (w) Object.assign(w, { name, emoji: emoji || '👛' });
-  else {
-    const n = getRaw('wallet-amount'), free = Math.max(0, walBalances(null)[WAL_MAIN]);
-    if (n > free) { showToast(walName(WAL_MAIN) + ' hanya berisi ' + fmt(free)); return; }
-    const id = walNewId();
-    state.wallets.push({ id, name, emoji: emoji || '💳' });
-    if (n > 0) walPutMove(null, WAL_MAIN, id, n, todayStr());
+  else state.wallets.push({ id, name, emoji: emoji || '💳' });
+  if (n > 0 && _walSrc === 'main') walPutMove(null, WAL_MAIN, id, n, todayStr());
+  else if (n > 0) {
+    const tx = { id: walNewId(), type: 'income', desc: (w ? 'Tambah saldo ' : 'Saldo awal ') + name, cat: '💵 Pendapatan Lainnya', icon: '💵', amount: n, date: todayStr(), time: new Date().toTimeString().slice(0, 5), synced: false, ...(id !== WAL_MAIN ? { wallet: id } : {}) };
+    state.transactions = dbSortTx([tx, ...state.transactions]);
+    logActivity('tx_add', tx);
   }
   save(); walSync(); renderAll();
   document.getElementById('wallet-overlay').classList.remove('open');
