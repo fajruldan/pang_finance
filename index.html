@@ -488,7 +488,7 @@ body.modal-open .fab {
 .period-row { display: flex; gap: 6px; margin-top: 18px; }
 
 /* ─── DOMPET ─────────────────────────── */
-[hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-off-sec[hidden], #wallet-off-note[hidden], #export-wallets[hidden], #wallet-src[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
+[hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-off-sec[hidden], #wallet-off-note[hidden], #export-wallets[hidden], #wallet-src[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
 .wal-pills::-webkit-scrollbar { display: none; }
 .wal-row .toggle { flex-shrink: 0; }
 .wal-always { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -1983,7 +1983,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="screen" id="screen-wallet">
       <div class="page">
         <div class="page-title">Dompet</div>
-        <div class="wal-total">Semua pemasukan dan pengeluaran otomatis masuk ke Dompet utama. Dompet lain yang dimatikan disembunyikan, datanya tetap tersimpan.</div>
+        <div class="wal-total">Transaksi otomatis masuk ke Dompet utama, kecuali dipilih dompet lain saat mencatat. Dompet yang dimatikan disembunyikan, datanya tetap tersimpan.</div>
         <div class="wal-list" id="wallet-list"></div>
         <div class="wal-hint" id="wallet-hint" hidden>Tambah dompet lain, misalnya ATM atau e-wallet.</div>
         <div class="wal-actions">
@@ -2087,13 +2087,9 @@ div[data-more] { border-top: 1px solid var(--border); }
         </div>
 
         <div class="settings-section">
-          <div class="settings-head">Dompet</div>
-          <div class="settings-item" onclick="toggleWallet()">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg></span><div><div class="s-item-text">Dompet Lainnya</div><div class="s-item-sub">Pisahkan uang di ATM, tunai, dan lainnya</div></div></div>
-            <div class="toggle" id="toggle-wallet"></div>
-          </div>
-          <div class="settings-item" id="wallet-manage" onclick="goScreen('wallet')" hidden>
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></span><div><div class="s-item-text">Atur Dompet</div><div class="s-item-sub" id="wallet-count"></div></div></div>
+          <div class="settings-head">Uang</div>
+          <div class="settings-item" id="wallet-manage" onclick="goScreen('wallet')">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg></span><div><div class="s-item-text">Dompet</div><div class="s-item-sub" id="wallet-count"></div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
         </div>

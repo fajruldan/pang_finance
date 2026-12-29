@@ -1611,7 +1611,7 @@ function goScreen(name) {
     if(name==='history')   { if(historyDateAuto) applyHistoryMonthDefault(); renderHistory(); }
     if(name==='recurring') renderRecurring();
     if(name==='log')       openActivityLog();
-    if(name==='wallet')    { if(walOn()) renderWallets(); else goScreen('settings'); }
+    if(name==='wallet')    renderWallets();
     try { localStorage.setItem('xdape_last_screen', name); } catch(e) {}
   }, 0));
 }
@@ -2344,7 +2344,7 @@ function checkBudgetAlerts() {
 }
 
 // ─── BUDGET ADD/DELETE ─────────────────────────────────────────────────────
-const BUDGET_EMOJIS = ['🍔','🛵','🛒','💊','🎮','📚','🏠','💼','✈️','☕','🎨','🐾','💇','⚽','🎵','💸'];
+const BUDGET_EMOJIS = ['🍔','🛵','🛒','💊','🎮','📚','🏠','💼','✈️','☕','🎨','🎁','💇','⚽','🎵','💸'];
 let budgetEmoji = '💸';
 
 function openAddBudgetModal() {
@@ -2447,7 +2447,7 @@ function clearHistoryDateFilter() {
 
 // ─── GOAL MODAL ────────────────────────────────────────────────────────────
 let goalEmoji='💰';
-const GOAL_EMOJIS=['💰','💻','🏖️','🛵','🏠','📱','✈️','🛡️','🎓','💍','🏋️','🎮','📷','🎸','🐶','👶'];
+const GOAL_EMOJIS=['💰','💻','🏖️','🛵','🏠','📱','✈️','🛡️','🎓','💍','🏋️','🎮','📷','🎸','🎁','👶'];
 function openGoalModal() {
   goalEmoji='💰'; buildGoalEmojiRow();
   document.getElementById('goal-name').value='';
@@ -2526,14 +2526,17 @@ function closeEditMode() {
 }
 
 // ─── DOMPET ────────────────────────────────────────────────────────────────
-// Uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan sendiri di Pengaturan. Daftarnya sama dengan di
-// aplikasi: [{id, name, emoji, on}], yang pertama selalu dompet utama. Transaksi tanpa dompet, atau yang dompetnya sudah
+// Uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Daftarnya sama dengan di aplikasi: [{id, name, emoji}],
+// yang pertama selalu dompet utama, dan kosong selama belum pernah menambah dompet. Transaksi tanpa dompet, atau yang dompetnya sudah
 // dihapus, dihitung di dompet utama, jadi tidak ada uang yang hilang.
 // Dompet utama selalu aktif: semua pemasukan dan pengeluaran masuk ke sana kecuali dipilih lain di form, dan isinya
 // tidak bisa diketik. Dompet lain bisa diaktifkan atau dimatikan (active, di dompet pertama): dompet yang mati
 // disembunyikan di mana-mana (saldo, transaksi, grafik, laporan, pilihan di form) kecuali di halaman Dompet.
-const walOn = () => !!(state.wallets && state.wallets[0] && state.wallets[0].on);
-const walFind = id => (state.wallets || []).find(w => w && w.id === id);
+const walOn = () => (state.wallets || []).length > 0;
+// on dan utama hanya untuk versi lama: fiturnya sekarang selalu ada
+const walMain = () => ({ id: WAL_MAIN, name: 'Dompet utama', emoji: '👛', on: true, utama: 1 });
+const walAll = () => walOn() ? state.wallets : [walMain()];
+const walFind = id => walAll().find(w => w && w.id === id);
 const walReal = id => id && walFind(id) ? id : WAL_MAIN;
 const walOf = t => walReal(t.wallet);
 const walName = id => (walFind(walReal(id)) || {}).name || 'Dompet utama';
@@ -2546,7 +2549,7 @@ function walTxs() {
   return act.length === state.wallets.length ? state.transactions : state.transactions.filter(t => t && act.includes(walOf(t)));
 }
 // Dompet yang ditawarkan di form: yang aktif, ditambah yang sedang dipakai data lama itu
-const walChoices = cur => { const act = walActives(); return (state.wallets || []).filter(w => w && (act.includes(w.id) || w.id === cur)); };
+const walChoices = cur => { const act = walActives(); return walAll().filter(w => w && (act.includes(w.id) || w.id === cur)); };
 const walOther = id => walActives().find(x => x !== id) || (state.wallets.find(w => w && w.id !== id) || {}).id || id;
 const walFlow = (m, ids) => (ids.includes(walReal(m.wallet2)) ? Number(m.amount) || 0 : 0) - (ids.includes(walReal(m.wallet)) ? Number(m.amount) || 0 : 0);   // pengaruh pindah uang ke jumlah isi dompet
 const walLabel = id => walEmoji(id) + ' ' + walName(id);
@@ -2575,12 +2578,10 @@ function walGet(id) {
 }
 // Tampilan yang bergantung pada nyala / matinya fitur
 function walSync() {
-  document.getElementById('toggle-wallet')?.classList.toggle('on', walOn());
-  const row = document.getElementById('wallet-manage');
+  const cnt = document.getElementById('wallet-count');
   const note = document.getElementById('export-wallets');
   if (note) { note.hidden = !walOn() || walActives().length === state.wallets.length; note.textContent = 'Hanya dompet yang aktif: ' + walChoices().map(w => w.name).join(', ') + '. Nyalakan dompet lain kalau ingin ikut masuk laporan PDF dan Excel.'; }
-  if (row) { row.hidden = !walOn(); document.getElementById('wallet-count').textContent = (state.wallets || []).length + ' dompet, pindah uang'; }
-  if (!walOn() && isScreenActive('wallet')) goScreen('settings');
+  if (cnt) cnt.textContent = walAll().length > 1 ? walAll().length + ' dompet, pindah uang' : 'Pisahkan uang di ATM, tunai, dan lainnya';
 }
 // Sekali saja per akun (tanda "utama" di dompet pertama, ikut tersimpan di database): transaksi lama yang terlanjur ada
 // di dompet lain dikembalikan ke dompet utama. Catatan isi awal dompet lain tetap di tempatnya.
@@ -2598,12 +2599,6 @@ function walGather() {
   logActivity('tx_edit', { id: 'dompet', desc: n + ' transaksi pindah dompet', date: todayStr() }, 'Semua → ' + walLabel(WAL_MAIN));
   renderAll();
   showToast(n.toLocaleString('id-ID') + ' transaksi dipindah ke ' + walName(WAL_MAIN));
-}
-function toggleWallet() {
-  if (!state.wallets || !state.wallets.length) state.wallets = [{ id: WAL_MAIN, name: 'Dompet utama', emoji: '👛', utama: 1 }];
-  state.wallets[0].on = !walOn();
-  save(); walSync(); renderAll();
-  showToast(walOn() ? 'Dompet dinyalakan. Tekan Atur Dompet untuk menambah' : 'Dompet dimatikan, catatannya tetap tersimpan');
 }
 // Nyalakan atau matikan satu dompet; dompet utama tidak bisa dimatikan
 function flipWallet(id) {
@@ -2630,20 +2625,20 @@ function openWalletHistory(id) {
 }
 function renderWallets() {
   const el = document.getElementById('wallet-list');
-  if (!el || !walOn()) return;
+  if (!el) return;
   const b = walBalances(null);
   const act = walActives();
   const sw = (w, on) => '<div class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Aktifkan ' + _esc(w.name) + '" onclick="event.stopPropagation();flipWallet(' + _jsArg(w.id) + ')"></div>';
   el.innerHTML = walChoices().map(w => '<div class="wal-row" onclick="openWalletHistory(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
     '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span>' + (w.id === WAL_MAIN ? '<span class="wal-always">Selalu aktif</span>' : sw(w, true)) + '<button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
-  const many = state.wallets.length > 1;
-  const off = state.wallets.filter(w => w && !act.includes(w.id));
+  const many = walAll().length > 1;
+  const off = walAll().filter(w => w && !act.includes(w.id));
   document.getElementById('wallet-off-sec').hidden = !off.length;
   document.getElementById('wallet-off').innerHTML = off.map(w => '<div class="wal-row small off"><span class="wal-txt"><span class="wal-name">' + _esc(w.emoji + '  ' + w.name) + '</span></span>' + sw(w, false) + '</div>').join('');
   document.getElementById('wallet-off-note').hidden = act.length > 1;
   document.getElementById('wallet-move-btn').hidden = document.getElementById('wallet-movetx-btn').hidden = act.length < 2;
   document.getElementById('wallet-hint').hidden = many;
-  const mv = (state.moves || []).filter(m => m && walReal(m.wallet) !== walReal(m.wallet2) && (act.includes(walReal(m.wallet)) || act.includes(walReal(m.wallet2)))).slice(0, 50);   // dompet yang dihapus melebur ke utama
+  const mv = (state.moves || []).filter(m => m && walReal(m.wallet) !== walReal(m.wallet2) && act.includes(walReal(m.wallet)) && act.includes(walReal(m.wallet2))).slice(0, 50);   // dompet yang dihapus melebur ke utama
   document.getElementById('wallet-moves-sec').hidden = !mv.length;
   document.getElementById('wallet-moves').innerHTML = mv.map(m => '<div class="wal-row small" onclick="openMove(' + _jsArg(m.id) + ')"><span class="wal-txt"><span class="wal-move">' + _esc(walLabel(m.wallet)) + ' → ' + _esc(walLabel(m.wallet2)) +
     '</span><span class="wal-name">' + _esc(fmtTanggal(m.date) + (m.time ? ' · ' + m.time : '')) + '</span></span><span class="wal-val">' + fmt(m.amount) + '</span></div>').join('');
@@ -2686,6 +2681,8 @@ function walSource(src) {
 const walNewId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random().toString(36).slice(2);
 function saveWallet() {
   walOneEmoji(document.getElementById('wallet-emoji'));
+  if (!walOn()) state.wallets = [walMain()];
+  state.wallets[0].on = true;
   const name = document.getElementById('wallet-name').value.trim(), emoji = document.getElementById('wallet-emoji').value.trim();
   if (!name) { showToast('Isi nama dompet'); return; }
   const same = state.wallets.find(w => w.name.toLowerCase() === name.toLowerCase() && w.id !== walEditing);
@@ -2695,7 +2692,11 @@ function saveWallet() {
   const n = walEditing === WAL_MAIN ? 0 : getRaw('wallet-amount') || 0, free = Math.max(0, walBalances(null)[WAL_MAIN]), id = w ? w.id : walNewId();
   if (_walSrc === 'main' && n > free) { showToast(walName(WAL_MAIN) + ' hanya berisi ' + fmt(free) + '. Pilih "Uang baru" kalau uangnya belum pernah dicatat'); return; }
   if (w) Object.assign(w, { name, emoji: emoji || '👛' });
-  else state.wallets.push({ id, name, emoji: emoji || '💳' });
+  else {                                                  // dompet baru langsung aktif, jadi bisa dipilih di transaksi
+    const act = walActives();
+    state.wallets.push({ id, name, emoji: emoji || '💳' });
+    state.wallets[0].active = [...act, id];
+  }
   if (n > 0 && _walSrc === 'main') walPutMove(null, WAL_MAIN, id, n, todayStr());
   else if (n > 0) {
     const tx = { id: walNewId(), type: 'income', desc: (w ? 'Tambah saldo ' : 'Saldo awal ') + name, cat: '💵 Pendapatan Lainnya', icon: '💵', amount: n, date: todayStr(), time: new Date().toTimeString().slice(0, 5), synced: false, wallet: id };
@@ -2704,7 +2705,7 @@ function saveWallet() {
   }
   save(); walSync(); renderAll();
   document.getElementById('wallet-overlay').classList.remove('open');
-  showToast(w ? 'Dompet disimpan' : 'Dompet ditambahkan. Nyalakan untuk memakainya');
+  showToast(w ? 'Dompet disimpan' : 'Dompet ditambahkan. Bisa dipilih saat mencatat transaksi');
 }
 async function deleteWallet() {
   const w = walFind(walEditing);

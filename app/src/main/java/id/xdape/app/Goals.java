@@ -8,7 +8,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 final class Goals extends Screen.Page {
-    static final String[] EMO = {"💰", "💻", "🏖️", "🛵", "🏠", "📱", "✈️", "🛡️", "🎓", "💍", "🏋️", "🎮", "📷", "🎸", "🐶", "👶"};
+    static final String[] EMO = {"💰", "💻", "🏖️", "🛵", "🏠", "📱", "✈️", "🛡️", "🎓", "💍", "🏋️", "🎮", "📷", "🎸", "🎁", "👶"};
     Goals(MainActivity a) { super(a, 4); }
     @Override boolean sub() { return true; }
 

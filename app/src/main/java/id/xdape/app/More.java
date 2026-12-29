@@ -49,7 +49,7 @@ final class More extends Screen.Page {
         Ui.add(body, q, 10);
 
         Ui.add(body, new android.view.View(a), Ui.M, 6, 0, 0, 0, 0, 0);
-        item(body, "wallet", "Dompet", Dompet.on() ? Dompet.count() + " dompet, pindah uang" : "Pisahkan uang di ATM, tunai, dan lainnya", null, () -> a.openSub(new Dompet(a)));
+        item(body, "wallet", "Dompet", Dompet.count() > 1 ? Dompet.count() + " dompet, pindah uang" : "Pisahkan uang di ATM, tunai, dan lainnya", null, () -> a.openSub(new Dompet(a)));
         item(body, "scan-line", "Scan struk", "Isi transaksi dari foto nota", null, () -> Scan.open(a));
         item(body, "list-checks", "Log aktivitas", "Login dan perubahan transaksi", null, () -> a.openSub(new Log(a)));
         item(body, "settings", "Pengaturan", "Tampilan, pengingat, dan akun", null, () -> a.openSub(new Settings(a)));
