@@ -27,6 +27,7 @@ public class MainActivity extends Activity implements Store.Listener {
     FrameLayout root, content;
     NavBar nav;
     private int pull;
+    private long lastBack;
     private static final ArrayList<Integer> past = new ArrayList<>();      // tab yang pernah dibuka, untuk tombol kembali
     private final Screen[] tabs = new Screen[5];
     private final ArrayList<Screen> subs = new ArrayList<>();
@@ -177,6 +178,8 @@ public class MainActivity extends Activity implements Store.Listener {
         if (tabs[i] == null) return;
         subs.clear();
         lastTab = i;
+        lastBack = 0;
+        if (i == 0) past.clear();                               // Beranda adalah ujungnya
         nav.select(i);
         show(tabs[i], 0);
     }
@@ -202,14 +205,18 @@ public class MainActivity extends Activity implements Store.Listener {
     }
     /**
      * Tombol atau gerakan kembali: tutup lembar, lalu sub-halaman, lalu tab sebelumnya, terakhir Beranda.
-     * Tidak pernah mengeluarkan pengguna dari aplikasi; hanya layar login yang boleh ditinggalkan.
+     * Di Beranda: tekanan pertama memberi tahu, tekanan kedua selama pesannya tampil keluar dari aplikasi.
      */
     void goBack() {
         if (login != null) { if (Store.uid.length() == 0) moveTaskToBack(true); }
         else if (cur == null) return;                        // masih memuat
-        else if (back()) return;
-        else if (!past.isEmpty()) go(past.remove(past.size() - 1));
-        else if (lastTab != 0) go(0);
+        else if (back()) lastBack = 0;
+        else if (lastTab != 0) go(past.isEmpty() ? 0 : past.remove(past.size() - 1));
+        else if (System.currentTimeMillis() - lastBack < 2400) { lastBack = 0; moveTaskToBack(true); }
+        else {
+            lastBack = System.currentTimeMillis();
+            toast("Tekan sekali lagi untuk keluar", "log-out", Ui.sub, Ui.raised, 2400);
+        }
     }
     /** Cadangan untuk HP yang masih memakai jalur tombol kembali lama. */
     @SuppressWarnings("deprecation")
