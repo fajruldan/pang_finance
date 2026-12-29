@@ -247,6 +247,8 @@ public class MainActivity extends Activity implements Store.Listener {
     void openForm(Tx t, boolean income) { TxForm.open(this, t, income, null); }
 
     // ── data ──
+    /** Diminta pengguna: foto profil ikut diperiksa saat itu juga, siapa tahu diganti dari situs. */
+    void pullNow() { lastFoto = 0; pull(); }
     void pull() { lastPull = System.currentTimeMillis(); renew(); Store.sync(true); foto(); }
     private void foto() {
         if (!Store.flag("foto_kirim") && System.currentTimeMillis() - lastFoto < 600000L) return;

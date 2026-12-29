@@ -1051,6 +1051,7 @@ function doLogout() {
   // (kecuali belum sempat terkirim karena offline)
   if (!getPending().includes('openaiKey')) localField.set('openaiKey', '');
   _userDoc = null; _userDocFor = null;
+  localStorage.removeItem(userStorageKey('xdape_photo')); _photoAt = 0;
   window._userId = null;            // hentikan sinkron database untuk akun ini sebelum isi layar dikosongkan
 
   state = {
@@ -1282,6 +1283,7 @@ async function bootApp() {
   // Di latar: ambil data dari database, jalankan transaksi rutin, samakan API key
   setTimeout(async () => {
     const keys = syncUserSecrets().then(loadOpenAIKey).catch(() => {});
+    photoSync(true);
     await dbSync('full');            // data utama dari database (Neon)
     await processRecurring();
     await keys;
@@ -1290,11 +1292,145 @@ async function bootApp() {
 
 function updateUserInfo() {
   const username = window._userName || '';
-  const sub = document.getElementById('settings-username');
-  if(sub) sub.textContent = username;
-  const initial = username ? username[0].toUpperCase() : '?';
-  document.querySelectorAll('.avatar').forEach(av => av.textContent = initial);
+  document.querySelectorAll('.me-name').forEach(el => el.textContent = username);
+  photoPaint();
 }
+
+// ─── FOTO PROFIL ───────────────────────────────────────────────────────────
+// Sumbernya tabel user_photo di database, dipakai bersama aplikasi Android. Salinan di browser hanya supaya langsung tampil.
+const PHOTO_PX = 384, PHOTO_MAX = 200000;             // ukuran sisi dan batas panjang data, sama dengan aplikasi dan api/user-doc.js
+const PHOTO_OK = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+let _photoAt = 0, _crop = null;
+
+function photoGet() {
+  try {
+    const p = JSON.parse(localStorage.getItem(userStorageKey('xdape_photo')) || 'null');
+    return p && Number(p.rev) ? { rev: Number(p.rev), photo: PHOTO_OK.test(p.photo || '') ? p.photo : null } : { rev: 0, photo: null };
+  } catch (e) { return { rev: 0, photo: null }; }
+}
+function photoSet(rev, photo) {
+  try { localStorage.setItem(userStorageKey('xdape_photo'), JSON.stringify({ rev, photo })); } catch (e) {}
+  photoPaint(photo);
+}
+function photoPaint(photo) {
+  const src = photo === undefined ? photoGet().photo : photo, name = window._userName || '';
+  document.querySelectorAll('.avatar').forEach(av => {
+    av.textContent = '';
+    if (src) { const i = new Image(); i.alt = ''; i.src = src; av.appendChild(i); }
+    else av.textContent = name ? name[0].toUpperCase() : '?';
+  });
+}
+// ambil dari database kalau ada yang lebih baru (mis. diganti dari aplikasi)
+async function photoSync(force) {
+  const uid = window._userId;
+  if (!uid || !window._authApi || (!force && Date.now() - _photoAt < 60000)) return;
+  _photoAt = Date.now();
+  try {
+    const known = photoGet().rev, d = await window._authApi('user-doc?part=photo&rev=' + known);
+    if (window._userId !== uid || photoGet().rev !== known) return;       // sudah ganti akun, atau foto baru saja diganti di sini
+    if ('photo' in d) photoSet(Number(d.rev) || 0, PHOTO_OK.test(d.photo || '') ? d.photo : null);
+  } catch (e) { _photoAt = 0; }                                             // offline: dicoba lagi pada sinkron berikutnya
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) photoSync(); });
+
+function openPhoto() {
+  document.getElementById('photo-overlay').classList.add('open');
+  photoView();
+}
+// tampilan awal: foto sekarang, belum ada yang diatur
+function photoView() {
+  _crop = null;
+  const cv = document.getElementById('photo-canvas'), c = cv.getContext('2d'), src = photoGet().photo;
+  cv.classList.remove('edit');
+  c.clearRect(0, 0, PHOTO_PX, PHOTO_PX);
+  if (src) { const i = new Image(); i.onload = () => { if (!_crop) c.drawImage(i, 0, 0, PHOTO_PX, PHOTO_PX); }; i.src = src; }
+  else {
+    c.fillStyle = getComputedStyle(document.body).color; c.font = '600 150px ' + getComputedStyle(document.body).fontFamily;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText((window._userName || '?')[0].toUpperCase(), PHOTO_PX / 2, PHOTO_PX / 2 + 8);
+  }
+  photoButtons();
+}
+function photoButtons() {
+  document.getElementById('photo-zoom-row').hidden = !_crop;
+  document.getElementById('photo-save').hidden = !_crop;
+  document.getElementById('photo-del').hidden = !!_crop || !photoGet().photo;
+  const pick = document.getElementById('photo-pick');
+  pick.textContent = _crop ? 'Pilih Lain' : photoGet().photo ? 'Ganti Foto' : 'Pilih Foto';
+  pick.classList.toggle('alt', !!_crop);
+}
+async function photoPicked(file) {
+  if (!file) return;
+  let img;
+  try { img = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { showToast('Foto tidak bisa dibuka. Pakai file JPG atau PNG.'); return; }
+  const min = PHOTO_PX / Math.min(img.width, img.height);
+  _crop = { img, min, k: min, x: (PHOTO_PX - img.width * min) / 2, y: (PHOTO_PX - img.height * min) / 2 };
+  document.getElementById('photo-zoom').value = 100;
+  document.getElementById('photo-canvas').classList.add('edit');
+  photoDraw();
+  photoButtons();
+}
+function photoDraw() {
+  if (!_crop) return;
+  const c = document.getElementById('photo-canvas').getContext('2d'), w = _crop.img.width * _crop.k, h = _crop.img.height * _crop.k;
+  _crop.x = Math.min(0, Math.max(PHOTO_PX - w, _crop.x));                  // foto selalu menutup lingkaran
+  _crop.y = Math.min(0, Math.max(PHOTO_PX - h, _crop.y));
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, PHOTO_PX, PHOTO_PX);
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(_crop.img, _crop.x, _crop.y, w, h);
+}
+// perbesar ke `times` kali ukuran paling kecil; titik (px, py) tetap di tempatnya
+function photoZoom(times, px = PHOTO_PX / 2, py = PHOTO_PX / 2) {
+  if (!_crop) return;
+  const k = _crop.min * Math.min(4, Math.max(1, times)), r = k / _crop.k;
+  _crop.x = px - (px - _crop.x) * r;
+  _crop.y = py - (py - _crop.y) * r;
+  _crop.k = k;
+  document.getElementById('photo-zoom').value = Math.round(k / _crop.min * 100);
+  photoDraw();
+}
+async function photoSend(photo) {
+  const uid = window._userId, d = await window._authApi('user-doc', 'PUT', { photo });
+  if (window._userId === uid) photoSet(Number(d.rev) || 0, photo);
+}
+async function photoSave() {
+  if (!_crop) return;
+  const b = document.getElementById('photo-save'), cv = document.getElementById('photo-canvas');
+  let q = .86, data = cv.toDataURL('image/jpeg', q);
+  while (data.length > PHOTO_MAX && q > .4) data = cv.toDataURL('image/jpeg', q -= .12);
+  b.disabled = true; b.textContent = 'Menyimpan...';
+  try {
+    await photoSend(data);
+    document.getElementById('photo-overlay').classList.remove('open');
+    _crop = null;
+    showToast('✓ Foto profil disimpan');
+  } catch (e) { showToast(e.message || 'Foto gagal disimpan, coba lagi'); }
+  b.disabled = false; b.textContent = 'Simpan';
+}
+async function photoDelete() {
+  if (!await askConfirm({ title: 'Hapus foto profil?', message: 'Foto juga hilang di aplikasi Android.', okText: 'Hapus', danger: true })) return;
+  try { await photoSend(null); photoView(); showToast('✓ Foto profil dihapus'); }
+  catch (e) { showToast(e.message || 'Foto gagal dihapus, coba lagi'); }
+}
+(function () {
+  const cv = document.getElementById('photo-canvas'), on = new Map();
+  const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * PHOTO_PX / r.width, y: (e.clientY - r.top) * PHOTO_PX / r.height }; };
+  document.getElementById('photo-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; photoPicked(f); });
+  document.getElementById('photo-zoom').addEventListener('input', e => photoZoom(e.target.value / 100));
+  cv.addEventListener('pointerdown', e => { if (!_crop) return; cv.setPointerCapture(e.pointerId); on.set(e.pointerId, at(e)); });
+  cv.addEventListener('pointermove', e => {
+    if (!_crop || !on.has(e.pointerId)) return;
+    const was = on.get(e.pointerId), now = at(e);
+    if (on.size === 2) {                                                      // cubit dua jari
+      const o = [...on.entries()].find(p => p[0] !== e.pointerId)[1], d = (p) => Math.hypot(p.x - o.x, p.y - o.y);
+      if (d(was) > 4) photoZoom(_crop.k / _crop.min * d(now) / d(was), (now.x + o.x) / 2, (now.y + o.y) / 2);
+    } else { _crop.x += now.x - was.x; _crop.y += now.y - was.y; photoDraw(); }
+    on.set(e.pointerId, now);
+  });
+  ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, e => on.delete(e.pointerId)));
+  cv.addEventListener('wheel', e => { if (!_crop) return; e.preventDefault(); const p = at(e); photoZoom(_crop.k / _crop.min * Math.exp(-e.deltaY / 500), p.x, p.y); }, { passive: false });
+})();
 
 // ─── TOPBAR & FAB AUTO-HIDE (scroll) ───────────────────────────────────────
 function initTopbarScrollBehavior() {
@@ -2459,6 +2595,7 @@ async function saveTx() {
 // ─── SINKRON DATABASE ──────────────────────────────────────────────────────
 // Tombol sinkron di atas / Pengaturan: sinkron dengan database
 async function manualSync() {
+  photoSync(true);
   if (!navigator.onLine) { showToast('Tidak ada koneksi'); return; }
   showToast('⏳ Sinkron dengan database...');
   await dbSync('full');

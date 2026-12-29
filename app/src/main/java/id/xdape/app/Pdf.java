@@ -58,6 +58,17 @@ final class Pdf {
 
     void font(float size, int color, boolean bold) { this.size = size; this.color = color; this.bold = bold; }
     void size(float s) { size = s; }
+    /** Lebar teks Arial untuk ukuran huruf 1. Emoji dan huruf di luar tabel dikira-kira. */
+    static double arial(String s, boolean bold) {
+        int[] t = bold ? BOLD : NORMAL;
+        long u = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            int k = c == '\n' ? 0 : c - 32;
+            u += k >= 0 && k < t.length ? t[k] : Character.isSurrogate(c) ? 625 : c == 0xfe0f || c == 0x200d ? 0 : 556;
+        }
+        return u / 1000.0;
+    }
     float width(String s) {
         int[] t = bold ? BOLD : NORMAL;
         long u = 0;

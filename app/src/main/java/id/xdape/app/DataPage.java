@@ -24,7 +24,7 @@ final class DataPage extends Screen.Page {
         body.addView(header("Laporan & data", null));
         section("Buat laporan");
         item(body, "file-text", "Export PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
-        item(body, "table", "Export Excel", "Untuk diolah lagi di Excel atau Google Sheets", null, () -> ask(false));
+        item(body, "table", "Export Excel", "Rekap, grafik, dan daftar transaksi", null, () -> ask(false));
 
         section("Database");
         int p = Store.pending();
@@ -103,13 +103,13 @@ final class DataPage extends Screen.Page {
         final List<Tx> l = Store.range(s[0], s[1]);
         if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return false; }
         a.busy("Menyiapkan laporan...");
-        final String user = Store.user, name = "xdape-laporan-" + SHORT[i] + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
+        final String user = Store.user, name = (pdf ? "xdape-laporan-" : "xdape-") + SHORT[i] + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
         App.web.execute(() -> {
             boolean ok = true, kept = false;
             File f = FileProv.file(name);
             try (OutputStream o = new FileOutputStream(f)) {
                 if (pdf) Report.write(o, l, PERIOD[i], s[0], s[1], user, recap, list);
-                else Xlsx.write(o, l, PERIOD[i] + " (" + Fmt.tgl(s[0]) + " - " + Fmt.tgl(s[1]) + ")");
+                else Xlsx.write(o, l, PERIOD[i]);
             } catch (Exception e) { ok = false; }
             if (ok) kept = download(f, name);
             final boolean good = ok, saved = kept;

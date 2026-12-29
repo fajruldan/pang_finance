@@ -388,10 +388,28 @@ body::before {
   width: 32px; height: 32px; border-radius: 50%;
   background: var(--raised); border: 1px solid var(--border-2);
   display: flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 600; cursor: pointer;
-  transition: all .15s;
+  font-size: 13px; font-weight: 600; flex-shrink: 0; overflow: hidden; color: var(--text);
 }
-.avatar:hover { border-color: var(--sub); }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.sub-screen .topbar .avatar { display: none; }
+.side-me { display: flex; align-items: center; gap: 12px; margin: 14px 14px 2px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--raised); }
+.side-me .avatar { width: 40px; height: 40px; font-size: 16px; background: var(--surface); }
+.side-me b { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-pic { position: relative; flex-shrink: 0; }
+.me-pic .avatar { width: 56px; height: 56px; font-size: 21px; }
+.me-pic i { position: absolute; right: -4px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; background: var(--text); color: var(--bg); border: 2px solid var(--surface); }
+#me-name { font-weight: 600; overflow-wrap: anywhere; }
+.photo-stage { display: flex; justify-content: center; margin: 4px 0 16px; }
+#photo-canvas { width: min(260px, 70vw); aspect-ratio: 1; border-radius: 50%; background: var(--raised); border: 1px solid var(--border-2); }
+#photo-canvas.edit { touch-action: none; cursor: grab; }
+#photo-canvas.edit:active { cursor: grabbing; }
+.photo-zoom { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; color: var(--sub); font-size: 14px; }
+.photo-zoom input { flex: 1; accent-color: var(--text); }
+.photo-row { display: flex; gap: 10px; }
+.photo-row .submit-btn { margin-top: 10px; }
+.photo-row .alt { background: var(--raised); color: var(--text); border: 1.5px solid var(--border-2); }
+.photo-row .del { background: transparent; color: var(--red); border: 1.5px solid var(--border-2); }
+[hidden].photo-zoom, .photo-row [hidden] { display: none; }
 
 /* ─── SCREENS ────────────────────────── */
 .screen { display: none; }
@@ -1653,6 +1671,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="sidebar-head">
       <div class="sidebar-logo">x-<em>dape</em></div>
     </div>
+    <div class="side-me"><span class="avatar" aria-hidden="true"></span><b class="me-name"></b></div>
     <div class="sidebar-label">Menu</div>
     <div class="sidebar-nav">
       <button type="button" class="sidebar-item active" id="snav-home" onclick="goScreen('home')"><svg class="ico" aria-hidden="true"><use href="#i-house"/></svg><span>Beranda</span></button>
@@ -1675,6 +1694,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     <!-- TOPBAR mobile -->
     <header class="topbar">
       <button type="button" class="icon-btn back-btn" onclick="goBack()" aria-label="Kembali"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
+      <span class="avatar" aria-hidden="true"></span>
       <div class="tlogo">x-<em>dape</em></div>
       <div class="topbar-actions">
         <button type="button" class="icon-btn theme-quick" id="mob-theme-btn" onclick="toggleTheme(event)" aria-label="Ganti tema" title="Ganti tema"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></button>
@@ -1940,6 +1960,14 @@ div[data-more] { border-top: 1px solid var(--border); }
       <div class="page">
         <div class="page-title">Pengaturan</div>
 
+        <div class="settings-section">
+          <div class="settings-head">Profil</div>
+          <div class="settings-item" role="button" tabindex="0" onclick="openPhoto()" onkeydown="if(event.key==='Enter')openPhoto()">
+            <div class="settings-left"><span class="me-pic"><span class="avatar" aria-hidden="true"></span><i><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg></i></span><div><div class="s-item-text me-name" id="me-name"></div><div class="s-item-sub">Ganti foto profil</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+        </div>
+
         <!-- Menu yang tidak muat di menu bawah (hanya tampil di HP) -->
         <div class="settings-section more-menu">
           <div class="settings-head">Menu Lainnya</div>
@@ -2016,9 +2044,6 @@ div[data-more] { border-top: 1px solid var(--border); }
 
         <div class="settings-section">
           <div class="settings-head">Keamanan</div>
-          <div class="settings-item">
-            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-user"/></svg></span><div><div class="s-item-text">Akun</div><div class="s-item-sub" id="settings-username">-</div></div></div>
-          </div>
           <div class="settings-item" onclick="openChangeAccount()">
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-id-card"/></svg></span><div><div class="s-item-text">Ganti Akun</div><div class="s-item-sub">Ubah username dan password</div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
@@ -2106,6 +2131,21 @@ div[data-more] { border-top: 1px solid var(--border); }
 </div>
 
 <div class="toast" id="toast-el"></div>
+
+<!-- MODAL FOTO PROFIL (tersimpan di database, sama dengan foto di aplikasi Android) -->
+<div class="overlay" id="photo-overlay" onclick="closeOverlay(event,'photo-overlay')">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-title" style="text-align:center;">Foto Profil</div>
+    <div class="photo-stage"><canvas id="photo-canvas" width="384" height="384" role="img" aria-label="Foto profil"></canvas></div>
+    <label class="photo-zoom" id="photo-zoom-row" hidden>Perbesar <input type="range" id="photo-zoom" min="100" max="400" value="100"/></label>
+    <input type="file" id="photo-file" accept="image/*" hidden/>
+    <div class="photo-row">
+      <button type="button" class="submit-btn del" id="photo-del" onclick="photoDelete()">Hapus Foto</button>
+      <button type="button" class="submit-btn" id="photo-pick" onclick="document.getElementById('photo-file').click()">Pilih Foto</button>
+      <button type="button" class="submit-btn" id="photo-save" onclick="photoSave()" hidden>Simpan</button>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL GANTI AKUN (username dan/atau password) -->
 <div class="overlay" id="acc-overlay" onclick="closeOverlay(event,'acc-overlay')">

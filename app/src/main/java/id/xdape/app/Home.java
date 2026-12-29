@@ -19,7 +19,7 @@ final class Home extends Screen.Page {
         return tarik = new Tarik(a, () -> {
             asked = true;
             began = false;
-            a.pull();
+            a.pullNow();
             final Tarik t = tarik;
             App.main.postDelayed(() -> { if (asked && t == tarik) finish(false); }, 60000);     // jaga-jaga, jangan berputar selamanya
         });
@@ -60,7 +60,7 @@ final class Home extends Screen.Page {
             a.recreate();
         }), 40, 44, 0, 6, 0, 0, 0);
         final ImageView rf = Ui.iconBtn(a, "refresh-cw", Ui.sub, "Sinkronkan", () -> { });
-        Ui.press(rf, () -> { rf.animate().rotationBy(360).setDuration(700).start(); a.pull(); });
+        Ui.press(rf, () -> { rf.animate().rotationBy(360).setDuration(700).start(); a.pullNow(); });
         Ui.add(h, rf, 40, 44, 0, 0, 0, 0, 0);
         body.addView(h);
 
@@ -82,7 +82,7 @@ final class Home extends Screen.Page {
         }
         c.addView(t);
         bars = new Charts.Bars(a);
-        Ui.add(c, bars, Ui.M, 188, 0, 0, 14, 0, 0);
+        Ui.add(c, bars, Ui.M, 100, 0, 0, 10, 0, 0);
         series(bars, chart, first);
 
         LinearLayout r = Ui.row(a);
