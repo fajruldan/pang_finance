@@ -65,6 +65,8 @@ final class Tx {
         return hash;
     }
 
+    /** Salinan yang sama persis, hanya dompetnya diganti. */
+    Tx in(String w) { return new Tx(id, income, desc, cat, icon, amount, date, time, km, svc, w, ""); }
     boolean move() { return to.length() > 0; }
     boolean valid() { return id.length() > 0 && amount >= 0 && amount <= 10000000000000L && Fmt.valid(date); }
     long signed() { return income ? amount : -amount; }

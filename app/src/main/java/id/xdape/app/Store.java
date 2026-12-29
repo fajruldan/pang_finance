@@ -248,6 +248,19 @@ final class Store {
         log(now == null ? "tx_delete" : old == null ? "tx_add" : "tx_edit", now == null ? old : now, null);
         changed();
     }
+    /** Pindahkan beberapa transaksi ke dompet lain sekaligus; dicatat satu kali di log. */
+    static void rewallet(java.util.Set<String> ids, String from, String to) {
+        ArrayList<Tx> l = new ArrayList<>(txs.size());
+        int n = 0;
+        for (Tx x : txs) { boolean go = ids.contains(x.id); if (go) n++; l.add(go ? x.in(to) : x); }
+        if (n == 0) return;
+        txs = l;
+        try {
+            queue.put(new JSONObject().put("ckey", UUID.randomUUID().toString()).put("kind", "tx_edit").put("at", iso(System.currentTimeMillis()))
+                    .put("desc", n + " transaksi pindah dompet").put("date", Fmt.today()).put("note", Dompet.label(from) + " → " + Dompet.label(to)));
+        } catch (JSONException e) { /* log tidak boleh menggagalkan */ }
+        changed();
+    }
     static void wipe() {
         int n = txs.size();
         log("tx_delete", new Tx("all", false, "Semua transaksi", "", "", 0, Fmt.today(), "", 0, ""), n + " transaksi dihapus sekaligus");

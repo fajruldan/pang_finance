@@ -2555,7 +2555,7 @@ function renderWallets() {
   el.innerHTML = state.wallets.map(w => '<div class="wal-row" onclick="openWalletHistory(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
     '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span><button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
   const many = state.wallets.length > 1;
-  document.getElementById('wallet-move-btn').hidden = !many;
+  document.getElementById('wallet-move-btn').hidden = document.getElementById('wallet-movetx-btn').hidden = !many;
   document.getElementById('wallet-hint').hidden = many;
   const mv = (state.moves || []).filter(m => m && walReal(m.wallet) !== walReal(m.wallet2)).slice(0, 50);   // dompet yang dihapus melebur ke utama
   document.getElementById('wallet-moves-sec').hidden = !mv.length;
@@ -2638,6 +2638,71 @@ function openMove(id) {
   document.getElementById('move-del').hidden = !m;
   document.getElementById('move-overlay').classList.add('open');
 }
+
+// Pindah banyak transaksi sekaligus ke dompet lain. Uangnya ikut, karena isi dompet dihitung dari transaksinya.
+let _mtSel = new Set(), _mtMax = 60, _mtWas = ['', ''];
+function openMoveTx() {
+  walFill('mt-from', state.wallets[0].id);
+  walFill('mt-to', state.wallets[1].id);
+  _mtWas = [state.wallets[0].id, state.wallets[1].id];
+  _mtSel = new Set(); _mtMax = 60;
+  document.getElementById('mt-search').value = '';
+  mtDraw();
+  document.getElementById('movetx-overlay').classList.add('open');
+}
+function mtEnds(side) {
+  const a = document.getElementById('mt-from'), b = document.getElementById('mt-to');
+  if (a.value === b.value) { if (side === 'from') b.value = _mtWas[0]; else a.value = _mtWas[1]; }
+  if (a.value !== _mtWas[0]) { _mtSel.clear(); _mtMax = 60; }
+  _mtWas = [a.value, b.value];
+  mtDraw();
+}
+function mtFound() {
+  const from = document.getElementById('mt-from').value, q = document.getElementById('mt-search').value.trim().toLowerCase();
+  return state.transactions.filter(t => t && walOf(t) === from && (!q || [t.desc, t.cat, t.svc].some(x => (x || '').toLowerCase().includes(q))));
+}
+function mtDraw() {
+  const l = mtFound(), el = document.getElementById('mt-list');
+  el.innerHTML = !l.length ? '<div class="tx-empty">Tidak ada transaksi</div>' : l.slice(0, _mtMax).map(t => '<label class="mt-row"><input type="checkbox"' + (_mtSel.has(String(t.id)) ? ' checked' : '') + ' onchange="mtPick(' + _jsArg(t.id) + ',this.checked)"/><span class="wal-txt"><span class="mt-name">' +
+    _esc(t.desc || 'Tanpa keterangan') + '</span><span class="wal-name">' + _esc(fmtTanggal(t.date) + ' · ' + (t.cat || '')) + '</span></span><span class="tx-amt ' + (t.type === 'income' ? 'plus' : 'minus') + '">' + (t.type === 'income' ? '+' : '-') + ' ' + fmt(t.amount) + '</span></label>').join('') +
+    (l.length > _mtMax ? '<button type="button" class="add-item-btn" style="margin-top:10px;" onclick="_mtMax+=200;mtDraw()">Tampilkan lagi</button>' : '');
+  applyBalVis();
+  mtSum(l);
+}
+function mtPick(id, on) { if (on) _mtSel.add(id); else _mtSel.delete(id); mtSum(mtFound()); }
+const mtEvery = l => l.length > 0 && l.every(t => _mtSel.has(String(t.id)));
+function mtAll() {
+  const l = mtFound(), off = mtEvery(l);
+  l.forEach(t => off ? _mtSel.delete(String(t.id)) : _mtSel.add(String(t.id)));
+  mtDraw();
+}
+function mtSum(l) {
+  const from = document.getElementById('mt-from').value, to = document.getElementById('mt-to').value;
+  document.getElementById('mt-count').textContent = l.length.toLocaleString('id-ID') + ' transaksi';
+  const all = document.getElementById('mt-all'); all.hidden = !l.length; all.textContent = mtEvery(l) ? 'Batal pilih semua' : 'Pilih semua';
+  let net = 0, n = 0;
+  state.transactions.forEach(t => { if (t && _mtSel.has(String(t.id))) { n++; net += (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0); } });
+  const go = document.getElementById('mt-go'); go.disabled = !n; go.style.opacity = n ? '' : '.5'; go.textContent = n ? 'Pindahkan ' + n.toLocaleString('id-ID') + ' Transaksi' : 'Pilih transaksinya dulu';
+  const b = walBalances(null);
+  document.getElementById('mt-after').textContent = n && !balHidden ? 'Isi setelah dipindah: ' + walName(from) + ' ' + rpSigned(b[from] - net) + ', ' + walName(to) + ' ' + rpSigned(b[to] + net) : '';
+}
+function saveMoveTx() {
+  const from = document.getElementById('mt-from').value, to = document.getElementById('mt-to').value;
+  let n = 0;
+  if (!walFind(to)) { showToast('Dompet tujuan sudah dihapus'); return; }
+  state.transactions.forEach(t => {
+    if (!t || !_mtSel.has(String(t.id))) return;
+    if (to === WAL_MAIN) delete t.wallet; else t.wallet = to;
+    t.synced = false; n++;
+  });
+  if (!n) return;
+  save();
+  logActivity('tx_edit', { id: 'dompet', desc: n + ' transaksi pindah dompet', date: todayStr() }, walLabel(from) + ' → ' + walLabel(to));
+  renderAll();
+  document.getElementById('movetx-overlay').classList.remove('open');
+  showToast(n.toLocaleString('id-ID') + ' transaksi dipindah ke ' + walName(to));
+}
+
 let _moveWas = ['', ''];
 function moveEnds(side) {
   const a = document.getElementById('move-from'), b = document.getElementById('move-to');

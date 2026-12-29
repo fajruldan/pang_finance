@@ -136,7 +136,12 @@ final class Dompet extends Screen.Page {
         }
         if (count() < 2) {
             Ui.add(body, Ui.lines(Ui.text(a, "Tambah dompet lain dengan tombol + di atas, misalnya ATM atau e-wallet.", 13.5f, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 14, 4, 0);
-        } else Ui.add(body, Ui.btn(a, "Pindah uang", true, () -> move(null)), 14);
+        } else {
+            LinearLayout r = Ui.row(a);
+            Ui.grow(r, Ui.btn(a, "Pindah uang", true, () -> move(null)), 0);
+            Ui.grow(r, Ui.btn(a, "Pindah transaksi", false, () -> new Many()), 10);
+            Ui.add(body, r, 14);
+        }
         int shown = 0;
         for (final Tx m : Store.moves) {
             if (real(m.wallet).equals(real(m.to))) continue;           // salah satu dompetnya sudah dihapus: tidak ada yang berpindah lagi
@@ -252,6 +257,106 @@ final class Dompet extends Screen.Page {
                 v[k] = id;
                 ends(p, v, m);
             });
+        }
+    }
+
+    /** Pindah banyak transaksi sekaligus ke dompet lain. Uangnya ikut, karena isi dompet dihitung dari transaksinya. */
+    private final class Many {
+        private final Sheet s = new Sheet(a, "Pindah transaksi", true);
+        private final String[] v = {list().get(0)[0], list().get(1)[0]};
+        private final java.util.HashSet<String> sel = new java.util.HashSet<>();
+        private final ArrayList<Tx> found = new ArrayList<>();
+        private final LinearLayout two = Ui.col(a), rows = Ui.col(a);
+        private final TextView all = Ui.text(a, "", 13.5f, Ui.green, 7), info = Ui.text(a, "", 13.5f, Ui.sub, 7), after = Ui.center(Ui.lines(Ui.text(a, "", 13, Ui.sub, 5))), go;
+        private final EditText q = Form.input(a, "Cari catatan atau kategori", android.text.InputType.TYPE_CLASS_TEXT, 60);
+        private int max = 40;
+
+        Many() {
+            s.body.addView(two);
+            Ui.add(s.body, q, 14);
+            Form.watch(q, () -> { max = 40; find(); });
+            LinearLayout h = Ui.row(a);
+            Ui.grow(h, Ui.one(info), 0);
+            Ui.pad(all, 10, 12, 2, 12);
+            Ui.press(all, () -> { if (every()) for (Tx t : found) sel.remove(t.id); else for (Tx t : found) sel.add(t.id); draw(); });
+            h.addView(all);
+            Ui.add(s.body, h, 6);
+            s.body.addView(rows);
+            LinearLayout f = Ui.col(a);
+            f.addView(after);
+            go = Ui.btn(a, "Pindahkan", true, this::save);
+            Ui.add(f, go, 8);
+            s.footer(f);
+            ends();
+            a.open(s);
+        }
+        private void ends() {
+            two.removeAllViews();
+            for (int i = 0; i < 2; i++) {
+                final int k = i;
+                Form.label(two, i == 0 ? "Dari" : "Ke");
+                chips(two, v[i], id -> {
+                    String was = v[0];
+                    if (id.equals(v[1 - k])) v[1 - k] = v[k];
+                    v[k] = id;
+                    if (!was.equals(v[0])) { sel.clear(); max = 40; }
+                    ends();
+                });
+            }
+            find();
+        }
+        private void find() {
+            String w = q.getText().toString().trim().toLowerCase();
+            found.clear();
+            for (Tx t : Store.txs) if (of(t).equals(v[0]) && (w.length() == 0 || t.matches(w))) found.add(t);
+            draw();
+        }
+        private boolean every() { for (Tx t : found) if (!sel.contains(t.id)) return false; return !found.isEmpty(); }
+        private void draw() {
+            rows.removeAllViews();
+            for (int i = 0; i < Math.min(max, found.size()); i++) {
+                final Tx t = found.get(i);
+                LinearLayout r = Ui.row(a);
+                Ui.pad(r, 10, 0, 0, 0);
+                final android.widget.ImageView c = Ui.icon(a, "check", Ui.INK, 16);
+                Ui.add(r, c, 24, 24, 0, 0, 0, 2, 0);
+                TxRow x = new TxRow(a);
+                x.bind(t, true);
+                Ui.grow(r, x, 0);
+                mark(r, c, sel.contains(t.id));
+                Ui.press(r, () -> { if (!sel.remove(t.id)) sel.add(t.id); mark(r, c, sel.contains(t.id)); sum(); });
+                Ui.add(rows, r, 6);
+            }
+            if (found.isEmpty()) rows.addView(Ui.center(Ui.text(a, q.length() > 0 ? "Tidak ditemukan" : "Belum ada transaksi di dompet ini", 14, Ui.muted, 5)));
+            else if (found.size() > max) Ui.add(rows, Ui.btn(a, "Tampilkan lagi", false, () -> { max += 100; draw(); }), 12);
+            sum();
+        }
+        private void mark(LinearLayout r, android.widget.ImageView c, boolean on) {
+            r.setBackground(Ui.tap(on ? Ui.greenBg : Ui.surface, 18));
+            c.setBackground(on ? Ui.box(Ui.NOTE, 8) : Ui.box(Ui.raised, 8, Ui.muted));
+            c.setImageDrawable(new Icon("check", on ? Ui.INK : 0, Ui.dp(16), 3f));
+            c.setContentDescription(on ? "Dipilih" : "Belum dipilih");
+        }
+        private void sum() {
+            info.setText(Fmt.num(found.size()) + " transaksi");
+            all.setText(every() ? "Batal pilih semua" : "Pilih semua");
+            all.setVisibility(found.isEmpty() ? View.GONE : View.VISIBLE);
+            long net = 0;
+            int n = 0;
+            for (Tx t : Store.txs) if (sel.contains(t.id)) { net += t.signed(); n++; }
+            go.setText(n == 0 ? "Pilih transaksinya dulu" : "Pindahkan " + Fmt.num(n) + " transaksi");
+            go.setAlpha(n == 0 ? .5f : 1);
+            HashMap<String, Long> b = balances(null);
+            after.setVisibility(n == 0 || Store.flag("hide") ? View.GONE : View.VISIBLE);
+            after.setText("Isi setelah dipindah: " + name(v[0]) + " " + Fmt.signed(b.get(v[0]) - net) + ", " + name(v[1]) + " " + Fmt.signed(b.get(v[1]) + net));
+        }
+        private void save() {
+            if (s.closing) return;
+            if (sel.isEmpty()) { a.toast("Pilih transaksinya dulu", true); return; }
+            int n = sel.size();
+            a.close(s);
+            Store.rewallet(sel, v[0], v[1]);
+            a.toast(Fmt.num(n) + " transaksi dipindah ke " + name(v[1]));
         }
     }
 

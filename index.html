@@ -489,7 +489,7 @@ body.modal-open .fab {
 .period-row { display: flex; gap: 6px; margin-top: 18px; }
 
 /* ─── DOMPET ─────────────────────────── */
-[hidden].wal-strip, [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-amount-wrap[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
+[hidden].wal-strip, [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-amount-wrap[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
 .wal-strip { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
 .wal-strip::-webkit-scrollbar, .wal-pills::-webkit-scrollbar { display: none; }
 .wal-chip { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
@@ -515,9 +515,18 @@ body.modal-open .fab {
 .wal-hint, .wal-note { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .wal-hint { margin: 12px 4px 0; }
 .wal-note { margin: -6px 0 14px; }
-.wal-actions { display: flex; gap: 10px; margin: 14px 0 26px; }
+.mt-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 2px 8px; color: var(--sub); font-size: 13.5px; }
+.mt-bar button { padding: 8px 2px; border: 0; background: none; color: var(--green); font-family: var(--font); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.mt-list { max-height: 38vh; overflow-y: auto; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 14px; padding: 2px 12px; }
+.mt-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; cursor: pointer; border-bottom: 1px solid var(--border); }
+.mt-row:last-of-type { border-bottom: 0; }
+.mt-row input { width: 20px; height: 20px; flex-shrink: 0; accent-color: var(--green); }
+.mt-row .tx-amt { font-size: 14px; white-space: nowrap; }
+.mt-name { font-size: 14.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wal-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 26px; }
 .wal-actions .add-item-btn { flex: 1 1 0; justify-content: center; min-height: 48px; padding: 0 10px; white-space: nowrap; }
 #wallet-emoji, #wallet-name { height: 50px; }
+.wal-half { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .wal-two { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
 .period-pill {
   padding: 5px 13px; border-radius: 100px;
@@ -1960,6 +1969,7 @@ div[data-more] { border-top: 1px solid var(--border); }
         <div class="wal-actions">
           <button class="add-item-btn" onclick="openWalletEdit('')"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Tambah Dompet</button>
           <button class="add-item-btn" id="wallet-move-btn" onclick="openMove('')" hidden><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Pindah Uang</button>
+          <button class="add-item-btn" id="wallet-movetx-btn" onclick="openMoveTx()" hidden><svg class="ico" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Pindah Transaksi</button>
         </div>
         <div class="sec" id="wallet-moves-sec" hidden>
           <div class="sec-hd"><span class="sec-title">Riwayat Pindah Uang</span></div>
@@ -2276,6 +2286,28 @@ div[data-more] { border-top: 1px solid var(--border); }
       <button type="button" class="submit-btn del" id="move-del" onclick="deleteMove()" hidden>Hapus</button>
       <button type="button" class="submit-btn" onclick="saveMove()">Simpan</button>
     </div>
+  </div>
+</div>
+
+<!-- MODAL PINDAH BANYAK TRANSAKSI KE DOMPET LAIN -->
+<div class="overlay" id="movetx-overlay" onclick="closeOverlay(event,'movetx-overlay')">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-title">Pindah Transaksi</div>
+    <div class="wal-half">
+      <div class="form-group wal-field">
+        <label class="form-label" for="mt-from">Dari</label>
+        <select class="form-input" id="mt-from" onchange="mtEnds('from')"></select>
+      </div>
+      <div class="form-group wal-field">
+        <label class="form-label" for="mt-to">Ke</label>
+        <select class="form-input" id="mt-to" onchange="mtEnds('to')"></select>
+      </div>
+    </div>
+    <input class="form-input" id="mt-search" placeholder="Cari catatan atau kategori" autocomplete="off" oninput="_mtMax=60;mtDraw()"/>
+    <div class="mt-bar"><span id="mt-count"></span><button type="button" id="mt-all" onclick="mtAll()"></button></div>
+    <div class="mt-list" id="mt-list"></div>
+    <div class="wal-note" id="mt-after" style="margin:0;"></div>
+    <button type="button" class="submit-btn" id="mt-go" onclick="saveMoveTx()" style="margin-top:10px;"></button>
   </div>
 </div>
 
