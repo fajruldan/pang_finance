@@ -492,6 +492,8 @@ body.modal-open .fab {
 .wal-strip { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
 .wal-strip::-webkit-scrollbar, .wal-pills::-webkit-scrollbar { display: none; }
 .wal-chip { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.wal-chip.on, .wal-chip.on:hover { border-color: var(--green); background: var(--raised); }
+.wal-row .toggle { flex-shrink: 0; }
 .wal-chip:hover, .wal-row:hover { background: var(--raised); }
 .wal-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--raised); font-size: 19px; flex-shrink: 0; }
 .wal-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
@@ -1773,11 +1775,12 @@ div[data-more] { border-top: 1px solid var(--border); }
 
         <div class="balance-hero">
           <div class="bal-eyerow">
-            <span class="bal-label">Total Saldo</span>
+            <span class="bal-label" id="bal-title">Total Saldo</span>
             <button class="eye-btn" id="eye-btn" onclick="toggleBalance()" aria-label="Tampilkan atau sembunyikan saldo"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg></button>
           </div>
           <div class="bal-amount" id="bal-display"><span id="bal-num">Rp 0</span></div>
           <div class="bal-carry" hidden>Termasuk sisa sebelumnya <span id="bal-carry"></span></div>
+          <div class="bal-carry" hidden><span id="bal-move-label"></span> <span id="bal-move"></span></div>
           <div style="margin-bottom:16px;">
             <span id="savings-rate" style="display:none;font-size:13px;background:rgba(74,222,128,.08);padding:3px 10px;border-radius:100px;border:1px solid rgba(74,222,128,.15);"></span>
           </div>
@@ -1979,7 +1982,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="screen" id="screen-wallet">
       <div class="page">
         <div class="page-title">Dompet</div>
-        <div class="wal-total">Semua dompet: <span class="wal-val" id="wallet-total"></span></div>
+        <div class="wal-total">Nyalakan dompet yang ingin dijumlahkan di saldo Beranda.</div>
         <div class="wal-list" id="wallet-list"></div>
         <div class="wal-hint" id="wallet-hint" hidden>Tambah dompet lain, misalnya ATM atau e-wallet.</div>
         <div class="wal-actions">

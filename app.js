@@ -1689,20 +1689,30 @@ function fixMainChartSize() {
 }
 
 function renderBalance() {
-  const txs = filterByPeriod(state.transactions, currentPeriod);
+  // Dompet menyala: kartu saldo hanya menjumlahkan dompet yang diaktifkan.
+  const act = walOn() ? walActives() : null;
+  const mine = act ? state.transactions.filter(t => t && act.includes(walOf(t))) : state.transactions;
+  const txs = filterByPeriod(mine, currentPeriod);
   const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const net = inc - exp;
   // Saldo = uang yang benar-benar tersisa, termasuk sisa dari sebelum periode ini. Periode hanya memilih pemasukan dan pengeluarannya.
   // 'Bln Lalu' menampilkan sisa uang pada akhir bulan lalu.
-  const sisa = ok => state.transactions.reduce((s,t) => t && ok(t) ? s + (t.type==='income' ? 1 : -1) * (Number(t.amount)||0) : s, 0);
+  const pindah = ok => act ? (state.moves || []).reduce((s,m) => m && ok(m) ? s + walFlow(m, act) : s, 0) : 0;
+  const sisa = ok => pindah(ok) + mine.reduce((s,t) => t && ok(t) ? s + (t.type==='income' ? 1 : -1) * (Number(t.amount)||0) : s, 0);
   const range = currentPeriod === 'all' ? null : getDateRange(currentPeriod);
   const bal = sisa(t => currentPeriod !== 'prev' || t.date <= range.to);
   const carry = range ? sisa(t => t.date < range.from) : 0;
   const rp = n => (n < 0 ? '-' : '') + fmt(n);
 
+  const moved = pindah(t => !range || (t.date >= range.from && (currentPeriod !== 'prev' || t.date <= range.to)));
+
+  const title = document.getElementById('bal-title');
+  if(title) title.textContent = !act ? 'Total Saldo' : act.length === 1 ? 'Saldo ' + walName(act[0]) : 'Total ' + act.length + ' dompet';
   const balNum = document.getElementById('bal-num');
   if(balNum) balNum.textContent = rp(bal);
+  const moveEl = document.getElementById('bal-move');
+  if(moveEl) { moveEl.textContent = rp(moved); moveEl.parentElement.hidden = !moved; document.getElementById('bal-move-label').textContent = moved > 0 ? 'Pindahan dari dompet lain' : 'Dipindah ke dompet lain'; }
   const carryEl = document.getElementById('bal-carry');
   if(carryEl) { carryEl.textContent = rp(carry); carryEl.parentElement.hidden = !carry; }
 
@@ -2480,13 +2490,19 @@ function closeEditMode() {
 // ─── DOMPET ────────────────────────────────────────────────────────────────
 // Uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan sendiri di Pengaturan. Daftarnya sama dengan di
 // aplikasi: [{id, name, emoji, on}], yang pertama selalu dompet utama. Transaksi tanpa dompet, atau yang dompetnya sudah
-// dihapus, dihitung di dompet utama, jadi jumlah semua dompet selalu sama dengan Total Saldo.
+// dihapus, dihitung di dompet utama, jadi tidak ada uang yang hilang.
+// Dompet bisa diaktifkan satu atau beberapa (active, di dompet pertama): saldo di Beranda adalah jumlah dompet yang aktif saja.
+// Transaksi baru masuk ke yang aktif paling awal kecuali dipilih lain.
 const walOn = () => !!(state.wallets && state.wallets[0] && state.wallets[0].on);
 const walFind = id => (state.wallets || []).find(w => w && w.id === id);
 const walReal = id => id && walFind(id) ? id : WAL_MAIN;
 const walOf = t => walReal(t.wallet);
 const walName = id => (walFind(walReal(id)) || {}).name || 'Dompet utama';
 const walEmoji = id => (walFind(walReal(id)) || {}).emoji || '👛';
+const walActives = () => { const v = (state.wallets && state.wallets[0] || {}).active, l = Array.isArray(v) ? [...new Set(v)].filter(walFind) : []; return l.length ? l : [WAL_MAIN]; };
+const walActive = () => walActives()[0];
+const walOther = id => (state.wallets.find(w => w && w.id !== id) || {}).id || id;
+const walFlow = (m, ids) => (ids.includes(walReal(m.wallet2)) ? Number(m.amount) || 0 : 0) - (ids.includes(walReal(m.wallet)) ? Number(m.amount) || 0 : 0);   // pengaruh pindah uang ke jumlah isi dompet
 const walLabel = id => walEmoji(id) + ' ' + walName(id);
 const rpSigned = n => (n < 0 ? '-' : '') + fmt(n);
 let walFilter = '', walEditing = null, moveEditing = null;
@@ -2528,9 +2544,20 @@ function renderWalletStrip(until) {
   if (!el) return;
   el.hidden = !walOn();
   if (el.hidden) { el.innerHTML = ''; return; }
-  const b = walBalances(until);
-  el.innerHTML = state.wallets.map(w => '<button type="button" class="wal-chip" onclick="goScreen(\'wallet\')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
+  const b = walBalances(until), act = walActives(), was = el.scrollLeft;
+  // ditekan = ikut atau tidak ikut dijumlahkan
+  el.innerHTML = state.wallets.map(w => '<button type="button" class="wal-chip' + (act.includes(w.id) ? ' on" aria-pressed="true' : '" aria-pressed="false') + '" onclick="flipWallet(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
     '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span></button>').join('');
+  el.scrollLeft = was;
+}
+// Nyalakan atau matikan satu dompet di saldo Beranda; paling sedikit satu tetap aktif
+function flipWallet(id) {
+  if (!walOn() || !walFind(id)) return;
+  let l = walActives();
+  l = l.includes(id) ? l.filter(x => x !== id) : [...l, id];
+  if (!l.length) { showToast('Paling sedikit satu dompet harus aktif'); return; }
+  state.wallets[0].active = l;
+  save(); renderAll();
 }
 function renderWalletFilter() {
   const el = document.getElementById('hist-wallets');
@@ -2551,9 +2578,9 @@ function renderWallets() {
   const el = document.getElementById('wallet-list');
   if (!el || !walOn()) return;
   const b = walBalances(null);
-  document.getElementById('wallet-total').textContent = rpSigned(Object.values(b).reduce((s, n) => s + n, 0));
+  const act = walActives();
   el.innerHTML = state.wallets.map(w => '<div class="wal-row" onclick="openWalletHistory(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
-    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span><button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
+    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span>' + '<div class="toggle' + (act.includes(w.id) ? ' on' : '') + '" role="switch" aria-checked="' + act.includes(w.id) + '" aria-label="Aktifkan ' + _esc(w.name) + '" onclick="event.stopPropagation();flipWallet(' + _jsArg(w.id) + ')"></div>' + '<button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
   const many = state.wallets.length > 1;
   document.getElementById('wallet-move-btn').hidden = document.getElementById('wallet-movetx-btn').hidden = !many;
   document.getElementById('wallet-hint').hidden = many;
@@ -2589,12 +2616,12 @@ function openWalletEdit(id) {
 let _walSrc = 'new';
 function walSource(src) {
   if (src) _walSrc = src;
-  const main = _walSrc === 'main', n = getRaw('wallet-amount') || 0;
+  const main = _walSrc === 'main';
   document.getElementById('wallet-src-new').classList.toggle('active', !main);
   document.getElementById('wallet-src-main').classList.toggle('active', main);
   document.getElementById('wallet-amount-note').textContent = main
-    ? 'Dipindah dari ' + walLabel(WAL_MAIN) + (balHidden ? '' : ' yang berisi ' + rpSigned(walBalances(null)[WAL_MAIN])) + '. Total saldo tetap.'
-    : 'Uang yang belum pernah dicatat. Masuk sebagai pemasukan, jadi total saldo bertambah' + (n ? ' ' + fmt(n) : '') + '.';
+    ? 'Dipindah dari ' + walLabel(WAL_MAIN) + (balHidden ? '' : ' yang berisi ' + rpSigned(walBalances(null)[WAL_MAIN])) + '. Isi ' + walName(WAL_MAIN) + ' ikut berkurang.'
+    : 'Uang yang belum pernah dicatat. Masuk sebagai pemasukan ke dompet ini.';
 }
 const walNewId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random().toString(36).slice(2);
 function saveWallet() {
@@ -2643,8 +2670,8 @@ function walFree(id) {          // isi dompet tanpa menghitung pindah uang yang 
 function openMove(id) {
   moveEditing = id ? state.moves.find(m => m && m.id === id) || null : null;
   const m = moveEditing, amt = document.getElementById('move-amount');
-  walFill('move-from', m ? m.wallet : state.wallets[0].id);
-  walFill('move-to', m ? m.wallet2 : state.wallets[1].id);
+  walFill('move-from', m ? m.wallet : walActive());
+  walFill('move-to', m ? m.wallet2 : walOther(walActive()));
   moveEnds('');
   amt.value = m ? m.amount.toLocaleString('id-ID') : ''; amt.dataset.raw = m ? m.amount : 0;
   document.getElementById('move-date').value = m ? m.date : todayStr();
@@ -2656,9 +2683,9 @@ function openMove(id) {
 // Pindah banyak transaksi sekaligus ke dompet lain. Uangnya ikut, karena isi dompet dihitung dari transaksinya.
 let _mtSel = new Set(), _mtMax = 60, _mtWas = ['', ''];
 function openMoveTx() {
-  walFill('mt-from', state.wallets[0].id);
-  walFill('mt-to', state.wallets[1].id);
-  _mtWas = [state.wallets[0].id, state.wallets[1].id];
+  _mtWas = [walActive(), walOther(walActive())];
+  walFill('mt-from', _mtWas[0]);
+  walFill('mt-to', _mtWas[1]);
   _mtSel = new Set(); _mtMax = 60;
   document.getElementById('mt-search').value = '';
   mtDraw();
@@ -2758,7 +2785,7 @@ function openModal() {
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = todayStr();
   resetVehicleFields(null);
-  walFill('tx-wallet', '');
+  walFill('tx-wallet', walActive());
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(()=>{autoFocus(inp);},300);
@@ -3958,7 +3985,7 @@ function openRecurModal() {
   document.getElementById('recur-type-exp').classList.add('on');
   document.getElementById('recur-type-inc').classList.remove('on');
   recurType = 'expense';
-  walFill('recur-wallet', '');
+  walFill('recur-wallet', walActive());
   document.getElementById('recur-overlay').classList.add('open');
   setTimeout(() => autoFocus(document.getElementById('recur-desc')), 300);
 }
@@ -4387,7 +4414,7 @@ function openScanModal() {
   document.getElementById('scan-file-camera').value = '';
   document.getElementById('scan-file-gallery').value = '';
 
-  walFill('scan-wallet', '');
+  walFill('scan-wallet', walActive());
   overlay.classList.add('open');
 }
 
