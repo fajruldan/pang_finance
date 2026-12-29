@@ -21,11 +21,11 @@ final class TxForm {
     private final Tx old;                  // null = transaksi baru
     private final String note;
     private boolean income, picked;        // picked = kategori dipilih sendiri, jangan ditebak lagi
-    private String cat, date, svc;
+    private String cat, date, svc, wallet;
     private final EditText amt, desc;
     private EditText km;
     private final LinearLayout chips, extra, days;
-    private TextView hint;
+    private TextView hint, walletLabel;
 
     static void date(MainActivity a, String cur, final Got g) {
         Kalender.pick(a, cur, g::on);
@@ -42,6 +42,7 @@ final class TxForm {
         cat = v != null ? v.cat : "";
         date = v != null ? v.date : Fmt.today();
         svc = v != null ? v.svc : "";
+        wallet = v != null ? v.wallet : "";
         picked = v != null;
         s = new Sheet(a, old != null ? "Ubah transaksi" : fill != null ? "Hasil scan" : "Catat transaksi", true);
         s.lock();
@@ -75,6 +76,7 @@ final class TxForm {
         s.body.addView(chips);
         extra = Ui.col(a);
         s.body.addView(extra);
+        if (Dompet.on()) { Form.label(s.body, income ? "Masuk ke dompet" : "Pakai dompet"); walletLabel = (TextView) s.body.getChildAt(s.body.getChildCount() - 1); Dompet.chips(s.body, wallet, w -> wallet = w); }
         Form.label(s.body, "Tanggal");
         days = Ui.row(a);
         s.body.addView(days);
@@ -93,7 +95,10 @@ final class TxForm {
         a.open(s);
     }
 
-    private void tint() { amt.setTextColor(income ? Ui.green : Ui.text); }
+    private void tint() {
+        amt.setTextColor(income ? Ui.green : Ui.text);
+        if (walletLabel != null) walletLabel.setText(income ? "Masuk ke dompet" : "Pakai dompet");
+    }
 
     /** Tebak kategori dari keterangan: catatan lama yang sama lebih dulu, lalu kata kunci. */
     private boolean guess() {
@@ -201,7 +206,7 @@ final class TxForm {
         if (d.length() == 0) { a.toast("Isi keterangannya", true); s.scroll.smoothScrollTo(0, 0); return; }
         if (cat.length() == 0) { a.toast("Pilih kategori dulu", true); return; }
         int k = km == null ? 0 : (int) Math.min(9999999, Fmt.digits(km.getText()));
-        Tx x = new Tx(old != null ? old.id : UUID.randomUUID().toString(), income, d, cat, Cats.icon(cat), n, date, old != null && old.time.length() > 0 ? old.time : Fmt.nowTime(), k, svc);
+        Tx x = new Tx(old != null ? old.id : UUID.randomUUID().toString(), income, d, cat, Cats.icon(cat), n, date, old != null && old.time.length() > 0 ? old.time : Fmt.nowTime(), k, svc, wallet, "");
         if (old != null) {
             if (old.hash() != x.hash()) { Store.replace(old, x); a.toast("Perubahan disimpan"); }
             a.close(s);

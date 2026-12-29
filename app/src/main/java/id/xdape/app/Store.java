@@ -26,19 +26,21 @@ import java.util.concurrent.CountDownLatch;
  * Isi data hanya boleh diubah dari thread utama; jaringan berjalan di App.net.
  */
 final class Store {
-    static final String[] META = {"goals", "budgets", "recurring"};
+    static final String[] META = {"goals", "budgets", "recurring", "wallets"};
     interface Listener { void onData(); void onSync(); void onKicked(String why); void onNote(String msg); }
 
     static Listener listener;
     static String uid = "", user = "";
     static boolean loaded;
     static List<Tx> txs = new ArrayList<>();
-    static JSONArray goals = new JSONArray(), budgets = new JSONArray(), recurring = new JSONArray();
+    static List<Tx> moves = new ArrayList<>();               // pindah uang antar dompet: bukan pemasukan maupun pengeluaran
+    static JSONArray goals = new JSONArray(), budgets = new JSONArray(), recurring = new JSONArray(), wallets = new JSONArray();
 
     // catatan sinkron: isi terakhir yang diketahui ada di server
     private static HashMap<String, Long> server;             // null = HP ini belum pernah sinkron
     private static final HashMap<String, String> metaSent = new HashMap<>();
     private static long cursor;
+    private static boolean walletAware;                      // salinan di HP sudah pernah diambil lengkap beserta dompetnya
     static long lastSync;
     private static JSONArray queue = new JSONArray();        // log aktivitas yang belum terkirim
 
@@ -83,8 +85,9 @@ final class Store {
     }
     private static void reset() {
         loaded = false; syncing = false; allowWipe = false;
-        txs = new ArrayList<>();
-        goals = new JSONArray(); recurring = new JSONArray(); budgets = defaultBudgets();
+        txs = new ArrayList<>(); moves = new ArrayList<>();
+        goals = new JSONArray(); recurring = new JSONArray(); wallets = new JSONArray(); budgets = defaultBudgets();
+        walletAware = false;
         server = null; metaSent.clear(); cursor = 0; lastSync = 0; queue = new JSONArray();
         syncError = ""; syncWarn = ""; recurDone = "";
     }
@@ -107,7 +110,7 @@ final class Store {
         reset();
         final File f = file();
         App.io.execute(() -> {
-            final ArrayList<Tx> list = new ArrayList<>();
+            final ArrayList<Tx> list = new ArrayList<>(), mv = new ArrayList<>();
             final HashMap<String, Long> sv = new HashMap<>();
             JSONObject h = null;
             try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 65536)) {
@@ -116,17 +119,19 @@ final class Store {
                 while ((line = r.readLine()) != null) {
                     String[] p = line.split("\t", -1);
                     if (p.length == 3) { sv.put(un(p[1]), Long.parseLong(p[2])); continue; }     // sudah dihapus di HP, belum di server
-                    if (p.length != 12) continue;
-                    Tx t = new Tx(un(p[0]), p[1].equals("1"), un(p[2]), un(p[3]), un(p[4]), Long.parseLong(p[5]), p[6], p[7], Integer.parseInt(p[8]), un(p[9]));
+                    if (p.length != 12 && p.length != 14) continue;            // 12 = berkas dari versi sebelum ada dompet
+                    Tx t = new Tx(un(p[0]), p[1].equals("1"), un(p[2]), un(p[3]), un(p[4]), Long.parseLong(p[5]), p[6], p[7], Integer.parseInt(p[8]), un(p[9]),
+                            p.length == 14 ? un(p[12]) : "", p.length == 14 ? un(p[13]) : "");
                     if (!Fmt.valid(t.date)) continue;
-                    list.add(t);
+                    (t.move() ? mv : list).add(t);
                     if (p[10].equals("1")) sv.put(t.id, Long.parseLong(p[11]));
                 }
             } catch (Exception e) { if (h == null) h = new JSONObject(); }
             final JSONObject head = h;
             App.main.post(() -> {
                 if (g != gen) return;
-                txs = list;
+                txs = list; moves = mv;
+                walletAware = head.optBoolean("dompet");
                 if (head.optBoolean("known")) server = sv;
                 cursor = head.optLong("cursor");
                 lastSync = head.optLong("last");
@@ -156,11 +161,11 @@ final class Store {
         saveQueued = false;
         if (uid.length() == 0 || !loaded) return;
         final File f = file();
-        final List<Tx> list = new ArrayList<>(txs);
+        final List<Tx> list = both();
         final HashMap<String, Long> sv = server == null ? null : new HashMap<>(server);
         final String head;
         try {
-            JSONObject h = new JSONObject().put("known", server != null).put("cursor", cursor).put("last", lastSync).put("recur", recurDone).put("queue", queue);
+            JSONObject h = new JSONObject().put("known", server != null).put("cursor", cursor).put("dompet", walletAware).put("last", lastSync).put("recur", recurDone).put("queue", queue);
             for (String k : META) {
                 h.put(k, meta(k));
                 if (metaSent.containsKey(k)) h.put("sent_" + k, metaSent.get(k));
@@ -174,7 +179,7 @@ final class Store {
                 Long s = sv == null ? null : sv.remove(t.id);
                 b.append(esc(t.id)).append('\t').append(t.income ? '1' : '0').append('\t').append(esc(t.desc)).append('\t').append(esc(t.cat)).append('\t').append(esc(t.icon)).append('\t')
                  .append(t.amount).append('\t').append(t.date).append('\t').append(t.time).append('\t').append(t.km).append('\t').append(esc(t.svc)).append('\t')
-                 .append(s == null ? "0\t0" : "1\t" + s).append('\n');
+                 .append(s == null ? "0\t0" : "1\t" + s).append('\t').append(esc(t.wallet)).append('\t').append(esc(t.to)).append('\n');
             }
             if (sv != null) for (Map.Entry<String, Long> e : sv.entrySet()) b.append("-\t").append(esc(e.getKey())).append('\t').append(e.getValue()).append('\n');
             File tmp = new File(f.getPath() + ".tmp");
@@ -200,8 +205,10 @@ final class Store {
         return b.toString();
     }
 
-    static JSONArray meta(String k) { return k.equals("goals") ? goals : k.equals("budgets") ? budgets : recurring; }
-    private static void setMeta(String k, JSONArray a) { if (k.equals("goals")) goals = a; else if (k.equals("budgets")) budgets = a; else recurring = a; }
+    static JSONArray meta(String k) { return k.equals("goals") ? goals : k.equals("budgets") ? budgets : k.equals("wallets") ? wallets : recurring; }
+    private static void setMeta(String k, JSONArray a) { if (k.equals("goals")) goals = a; else if (k.equals("budgets")) budgets = a; else if (k.equals("wallets")) wallets = a; else recurring = a; }
+    /** Transaksi dan pindah uang: disimpan dan dikirim lewat jalur yang sama. */
+    private static List<Tx> both() { ArrayList<Tx> l = new ArrayList<>(txs.size() + moves.size()); l.addAll(txs); l.addAll(moves); return l; }
 
     // ── perubahan dari pengguna ──
     static final Comparator<Tx> ORDER = (a, b) -> { int c = b.date.compareTo(a.date); return c != 0 ? c : b.time.compareTo(a.time); };
@@ -231,11 +238,21 @@ final class Store {
         log("tx_delete", t, null);
         changed();
     }
+    /** Simpan pindah uang. old = null berarti baru, now = null berarti dihapus. */
+    static void move(Tx old, Tx now) {
+        ArrayList<Tx> l = new ArrayList<>();
+        for (Tx x : moves) if (old == null || !x.id.equals(old.id)) l.add(x);
+        if (now != null) l.add(0, now);
+        Collections.sort(l, ORDER);
+        moves = l;
+        log(now == null ? "tx_delete" : old == null ? "tx_add" : "tx_edit", now == null ? old : now, null);
+        changed();
+    }
     static void wipe() {
         int n = txs.size();
         log("tx_delete", new Tx("all", false, "Semua transaksi", "", "", 0, Fmt.today(), "", 0, ""), n + " transaksi dihapus sekaligus");
         allowWipe = true;
-        txs = new ArrayList<>();
+        txs = new ArrayList<>(); moves = new ArrayList<>();
         changed();
     }
     /** Dipanggil setelah transaksi / budget / tabungan / terjadwal berubah. */
@@ -249,17 +266,17 @@ final class Store {
     private static final Runnable FLUSH = () -> sync(false);
 
     static void mark() {
-        for (Tx t : txs) {
+        for (Tx t : both()) {
             Long h = server == null ? null : server.get(t.id);
             t.synced = h != null && h == t.hash();
         }
     }
     static int pending() {
         int n = 0;
-        for (Tx t : txs) if (!t.synced) n++;
+        for (Tx t : both()) if (!t.synced) n++;
         if (server != null) {
             HashSet<String> ids = new HashSet<>();
-            for (Tx t : txs) ids.add(t.id);
+            for (Tx t : both()) ids.add(t.id);
             for (String id : server.keySet()) if (!ids.contains(id)) n++;
         }
         return n;
@@ -274,6 +291,7 @@ final class Store {
         if (!o.desc.equals(n.desc)) d.add("Keterangan: " + o.desc + " → " + n.desc);
         if (!o.date.equals(n.date)) d.add("Tanggal: " + o.date + " → " + n.date);
         if (o.km != n.km) d.add("KM: " + (o.km > 0 ? o.km : "-") + " → " + (n.km > 0 ? n.km : "-"));
+        if (!Dompet.of(o).equals(Dompet.of(n))) d.add("Dompet: " + Dompet.name(o.wallet) + " → " + Dompet.name(n.wallet));
         if (d.isEmpty()) return "Tanpa perubahan data";
         StringBuilder b = new StringBuilder();
         for (String s : d) b.append(b.length() > 0 ? " · " : "").append(s);
@@ -283,6 +301,10 @@ final class Store {
         try {
             JSONObject o = new JSONObject().put("ckey", UUID.randomUUID().toString()).put("kind", kind).put("at", iso(System.currentTimeMillis()))
                     .put("txType", t.income ? "income" : "expense").put("amount", t.amount).put("cat", t.cat).put("desc", t.desc).put("date", t.date).put("txId", t.id);
+            if (t.move()) {                       // bukan pemasukan / pengeluaran: jumlahnya ditulis di judul
+                o.remove("txType"); o.remove("amount");
+                o.put("desc", "Pindah uang " + Fmt.rp(t.amount)).put("note", Dompet.label(t.wallet) + " → " + Dompet.label(t.to));
+            } else if (note == null && t.wallet.length() > 0 && Dompet.on()) o.put("note", "Dompet: " + Dompet.label(t.wallet));
             if (note != null) o.put("note", note);
             queue.put(o);
         } catch (JSONException e) { /* log tidak boleh menggagalkan transaksi */ }
@@ -345,11 +367,11 @@ final class Store {
     static int gen() { return gen; }
 
     private static void pull(final int g) throws Api.Err {
-        long after = onMain(g, () -> server == null ? 0L : cursor);
+        long after = onMain(g, () -> server == null || !walletAware ? 0L : cursor);     // naik dari versi lama: ambil ulang sekali, dompetnya ikut
         final ArrayList<JSONObject> items = new ArrayList<>();
         JSONObject d;
         do {
-            d = Api.call("data?after=" + after + "&limit=1000", "GET", null);
+            d = Api.call("data?w=1&after=" + after + "&limit=1000", "GET", null);
             JSONArray a = d.optJSONArray("items");
             for (int i = 0; a != null && i < a.length(); i++) items.add(a.optJSONObject(i));
             after = d.optLong("rev", after);
@@ -364,7 +386,7 @@ final class Store {
         final boolean first = server == null;
         HashMap<String, Long> sv = first ? new HashMap<String, Long>() : server;
         java.util.LinkedHashMap<String, Tx> local = new java.util.LinkedHashMap<>();
-        for (Tx t : txs) local.put(t.id, t);
+        for (Tx t : both()) local.put(t.id, t);
         boolean touched = false;
         for (JSONObject o : items) {
             if (o == null) continue;
@@ -388,9 +410,7 @@ final class Store {
             }                                                   // selain itu: dihapus di HP ini, menunggu dikirim
         }
         if (touched) {
-            ArrayList<Tx> l = new ArrayList<>(local.values());
-            Collections.sort(l, ORDER);
-            txs = l;
+            split(new ArrayList<>(local.values()));
         }
         if (meta != null && !hold) for (String k : META) {
             JSONArray a = meta.optJSONArray(k);
@@ -404,9 +424,19 @@ final class Store {
         }
         server = sv;
         cursor = rev;
+        walletAware = true;
         mark();
         persist();
         if (touched && listener != null) listener.onData();
+    }
+
+    private static void split(List<Tx> all) {
+        ArrayList<Tx> l = new ArrayList<>(), m = new ArrayList<>();
+        for (Tx t : all) (t.move() ? m : l).add(t);
+        Collections.sort(l, ORDER);
+        Collections.sort(m, ORDER);
+        txs = l;
+        moves = m;
     }
 
     private static final class Batch { List<Tx> put = new ArrayList<>(); List<String> del = new ArrayList<>(); final HashMap<String, String> meta = new HashMap<>(); JSONObject body; }
@@ -414,7 +444,7 @@ final class Store {
     static Batch nextBatch() throws JSONException {
         Batch b = new Batch();
         HashSet<String> ids = new HashSet<>();
-        for (Tx t : txs) {
+        for (Tx t : both()) {
             ids.add(t.id);
             if (b.put.size() >= 150 || !t.valid()) continue;
             Long h = server.get(t.id);
@@ -438,6 +468,7 @@ final class Store {
         JSONObject m = new JSONObject();
         for (String k : META) {
             String c = canon(meta(k));
+            if (k.equals("wallets") && !metaSent.containsKey(k) && wallets.length() == 0) continue;     // belum pernah dipakai di HP ini: jangan menimpa daftar di server
             if (!c.equals(metaSent.get(k))) { m.put(k, meta(k)); b.meta.put(k, c); }
         }
         if (m.length() > 0) body.put("meta", m);
@@ -490,7 +521,7 @@ final class Store {
                 final ArrayList<Tx> all = new ArrayList<>();
                 JSONObject d;
                 do {
-                    d = Api.call("data?after=" + after + "&limit=1000", "GET", null);
+                    d = Api.call("data?w=1&after=" + after + "&limit=1000", "GET", null);
                     JSONArray a = d.optJSONArray("items");
                     for (int i = 0; a != null && i < a.length(); i++) {
                         JSONObject o = a.optJSONObject(i);
@@ -502,8 +533,7 @@ final class Store {
                 final JSONObject meta = d.optJSONObject("meta");
                 final long rev = after;
                 onMain(g, () -> {
-                    Collections.sort(all, ORDER);
-                    txs = all;
+                    split(all);
                     server = new HashMap<>();
                     for (Tx t : all) server.put(t.id, t.hash());
                     metaSent.clear();
@@ -512,9 +542,10 @@ final class Store {
                         if (a != null) { setMeta(k, a); metaSent.put(k, canon(a)); }
                     }
                     cursor = rev;
+                    walletAware = true;
                     lastSync = System.currentTimeMillis();
                     mark(); persist();
-                    if (listener != null) { listener.onData(); listener.onSync(); listener.onNote(Fmt.num(all.size()) + " transaksi dipulihkan"); }
+                    if (listener != null) { listener.onData(); listener.onSync(); listener.onNote(Fmt.num(txs.size()) + " transaksi dipulihkan"); }
                     return null;
                 });
             } catch (Api.Err e) {
@@ -578,7 +609,7 @@ final class Store {
     }
     static void runOne(JSONObject r, String today, boolean auto) {
         String id = auto ? "rec_" + r.optString("id") + "_" + today : UUID.randomUUID().toString();   // id tetap: dua HP di hari yang sama tidak dobel
-        Tx t = new Tx(id, "income".equals(r.optString("type")), r.optString("desc"), r.optString("cat"), r.optString("icon", "💸"), r.optLong("amount"), today, Fmt.nowTime(), 0, "");
+        Tx t = new Tx(id, "income".equals(r.optString("type")), r.optString("desc"), r.optString("cat"), r.optString("icon", "💸"), r.optLong("amount"), today, Fmt.nowTime(), 0, "", r.optString("wallet"), "");
         if (find(t.id) == null) {
             ArrayList<Tx> l = new ArrayList<>(txs);
             l.add(0, t);

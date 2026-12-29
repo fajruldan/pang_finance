@@ -95,6 +95,8 @@ final class Hero {
         v.setTypeface(semi ? f6 : f5);
         return v;
     }
+    /** Batas tanggal saldo yang sedang ditampilkan; null = sampai sekarang. */
+    static String until() { return period == 2 ? Fmt.ymLast(Fmt.ymPlus(Fmt.today().substring(0, 7), -1)) : null; }
     private View make() {
         final boolean hide = Store.flag("hide");
         long[] v = Store.sum(txs());

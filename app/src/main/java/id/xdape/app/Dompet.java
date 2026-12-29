@@ -1,0 +1,289 @@
+package id.xdape.app;
+
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Dompet: uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan sendiri di Pengaturan.
+ * Daftarnya disimpan di Store.wallets dan sama dengan situs: [{id, name, emoji, on}], yang pertama selalu dompet utama
+ * dan membawa tanda nyala. Transaksi tanpa dompet, atau yang dompetnya sudah dihapus, dihitung di dompet utama,
+ * jadi jumlah semua dompet selalu sama dengan total saldo.
+ */
+final class Dompet extends Screen.Page {
+    static final String MAIN = "utama";
+    private static final int MAX = 30;
+    Dompet(MainActivity a) { super(a, 4); }
+    @Override boolean sub() { return true; }
+
+    // ── data ──
+    static boolean on() { JSONObject o = Store.wallets.optJSONObject(0); return o != null && o.optBoolean("on"); }
+    static int count() { return Store.wallets.length(); }
+    private static JSONObject find(String id) {
+        for (int i = 0; i < Store.wallets.length(); i++) { JSONObject o = Store.wallets.optJSONObject(i); if (o != null && o.optString("id").equals(id)) return o; }
+        return null;
+    }
+    static boolean has(String id) { return on() && find(id) != null; }
+    /** Dompet yang berlaku untuk sebuah id: yang kosong atau sudah dihapus berarti dompet utama. */
+    private static String real(String id) { return id.length() > 0 && find(id) != null ? id : MAIN; }
+    static String of(Tx t) { return real(t.wallet); }
+    static String name(String id) { JSONObject o = find(real(id)); return o == null ? "Dompet utama" : o.optString("name"); }
+    static String emoji(String id) { JSONObject o = find(real(id)); return o == null ? "👛" : o.optString("emoji", "👛"); }
+    static String label(String id) { return emoji(id) + " " + name(id); }
+    /** {id, emoji, nama} */
+    static List<String[]> list() {
+        ArrayList<String[]> l = new ArrayList<>();
+        for (int i = 0; i < Store.wallets.length(); i++) { JSONObject o = Store.wallets.optJSONObject(i); if (o != null) l.add(new String[]{o.optString("id"), o.optString("emoji", "👛"), o.optString("name")}); }
+        return l;
+    }
+    /** Isi tiap dompet. until = null berarti sampai sekarang. */
+    static HashMap<String, Long> balances(String until) {
+        HashMap<String, Long> m = new HashMap<>();
+        for (String[] w : list()) m.put(w[0], 0L);
+        if (!m.containsKey(MAIN)) m.put(MAIN, 0L);
+        for (Tx t : Store.txs) if (until == null || t.date.compareTo(until) <= 0) put(m, of(t), t.signed());
+        for (Tx t : Store.moves) if (until == null || t.date.compareTo(until) <= 0) { put(m, real(t.wallet), -t.amount); put(m, real(t.to), t.amount); }
+        return m;
+    }
+    private static void put(HashMap<String, Long> m, String k, long n) { m.put(k, m.get(k) + n); }
+
+    static void turn(boolean on) {
+        try {
+            if (Store.wallets.length() == 0) Store.wallets.put(new JSONObject().put("id", MAIN).put("name", "Dompet utama").put("emoji", "👛"));
+            Store.wallets.optJSONObject(0).put("on", on);
+        } catch (JSONException e) { return; }
+        Store.changed();
+    }
+
+    // ── potongan tampilan yang dipakai layar lain ──
+    /** Kartu kecil tiap dompet di Beranda, bisa digeser ke samping. */
+    static void strip(final MainActivity a, LinearLayout body) {
+        final List<String[]> l = list();
+        HashMap<String, Long> b = balances(Hero.until());
+        boolean hide = Store.flag("hide");
+        LinearLayout r = Ui.row(a);
+        boolean few = l.size() <= 2;
+        for (int i = 0; i < l.size(); i++) {
+            String[] w = l.get(i);
+            LinearLayout c = Ui.row(a), t = Ui.col(a);
+            c.setBackground(Ui.tap(Ui.surface, 18));
+            c.setMinimumHeight(Ui.dp(58));
+            Ui.pad(c, 11, 8, 11, 8);
+            Ui.add(c, Ui.emoji(a, w[1], Ui.green, 34), 34, 34, 0, 0, 0, 9, 0);
+            t.addView(few ? Ui.fit(a, w[2], 12.5f, Ui.sub, 7) : Ui.one(Ui.text(a, w[2], 12.5f, Ui.sub, 7)));
+            long n = b.get(w[0]);
+            String s = hide ? "Rp ••••" : Fmt.signed(n);
+            Ui.add(t, few ? Ui.fit(a, s, 14.5f, n < 0 && !hide ? Ui.red : Ui.text, 7) : Ui.one(Ui.text(a, s, 14.5f, n < 0 && !hide ? Ui.red : Ui.text, 7)), 5);
+            if (few) Ui.grow(c, t, 0); else c.addView(t);
+            Ui.press(c, () -> a.openSub(new Dompet(a)));
+            if (few) Ui.add(r, c, 0, Ui.W, 1, i == 0 ? 0 : 8, 0, 0, 0); else Ui.add(r, c, Ui.W, Ui.W, 0, i == 0 ? 0 : 8, 0, 0, 0);
+        }
+        if (few) { Ui.add(body, r, 10); return; }
+        HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(r);
+        Ui.add(body, hs, 10);
+    }
+
+    interface Got { void on(String id); }
+    /** Pilihan dompet sebaris. */
+    static void chips(LinearLayout p, String cur, Got g) {
+        HorizontalScrollView hs = new HorizontalScrollView(p.getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = Ui.row(p.getContext());
+        hs.addView(r);
+        p.addView(hs, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        paint(r, real(cur), g);
+    }
+    private static void paint(final LinearLayout r, final String cur, final Got g) {
+        r.removeAllViews();
+        for (final String[] w : list())
+            Ui.add(r, Ui.chip(r.getContext(), w[1] + " " + w[2], w[0].equals(cur), () -> { g.on(w[0]); paint(r, w[0], g); }), Ui.W, 42, 0, r.getChildCount() == 0 ? 0 : 8, 0, 0, 0);
+    }
+
+    // ── halaman ──
+    @Override void fill() {
+        body.addView(header("Dompet", plus("Tambah dompet", () -> { if (count() >= MAX) a.toast("Paling banyak " + MAX + " dompet", true); else edit(null); })));
+        final boolean hide = Store.flag("hide");
+        HashMap<String, Long> b = balances(null);
+        long all = 0;
+        for (long n : b.values()) all += n;
+        Ui.add(body, Ui.fit(a, "Semua dompet: " + (hide ? "Rp ••••" : Fmt.signed(all)), 14, Ui.sub, 7), Ui.M, Ui.W, 0, 2, 4, 0, 4);
+        for (final String[] w : list()) {
+            LinearLayout c = Ui.row(a), t = Ui.col(a);
+            c.setBackground(Ui.tap(Ui.surface, 20));
+            Ui.pad(c, 14, 13, 6, 13);
+            Ui.add(c, Ui.emoji(a, w[1], Ui.green, 46), 46, 46, 0, 0, 0, 13, 0);
+            t.addView(Ui.one(Ui.text(a, w[2], 14, Ui.sub, 7)));
+            long n = b.get(w[0]);
+            Ui.add(t, Ui.fit(a, hide ? "Rp ••••" : Fmt.signed(n), 18, n < 0 && !hide ? Ui.red : Ui.text, 8), 6);
+            Ui.grow(c, t, 0);
+            Ui.add(c, Ui.iconBtn(a, "pencil", Ui.muted, "Ubah " + w[2], () -> edit(find(w[0]))), 46, 46, 0, 6, 0, 0, 0);
+            Ui.press(c, () -> { History.walletOnly(w[0]); a.showTab(1); });
+            Ui.add(body, c, 8);
+        }
+        if (count() < 2) {
+            Ui.add(body, Ui.lines(Ui.text(a, "Tambah dompet lain dengan tombol + di atas, misalnya ATM atau e-wallet.", 13.5f, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 14, 4, 0);
+        } else Ui.add(body, Ui.btn(a, "Pindah uang", true, () -> move(null)), 14);
+        int shown = 0;
+        for (final Tx m : Store.moves) {
+            if (real(m.wallet).equals(real(m.to))) continue;           // salah satu dompetnya sudah dihapus: tidak ada yang berpindah lagi
+            if (shown == 0) section("Riwayat pindah uang");
+            if (++shown > 50) break;
+            LinearLayout c = Ui.row(a), t = Ui.col(a);
+            c.setBackground(Ui.tap(Ui.surface, 18));
+            Ui.pad(c, 14, 12, 14, 12);
+            t.addView(Ui.one(Ui.text(a, label(m.wallet) + " → " + label(m.to), 14.5f, Ui.text, 7)));
+            Ui.add(t, Ui.text(a, Fmt.tgl(m.date) + (m.time.length() > 0 ? " · " + m.time : ""), 12.5f, Ui.muted, 5), 5);
+            Ui.grow(c, t, 0);
+            Ui.add(c, Ui.text(a, hide ? "••••" : Fmt.num(m.amount), 14.5f, Ui.text, 7), Ui.W, Ui.W, 0, 10, 0, 0, 0);
+            Ui.press(c, () -> move(m));
+            Ui.add(body, c, 8);
+        }
+    }
+
+    /** Tambah (o = null) atau ubah dompet. */
+    private void edit(final JSONObject o) {
+        final Sheet s = new Sheet(a, o == null ? "Dompet baru" : "Ubah dompet", false);
+        LinearLayout r = Ui.row(a), l = Ui.col(a), n = Ui.col(a);
+        r.setGravity(Gravity.TOP);
+        Form.label(l, "Emoji");
+        final EditText em = Form.input(a, "💳", android.text.InputType.TYPE_CLASS_TEXT, 200);
+        em.setGravity(Gravity.CENTER);
+        Ui.size(em, 24);
+        Ui.pad(em, 4, 0, 4, 0);
+        if (o != null) em.setText(o.optString("emoji"));
+        one(em);
+        l.addView(em, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        final EditText nm = Form.words(n, "Nama dompet", "Contoh: ATM", o == null ? "" : o.optString("name"));
+        Ui.add(r, l, 76, Ui.W, 0, 0, 0, 0, 0);
+        Ui.grow(r, n, 10);
+        s.body.addView(r);
+        Ui.add(s.body, Ui.lines(Ui.text(a, "Emoji diketik lewat keyboard HP, bebas pilih yang mana saja.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
+        final long free = Math.max(0, balances(null).get(MAIN));
+        final EditText amt = o != null ? null : Form.money(s.body, "Uang di dompet ini sekarang (boleh kosong)", 0);
+        if (amt != null) Ui.add(s.body, Ui.lines(Ui.text(a, "Diambil dari " + label(MAIN) + (Store.flag("hide") ? "" : " yang berisi " + Fmt.rp(free)) + ", jadi total saldo tidak berubah. Kalau uang ini belum pernah dicatat, kosongkan dulu lalu catat sebagai uang masuk ke dompet ini.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
+        LinearLayout f = Ui.row(a);
+        if (o != null && !o.optString("id").equals(MAIN)) {
+            android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus dompet", () -> Sheet.confirm(a, "Hapus dompet?", o.optString("name") + " dihapus. Uang dan transaksinya pindah ke " + name(MAIN) + ", tidak ada catatan yang hilang.", "Hapus", true, 0, () -> {
+                a.close(s); Store.wallets = Budget.without(Store.wallets, o); Store.changed(); a.toast("Dompet dihapus"); }));
+            del.setBackground(Ui.tap(Ui.redBg, 17));
+            Ui.add(f, del, 54, 54, 0, 0, 0, 10, 0);
+        }
+        Ui.grow(f, Ui.btn(a, "Simpan", true, () -> {
+            String name = nm.getText().toString().trim(), e = em.getText().toString().trim();
+            if (name.length() == 0) { a.toast("Isi nama dompet", true); return; }
+            if (name.length() > 30) { a.toast("Nama dompet paling panjang 30 huruf", true); return; }
+            for (String[] w : list()) if (w[2].equalsIgnoreCase(name) && (o == null || !w[0].equals(o.optString("id")))) { a.toast("Sudah ada dompet bernama " + w[2], true); return; }
+            long x = amt == null ? 0 : Fmt.digits(amt.getText());
+            if (x > free) { a.toast(name(MAIN) + " hanya berisi " + Fmt.rp(free), true); return; }
+            String id = o == null ? UUID.randomUUID().toString() : o.optString("id");
+            try {
+                JSONObject v = o == null ? new JSONObject().put("id", id) : o;
+                v.put("name", name).put("emoji", e.length() > 0 ? e : o == null ? "💳" : "👛");
+                if (o == null) Store.wallets.put(v);
+            } catch (JSONException y) { return; }
+            a.close(s);
+            if (x > 0) Store.move(null, moveTx(null, MAIN, id, x, Fmt.today())); else Store.changed();
+            a.toast(o == null ? "Dompet ditambahkan" : "Dompet disimpan");
+        }), 0);
+        s.footer(f);
+        a.open(s);
+    }
+    private static Tx moveTx(Tx old, String from, String to, long n, String date) {
+        return new Tx(old == null ? UUID.randomUUID().toString() : old.id, false, "Pindah uang", "", "", n, date, old == null ? Fmt.nowTime() : old.time, 0, "", from, to);
+    }
+
+    /** Pindah uang antar dompet: baru (m = null) atau mengubah yang lama. */
+    private void move(final Tx m) {
+        final Sheet s = new Sheet(a, m == null ? "Pindah uang" : "Ubah pindah uang", false);
+        final List<String[]> l = list();
+        final String[] v = {m == null ? l.get(0)[0] : real(m.wallet), m == null ? l.get(1)[0] : real(m.to), m == null ? Fmt.today() : m.date};
+        final LinearLayout two = Ui.col(a);
+        s.body.addView(two);
+        final EditText amt = Form.money(s.body, "Jumlah (Rp)", m == null ? 0 : m.amount);
+        ends(two, v, m);
+        final TextView[] t = new TextView[1];
+        t[0] = Form.picker(s.body, "Tanggal", "calendar", Fmt.tgl(v[2]), () -> TxForm.date(a, v[2], d -> { v[2] = d; t[0].setText(Fmt.tgl(d)); }));
+        LinearLayout f = Ui.row(a);
+        if (m != null) {
+            android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus pindah uang", () -> Sheet.confirm(a, "Hapus pindah uang?", Fmt.rp(m.amount) + " kembali ke " + name(m.wallet) + ".", "Hapus", true, 0, () -> { a.close(s); Store.move(m, null); a.toast("Pindah uang dihapus"); }));
+            del.setBackground(Ui.tap(Ui.redBg, 17));
+            Ui.add(f, del, 54, 54, 0, 0, 0, 10, 0);
+        }
+        Ui.grow(f, Ui.btn(a, m == null ? "Pindahkan" : "Simpan", true, () -> {
+            long n = Fmt.digits(amt.getText());
+            if (n <= 0) { a.toast("Isi jumlah uangnya", true); return; }
+            if (v[0].equals(v[1])) { a.toast("Pilih dua dompet yang berbeda", true); return; }
+            if (n > free(v[0], m)) { a.toast(name(v[0]) + " hanya berisi " + Fmt.signed(free(v[0], m)), true); return; }
+            a.close(s);
+            Store.move(m, moveTx(m, v[0], v[1], n, v[2]));
+            a.toast(Fmt.rp(n) + " dipindah ke " + name(v[1]));
+        }), 0);
+        s.footer(f);
+        a.open(s);
+    }
+    /** Isi dompet, tanpa menghitung pindah uang yang sedang diubah. */
+    private static long free(String id, Tx m) {
+        long n = balances(null).get(id);
+        if (m != null) { if (real(m.wallet).equals(id)) n += m.amount; if (real(m.to).equals(id)) n -= m.amount; }
+        return n;
+    }
+    private void ends(final LinearLayout p, final String[] v, final Tx m) {
+        p.removeAllViews();
+        String[] cap = {"Dari", "Ke"};
+        for (int i = 0; i < 2; i++) {
+            final int k = i;
+            Form.label(p, cap[i] + (i == 0 && !Store.flag("hide") ? ", berisi " + Fmt.signed(free(v[0], m)) : ""));
+            chips(p, v[i], id -> {
+                if (id.equals(v[1 - k])) v[1 - k] = v[k];            // memilih dompet yang sama: keduanya bertukar
+                v[k] = id;
+                ends(p, v, m);
+            });
+        }
+    }
+
+    // ── kolom emoji: hanya satu, yang terakhir diketik ──
+    private static void one(final EditText e) {
+        final boolean[] busy = {false};
+        Form.watch(e, () -> {
+            if (busy[0]) return;
+            String s = e.getText().toString(), k = last(s.substring(0, Math.max(0, Math.min(s.length(), e.getSelectionEnd() < 0 ? s.length() : e.getSelectionEnd()))));
+            if (k.length() == 0) k = last(s);
+            if (k.equals(s)) return;
+            busy[0] = true;
+            e.setText(k);
+            e.setSelection(e.length());
+            busy[0] = false;
+        });
+    }
+    /** Satu emoji (atau huruf) utuh paling akhir. Emoji bisa tersusun dari beberapa kode: warna kulit, keluarga, bendera. */
+    static String last(String s) {
+        s = s.trim();
+        int start = 0, i = 0, flags = 0;
+        boolean glue = false;
+        while (i < s.length()) {
+            int c = s.codePointAt(i);
+            boolean flag = c >= 0x1F1E6 && c <= 0x1F1FF;
+            boolean tail = c == 0x200D || c == 0x20E3 || c >= 0xFE00 && c <= 0xFE0F || c >= 0x1F3FB && c <= 0x1F3FF || c >= 0xE0020 && c <= 0xE007F || Character.getType(c) == Character.NON_SPACING_MARK;
+            if (i > 0 && !tail && !glue && !(flag && flags % 2 == 1)) { start = i; flags = 0; }
+            if (flag) flags++; else flags = 0;
+            glue = c == 0x200D;
+            i += Character.charCount(c);
+        }
+        String k = s.substring(start);
+        return k.length() > 32 ? "" : k;
+    }
+}

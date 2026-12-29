@@ -41,6 +41,7 @@ final class TxRow extends LinearLayout {
         items.setVisibility(more.length() > 0 ? VISIBLE : GONE);
         String s = Cats.name(t.cat);
         if (t.svc.length() > 0) s = t.svc + (t.km > 0 ? ", " + Fmt.num(t.km) + " km" : "");
+        if (t.wallet.length() > 0 && Dompet.on() && !Dompet.of(t).equals(Dompet.MAIN)) s = Dompet.label(t.wallet) + " · " + s;
         sub.setText(date ? Fmt.hariPendek(t.date) + " · " + s : (t.time.length() > 0 ? t.time + " · " : "") + s);
         boolean hide = Store.flag("hide");
         amt.setText(hide ? "••••" : (t.income ? "+" : "-") + Fmt.num(t.amount));

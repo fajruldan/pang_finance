@@ -63,6 +63,8 @@ final class Recurring extends Screen.Page {
         t[1] = Form.picker(s.body, "Seberapa sering", "repeat", FN[Math.max(0, java.util.Arrays.asList(FQ).indexOf(cat[1]))], () -> Sheet.choose(a, "Seberapa sering", FN, java.util.Arrays.asList(FQ).indexOf(cat[1]), i -> { cat[1] = FQ[i]; n[0] = 1; t[1].setText(FN[i]); extra(extra, cat, n); }));
         extra(extra, cat, n);
         s.body.addView(extra);
+        final String[] w = {r == null ? "" : r.optString("wallet")};
+        if (Dompet.on()) { Form.label(s.body, "Dompet"); Dompet.chips(s.body, w[0], x -> w[0] = x); }
         LinearLayout b = Ui.row(a);
         if (r != null) {
             Ui.add(b, trash(s, r), 54, 54, 0, 0, 0, 10, 0);
@@ -77,6 +79,7 @@ final class Recurring extends Screen.Page {
             try {
                 JSONObject o = r == null ? new JSONObject().put("id", UUID.randomUUID().toString()).put("active", true).put("lastRun", JSONObject.NULL) : r;
                 o.put("desc", d).put("amount", x).put("cat", cat[0]).put("icon", Cats.icon(cat[0])).put("type", in[0] ? "income" : "expense").put("freq", cat[1]).put("interval", cat[1].equals("custom") ? n[1] : 1).put("day", n[0]);
+                if (w[0].length() > 0) o.put("wallet", w[0]); else o.remove("wallet");
                 if (r == null) Store.recurring.put(o);
             } catch (JSONException e) { return; }
             a.close(s);

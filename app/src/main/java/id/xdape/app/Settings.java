@@ -39,6 +39,11 @@ final class Settings extends Screen.Page {
         flag("eye-off", "Sembunyikan nominal", "Saldo dan jumlah ditutup titik", "hide");
         flag("coins", "Kategori investasi", "Tabungan, emas, saham, deposito", "invest");
 
+        section("Dompet");
+        final Charts.Toggle dw = toggle(Dompet.on(), "Dompet lainnya");
+        item(body, "wallet", "Dompet lainnya", "Pisahkan uang di ATM, tunai, dan lainnya", dw, () -> { dw.flip(); App.main.postDelayed(() -> Dompet.turn(dw.on), 220); });
+        if (Dompet.on()) item(body, "pencil", "Atur dompet", Dompet.count() + " dompet", null, () -> a.openSub(new Dompet(a)));
+
         section("Pengingat");
         final Charts.Toggle t = toggle(Store.flag("notif"), "Tenggat tabungan");
         item(body, "bell", "Tenggat tabungan", "Diingatkan 30, 7, 3, dan 1 hari sebelumnya", t, () -> {

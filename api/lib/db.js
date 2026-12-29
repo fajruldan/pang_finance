@@ -14,12 +14,12 @@ function getSql() {
 
 // Tabel hampir selalu sudah ada, jadi langsung dipakai tanpa memeriksanya dulu di tiap server yang baru bangun.
 // Kalau ternyata belum ada (pasang baru), dibuat dengan ensure() lalu dicoba sekali lagi.
-// 42P01 = tabel belum ada, 40P01 = dua permintaan saling menunggu.
+// 42P01 = tabel belum ada, 42703 = kolom baru belum ada, 40P01 = dua permintaan saling menunggu.
 async function withTables(ensure, run) {
   try { return await run(); }
   catch (e) {
-    if (!e || (e.code !== '42P01' && e.code !== '40P01')) throw e;
-    if (e.code === '42P01') await ensure();
+    if (!e || (e.code !== '42P01' && e.code !== '42703' && e.code !== '40P01')) throw e;
+    if (e.code !== '40P01') await ensure();
     return run();
   }
 }

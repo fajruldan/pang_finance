@@ -18,7 +18,7 @@ import java.util.ArrayList;
 final class History extends Screen {
     static String ym = Fmt.today().substring(0, 7);      // "" = semua waktu
     static int kind;                                      // 0 semua, 1 masuk, 2 keluar, 3 belum terkirim
-    static String query = "";
+    static String query = "", wallet = "";              // wallet: hanya satu dompet, "" = semua dompet
     private static String day = "";                        // satu tanggal yang dipilih di kalender
     private boolean cal;
     private TextView[] mode = new TextView[2];
@@ -35,7 +35,8 @@ final class History extends Screen {
     private final Ad ad = new Ad();
     History(MainActivity a) { super(a, 1); }
 
-    static void only(String q, String month) { query = q; ym = month; day = ""; kind = 0; Store.setFlag("kalender", false); }
+    static void only(String q, String month) { query = q; ym = month; day = ""; kind = 0; wallet = ""; Store.setFlag("kalender", false); }
+    static void walletOnly(String id) { only("", ""); wallet = id; }
 
     @Override View build() {
         LinearLayout p = Ui.col(a);
@@ -177,11 +178,14 @@ final class History extends Screen {
         boolean stuck = Store.pending() > 0 && Store.syncError.length() > 0;
         if (!stuck && kind == 3) kind = 0;
         chips.removeAllViews();
+        if (!Dompet.has(wallet)) wallet = "";
+        wallets(true);                                  // dompet yang sedang disaring selalu terlihat paling depan
         String[] n = {"Semua", "Masuk", "Keluar", "Belum terkirim"};
         for (int i = 0; i < (stuck && !cal ? 4 : 3); i++) {
             final int k = i;
-            Ui.add(chips, Ui.chip(a, n[i], kind == i, () -> { kind = k; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, i == 0 ? 0 : 8, 0, 0, 0);
+            Ui.add(chips, Ui.chip(a, n[i], kind == i, () -> { kind = k; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, chips.getChildCount() == 0 ? 0 : 8, 0, 0, 0);
         }
+        wallets(false);
         if (day.length() > 0) Ui.add(chips, Ui.chip(a, "Sebulan", false, () -> { day = ""; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, 8, 0, 0, 0);
         rows.clear();
         String q = cal ? "" : query.toLowerCase();
@@ -194,6 +198,7 @@ final class History extends Screen {
             if (kind == 1 && !t.income || kind == 2 && t.income || kind == 3 && t.synced) continue;
             if (kind != 3 && ym.length() > 0 && !t.date.startsWith(ym)) continue;       // yang belum terkirim tampil dari bulan mana pun
             if (!cal && kind != 3 && day.length() > 0 && !t.date.equals(day)) continue;
+            if (wallet.length() > 0 && !Dompet.of(t).equals(wallet)) continue;
             if (q.length() > 0 && !t.matches(q)) continue;
             if (cal) { if (t.income) mo.in[Fmt.day(t.date)] += t.amount; else mo.out[Fmt.day(t.date)] += t.amount; }
             cnt++;
@@ -214,6 +219,15 @@ final class History extends Screen {
             none = q.length() > 0 ? Ui.empty(a, "search", "Tidak ditemukan", "Coba kata lain, atau tekan nama bulan lalu pilih Semua waktu.")
                     : Ui.empty(a, "clipboard-list", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan " + (day.length() > 0 ? "pada " + Fmt.tgl(day) : "di " + Fmt.ymLabel(ym)) + ".");
             holder.addView(none, Ui.fl(Ui.M, Ui.W, Gravity.TOP));
+        }
+    }
+
+    /** Tombol saring per dompet: yang sedang dipilih (sel) atau sisanya. */
+    private void wallets(boolean sel) {
+        if (!Dompet.on()) return;
+        for (final String[] w : Dompet.list()) {
+            final boolean me = w[0].equals(wallet);
+            if (me == sel) Ui.add(chips, Ui.chip(a, w[1] + " " + w[2], me, () -> { wallet = me ? "" : w[0]; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, chips.getChildCount() == 0 ? 0 : 8, 0, 0, 0);
         }
     }
 

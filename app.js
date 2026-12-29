@@ -544,6 +544,7 @@ function updateKmHint() {
 }
 
 
+const WAL_MAIN = 'utama';     // id dompet utama, sama di aplikasi dan server
 let state = {
   transactions: [],
   budgets: [
@@ -557,7 +558,9 @@ let state = {
     { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
   ],
   goals: [],
-  recurring: []
+  recurring: [],
+  wallets: [],     // daftar dompet; yang pertama = dompet utama dan membawa tanda nyala (on)
+  moves: []        // pindah uang antar dompet: bukan pemasukan maupun pengeluaran
 };
 const _DEFAULT_BUDGETS_JSON = JSON.stringify(state.budgets);   // anggaran bawaan (belum diubah pengguna)
 
@@ -588,7 +591,7 @@ const load = () => {
 // Transaksi + tabungan/anggaran/transaksi rutin disimpan di Neon (lewat /api/data). Aplikasi tetap menyimpan
 // salinan di perangkat (cepat & bisa offline) dan mengirim perubahan otomatis.
 const DB_KEY = 'xdape_dbsync';
-const DB_META = ['goals', 'budgets', 'recurring'];
+const DB_META = ['goals', 'budgets', 'recurring', 'wallets'];
 let _dbState = null, _dbP = Promise.resolve(), _dbTimer = null, _dbIntervalSet = false;
 const dbStatus = { state: 'idle', err: '', warn: '', stuck: 0 };
 
@@ -611,13 +614,18 @@ function dbHash(str) {
 const _dbClean = (v, n) => (v == null ? '' : String(v)).replace(/\u0000/g, '').slice(0, n);
 function dbPayload(t) {      // bentuk tetap yang dikirim/diterima server (tanpa field khusus perangkat seperti "synced")
   const km = Math.round(Number(t.km));
-  return {
-    id: _dbClean(t.id, 64), type: t.type === 'income' ? 'income' : 'expense',
+  const move = t.type === 'transfer';
+  const p = {
+    id: _dbClean(t.id, 64), type: move ? 'transfer' : t.type === 'income' ? 'income' : 'expense',
     desc: _dbClean(t.desc, 1000), cat: _dbClean(t.cat, 60), icon: _dbClean(t.icon, 16),
     amount: Math.round(Number(t.amount) || 0), date: String(t.date || ''),
     time: /^\d{2}:\d{2}/.test(String(t.time || '')) ? String(t.time).slice(0, 5) : '',
     km: km > 0 && km <= 9999999 ? km : 0, svc: _dbClean(t.svc, 40)
   };
+  // hanya ditulis kalau ada, supaya transaksi lama tetap dikenali sama
+  if (t.wallet && (move || t.wallet !== WAL_MAIN)) p.wallet = _dbClean(t.wallet, 40);
+  if (move) p.wallet2 = _dbClean(t.wallet2, 40);
+  return p;
 }
 function dbValid(p) {
   if (!p.id || p.amount < 0 || p.amount > 1e13 || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return false;
@@ -651,11 +659,12 @@ function dbNormalize() {
   }
   return ch;
 }
+const dbAll = () => state.transactions.concat(state.moves || []);     // disimpan dan dikirim lewat jalur yang sama
 // Bandingkan isi perangkat dengan yang terakhir diterima server: apa yang harus dikirim / dihapus
 function dbDiff() {
   const st = dbSt(), txh = st.txh || {}, put = [], seen = new Set();
   const norm = dbNormalize();
-  for (const t of state.transactions) {
+  for (const t of dbAll()) {
     if (!t) continue;
     const p = dbPayload(t);
     if (!dbValid(p)) continue;
@@ -689,10 +698,11 @@ function visiblePending() {
 async function dbPull() {
   const st = dbSt(), first = st.txh === null, txh = first ? {} : st.txh;
   const local = new Map();
-  state.transactions.forEach(t => { if (t) local.set(String(t.id), t); });
-  let after = first ? 0 : (st.cursor || 0), more = true, meta = null, touched = false;
+  dbAll().forEach(t => { if (t) local.set(String(t.id), t); });
+  let after = first || !st.w ? 0 : (st.cursor || 0)      // perangkat dari versi sebelum ada dompet: ambil ulang sekali
+    , more = true, meta = null, touched = false;
   while (more) {
-    const d = await window._authApi('data?after=' + after + '&limit=500');
+    const d = await window._authApi('data?w=1&after=' + after + '&limit=500');
     if (!window._userId) throw new Error('logout');
     for (const it of d.items) {
       const id = String(it.id), lt = local.get(id);
@@ -710,6 +720,8 @@ async function dbPull() {
           Object.assign(lt, { type: p.type, desc: p.desc, cat: p.cat, icon: p.icon, amount: p.amount, date: p.date, time: p.time });
           if (p.km) lt.km = p.km; else delete lt.km;
           if (p.svc) lt.svc = p.svc; else delete lt.svc;
+          if (p.wallet) lt.wallet = p.wallet; else delete lt.wallet;
+          if (p.wallet2) lt.wallet2 = p.wallet2; else delete lt.wallet2;
           touched = true;
         }
         lt.synced = true; txh[id] = h;
@@ -719,13 +731,15 @@ async function dbPull() {
         const nt = { id, type: p.type, desc: p.desc, cat: p.cat, icon: p.icon, amount: p.amount, date: p.date, time: p.time, synced: true };
         if (p.km) nt.km = p.km;
         if (p.svc) nt.svc = p.svc;
+        if (p.wallet) nt.wallet = p.wallet;
+        if (p.wallet2) nt.wallet2 = p.wallet2;
         local.set(id, nt); txh[id] = h; touched = true;
       }
     }
     after = d.rev; more = d.hasMore;
     if (!more) meta = d.meta;
   }
-  if (touched) state.transactions = dbSortTx([...local.values()]);
+  if (touched) dbSplit([...local.values()]);
   let metaTouched = false;
   if (meta) for (const k of DB_META) {
     if (!Array.isArray(meta[k])) continue;                 // server belum punya: nanti dikirim dari sini
@@ -734,8 +748,12 @@ async function dbPull() {
       if (dbPristine(k)) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }   // perangkat baru: ikut server
     } else if (st.mh[k] === lh && sh !== lh) { state[k] = meta[k]; st.mh[k] = sh; metaTouched = true; }
   }
-  st.txh = txh; st.cursor = after; dbSaveSt();
-  if (touched || metaTouched) { save(); renderAll(); if (typeof renderBudgets === 'function' && isScreenActive('budget')) renderBudgets(); if (metaTouched && typeof renderGoals === 'function' && isScreenActive('goals')) renderGoals(); }
+  st.txh = txh; st.cursor = after; st.w = 1; dbSaveSt();
+  if (touched || metaTouched) { save(); renderAll(); if (typeof renderBudgets === 'function' && isScreenActive('budget')) renderBudgets(); if (metaTouched && typeof renderGoals === 'function' && isScreenActive('goals')) renderGoals(); if (metaTouched) walSync(); }
+}
+function dbSplit(all) {
+  state.transactions = dbSortTx(all.filter(t => t.type !== 'transfer'));
+  state.moves = dbSortTx(all.filter(t => t.type === 'transfer'));
 }
 
 // ── Kirim perubahan perangkat ini ke server ──
@@ -752,7 +770,10 @@ async function dbFlush() {
   } else dbStatus.warn = '';
   if (put.length > 300) showToast('⏳ Memindahkan ' + put.length.toLocaleString('id-ID') + ' transaksi ke database...');
   const metaPut = {}, mh = {};
-  DB_META.forEach(k => { mh[k] = dbMetaHash(k); if (st.mh[k] !== mh[k]) metaPut[k] = state[k] || []; });
+  DB_META.forEach(k => {
+    if (k === 'wallets' && st.mh[k] === undefined && !(state.wallets || []).length) return;   // belum pernah dipakai di sini: jangan menimpa daftar di server
+    mh[k] = dbMetaHash(k); if (st.mh[k] !== mh[k]) metaPut[k] = state[k] || [];
+  });
   const hasMeta = Object.keys(metaPut).length > 0;
   // perubahan kecil (kasus umum) = 1 permintaan saja; data besar dipecah per 150 / 500
   const nb = Math.max(Math.ceil(put.length / 150), Math.ceil(dels.length / 500), hasMeta ? 1 : 0);
@@ -760,7 +781,7 @@ async function dbFlush() {
     const batch = put.slice(i * 150, i * 150 + 150);
     const b = dels.slice(i * 500, i * 500 + 500);
     const body = {};
-    if (batch.length) body.put = batch.map(x => x[0]);
+    if (batch.length) body.put = batch.map(x => ({ wallet: '', ...x[0] }));     // kosong = dompet utama, harus disebut supaya dompet lama terganti
     if (b.length) body.del = b;
     if (i === nb - 1 && hasMeta) body.meta = metaPut;
     await window._authApi('data', 'POST', body);
@@ -819,18 +840,18 @@ async function dbRestore() {
     try {
       const all = []; let after = 0, more = true, meta = null;
       while (more) {
-        const d = await window._authApi('data?after=' + after + '&limit=1000');
+        const d = await window._authApi('data?w=1&after=' + after + '&limit=1000');
         d.items.forEach(it => { if (!it.deleted) all.push(it); });
         after = d.rev; more = d.hasMore; if (!more) meta = d.meta;
       }
       const st = dbSt(), txh = {};
-      state.transactions = dbSortTx(all.map(it => { const p = dbPayload(it); txh[p.id] = dbHash(JSON.stringify(p)); return { ...p, ...(p.km ? {} : { km: undefined }), synced: true }; }).map(t => { if (!t.km) delete t.km; if (!t.svc) delete t.svc; return t; }));
+      dbSplit(all.map(it => { const p = dbPayload(it); txh[p.id] = dbHash(JSON.stringify(p)); return { ...p, ...(p.km ? {} : { km: undefined }), synced: true }; }).map(t => { if (!t.km) delete t.km; if (!t.svc) delete t.svc; return t; }));
       st.mh = {};
       if (meta) DB_META.forEach(k => { if (Array.isArray(meta[k])) { state[k] = meta[k]; st.mh[k] = dbMetaHash(k); } });
-      st.txh = txh; st.cursor = after; st.last = new Date().toISOString(); dbSaveSt();
-      save(); renderAll(); if (isScreenActive('budget')) renderBudgets(); if (isScreenActive('goals')) renderGoals();
+      st.txh = txh; st.cursor = after; st.w = 1; st.last = new Date().toISOString(); dbSaveSt();
+      save(); renderAll(); if (isScreenActive('budget')) renderBudgets(); if (isScreenActive('goals')) renderGoals(); walSync();
       dbStatus.state = 'ok'; dbStatus.warn = ''; renderDbStatus(); updateSyncUI('online');
-      showToast('✓ ' + all.length.toLocaleString('id-ID') + ' transaksi dipulihkan dari database');
+      showToast('✓ ' + state.transactions.length.toLocaleString('id-ID') + ' transaksi dipulihkan dari database');
     } catch (e) { showToast('Gagal memulihkan: ' + ((e && e.message) || 'coba lagi')); }
   }).catch(() => {});
   return _dbP;
@@ -859,6 +880,7 @@ let _actFlushing = false;
 function logActivity(kind, tx, note) {
   try {
     if (!tx || !window._userId) return;
+    if (!note && tx.wallet && tx.wallet2 === undefined && walOn()) note = 'Dompet: ' + walLabel(tx.wallet);
     const q = actQueue();
     q.push({ ckey: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random()), kind, at: new Date().toISOString(),
       txType: tx.type, amount: tx.amount, cat: tx.cat, desc: tx.desc, date: tx.date, txId: String(tx.id), note: note || undefined });
@@ -890,6 +912,7 @@ function txDiffNote(o, n) {
   if (o.desc !== n.desc) d.push('Keterangan: ' + (o.desc || '-') + ' → ' + (n.desc || '-'));
   if (o.date !== n.date) d.push('Tanggal: ' + o.date + ' → ' + n.date);
   if ((o.km || 0) !== (n.km || 0)) d.push('KM: ' + (o.km || '-') + ' → ' + (n.km || '-'));
+  if (walOf(o) !== walOf(n)) d.push('Dompet: ' + walName(o.wallet) + ' → ' + walName(n.wallet));
   return d.join(' · ').slice(0, 190) || 'Tanpa perubahan data';
 }
 
@@ -1067,10 +1090,13 @@ function doLogout() {
       { name:'Keuangan / Finansial', icon:'💰', limit:500000,  color:'#6366f1' },
     ],
     goals: [],
-    recurring: []
+    recurring: [],
+    wallets: [],
+    moves: []
   };
   historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
   editingTxId = null;
+  walFilter = '';
   currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
   localStorage.removeItem('xdape_last_screen');
   try { sessionStorage.removeItem('xdape_tx_modal_draft'); } catch(e) {}
@@ -1118,6 +1144,7 @@ function applyBalVis() {
   const eyeBtn = document.getElementById('eye-btn');
   if(eyeBtn) eyeBtn.querySelector('use')?.setAttribute('href', balHidden ? '#i-eye-off' : '#i-eye');
   document.querySelectorAll('.bs-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
+  document.querySelectorAll('.wal-val').forEach(el => el.classList.toggle('hidden-val', balHidden));
   document.querySelectorAll('.tx-amt').forEach(el => el.classList.toggle('hidden-val', balHidden));
   const t = document.getElementById('toggle-hide');
   if(t) t.classList.toggle('on', balHidden);
@@ -1257,6 +1284,7 @@ async function bootApp() {
   // PERF: tampilkan dulu dari data di perangkat. Dulu di sini ada `await` ke server (Neon bisa "tidur" ±1 detik),
   // sehingga layar kosong sampai jaringan menjawab.
   updateUserInfo();
+  walSync();
   window._chartsWanted = true;
   initCharts();
   renderAll();
@@ -1479,7 +1507,7 @@ window.addEventListener('resize', () => {
 });
 
 // ─── NAV ───────────────────────────────────────────────────────────────────
-const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings']);
+const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings','wallet']);
 
 // Menu bawah di HP hanya 5. Halaman lain (Budget, Tabungan, Terjadwal, Log) dibuka dari Pengaturan > Menu Lainnya
 // atau dari Beranda, dan punya tombol kembali di bilah atas.
@@ -1550,6 +1578,7 @@ function goScreen(name) {
     if(name==='history')   { if(historyDateAuto) applyHistoryMonthDefault(); renderHistory(); }
     if(name==='recurring') renderRecurring();
     if(name==='log')       openActivityLog();
+    if(name==='wallet')    { if(walOn()) renderWallets(); else goScreen('settings'); }
     try { localStorage.setItem('xdape_last_screen', name); } catch(e) {}
   }, 0));
 }
@@ -1627,6 +1656,7 @@ const isScreenActive = n => !!document.getElementById('screen-' + n)?.classList.
 // Sekarang hanya layar yang aktif; layar lain dirender saat dibuka (lihat goScreen).
 function renderAll() {
   renderBalance();
+  if(isScreenActive('wallet')) renderWallets();
   renderHomeTx();
   checkBudgetAlerts();                       // bilah peringatan di Beranda (murah: satu putaran)
   if(isScreenActive('budget'))  renderBudgets();
@@ -1695,6 +1725,8 @@ function renderBalance() {
     }
   }
 
+  renderWalletStrip(currentPeriod === 'prev' ? range.to : null);
+
   const pendingCount = document.getElementById('pending-count');
   if(pendingCount) pendingCount.textContent = visiblePending();
 
@@ -1713,7 +1745,7 @@ function txCard(t) {
     <div class="tx-ico">${_esc(icon)}</div>
     <div class="tx-meta">
       <div class="tx-name">${_esc(desc)}</div>
-      <div class="tx-sub">${_esc(date)} · ${_esc(cat)}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${_esc([t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · '))}</div>` : ''}
+      <div class="tx-sub">${_esc(date)}${walOn() && walOf(t) !== WAL_MAIN ? ' · ' + _esc(walLabel(t.wallet)) : ''} · ${_esc(cat)}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${_esc([t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · '))}</div>` : ''}
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
@@ -1769,11 +1801,13 @@ function renderHistory() {
   if(currentFilter==='income')  txs = txs.filter(t=>t.type==='income');
   if(currentFilter==='expense') txs = txs.filter(t=>t.type==='expense');
   if(currentFilter==='pending') txs = txs.filter(t=>!t.synced);
+  renderWalletFilter();
+  if(walFilter) txs = txs.filter(t => walOf(t) === walFilter);
   // Default "bulan ini" tidak boleh menyembunyikan transaksi pending dari bulan lain
   const skipAutoRange = historyDateAuto && currentFilter === 'pending';
   if(historyDateFrom && !skipAutoRange) txs = txs.filter(t => t.date >= historyDateFrom);
   if(historyDateTo   && !skipAutoRange) txs = txs.filter(t => t.date <= historyDateTo);
-  if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q) || (t.svc||'').toLowerCase().includes(q));
+  if(q) txs = txs.filter(t=> (t.desc||'').toLowerCase().includes(q) || (t.cat||'').toLowerCase().includes(q) || (t.svc||'').toLowerCase().includes(q) || (walOn() && t.wallet && walName(t.wallet).toLowerCase().includes(q)));
 
   const sumEl = document.getElementById('history-summary');
   if(sumEl) {
@@ -2429,6 +2463,7 @@ function openEditTx(id) {
     catEl.value = matched ? matched.value : (options[0]?.value || '');
   }
   resetVehicleFields(tx);
+  walFill('tx-wallet', tx.wallet);
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = tx.date || todayStr();
   setTxType(tx.type || 'expense');
@@ -2440,6 +2475,195 @@ function openEditTx(id) {
 function closeEditMode() {
   editingTxId = null;
   document.getElementById('modal-title-tx').textContent = 'Transaksi Baru';
+}
+
+// ─── DOMPET ────────────────────────────────────────────────────────────────
+// Uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan sendiri di Pengaturan. Daftarnya sama dengan di
+// aplikasi: [{id, name, emoji, on}], yang pertama selalu dompet utama. Transaksi tanpa dompet, atau yang dompetnya sudah
+// dihapus, dihitung di dompet utama, jadi jumlah semua dompet selalu sama dengan Total Saldo.
+const walOn = () => !!(state.wallets && state.wallets[0] && state.wallets[0].on);
+const walFind = id => (state.wallets || []).find(w => w && w.id === id);
+const walReal = id => id && walFind(id) ? id : WAL_MAIN;
+const walOf = t => walReal(t.wallet);
+const walName = id => (walFind(walReal(id)) || {}).name || 'Dompet utama';
+const walEmoji = id => (walFind(walReal(id)) || {}).emoji || '👛';
+const walLabel = id => walEmoji(id) + ' ' + walName(id);
+const rpSigned = n => (n < 0 ? '-' : '') + fmt(n);
+let walFilter = '', walEditing = null, moveEditing = null;
+
+function walBalances(until) {
+  const m = { [WAL_MAIN]: 0 };
+  state.wallets.forEach(w => { if (w) m[w.id] = 0; });
+  state.transactions.forEach(t => { if (t && (!until || t.date <= until)) m[walOf(t)] += (t.type === 'income' ? 1 : -1) * (Number(t.amount) || 0); });
+  (state.moves || []).forEach(t => { if (t && (!until || t.date <= until)) { m[walReal(t.wallet)] -= Number(t.amount) || 0; m[walReal(t.wallet2)] += Number(t.amount) || 0; } });
+  return m;
+}
+// Pilihan dompet di form: hanya tampil kalau fiturnya menyala
+function walFill(id, cur) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.closest('.wal-field').hidden = !walOn();
+  el.innerHTML = (state.wallets || []).map(w => '<option value="' + _esc(w.id) + '">' + _esc(w.emoji + ' ' + w.name) + '</option>').join('');
+  el.value = walReal(cur);
+}
+function walGet(id) {
+  const v = walOn() ? document.getElementById(id)?.value : '';
+  return v && v !== WAL_MAIN ? { wallet: v } : {};
+}
+// Tampilan yang bergantung pada nyala / matinya fitur
+function walSync() {
+  document.getElementById('toggle-wallet')?.classList.toggle('on', walOn());
+  const row = document.getElementById('wallet-manage');
+  if (row) { row.hidden = !walOn(); document.getElementById('wallet-count').textContent = (state.wallets || []).length + ' dompet, pindah uang'; }
+  if (!walOn() && isScreenActive('wallet')) goScreen('settings');
+}
+function toggleWallet() {
+  if (!state.wallets || !state.wallets.length) state.wallets = [{ id: WAL_MAIN, name: 'Dompet utama', emoji: '👛' }];
+  state.wallets[0].on = !walOn();
+  save(); walSync(); renderAll();
+  showToast(walOn() ? 'Dompet dinyalakan. Tekan Atur Dompet untuk menambah' : 'Dompet dimatikan, catatannya tetap tersimpan');
+}
+function renderWalletStrip(until) {
+  const el = document.getElementById('home-wallets');
+  if (!el) return;
+  el.hidden = !walOn();
+  if (el.hidden) { el.innerHTML = ''; return; }
+  const b = walBalances(until);
+  el.innerHTML = state.wallets.map(w => '<button type="button" class="wal-chip" onclick="goScreen(\'wallet\')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
+    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span></button>').join('');
+}
+function renderWalletFilter() {
+  const el = document.getElementById('hist-wallets');
+  if (!el) return;
+  if (walFilter && (!walOn() || !walFind(walFilter))) walFilter = '';
+  el.hidden = !walOn();
+  el.innerHTML = el.hidden ? '' : [{ id: '', emoji: '', name: 'Semua dompet' }, ...state.wallets].map(w =>
+    '<div class="wal-pill' + (w.id === walFilter ? ' active' : '') + '" onclick="setWalletFilter(' + _jsArg(w.id) + ')">' + _esc((w.emoji + ' ' + w.name).trim()) + '</div>').join('');
+}
+function setWalletFilter(id) { walFilter = id; renderHistory(); }
+function openWalletHistory(id) {
+  walFilter = id;
+  historyDateAuto = false; historyDateFrom = ''; historyDateTo = '';          // dari halaman Dompet: semua waktu
+  ['hist-date-from', 'hist-date-to'].forEach(x => { const e = document.getElementById(x); if (e) e.value = ''; });
+  goScreen('history');
+}
+function renderWallets() {
+  const el = document.getElementById('wallet-list');
+  if (!el || !walOn()) return;
+  const b = walBalances(null);
+  document.getElementById('wallet-total').textContent = rpSigned(Object.values(b).reduce((s, n) => s + n, 0));
+  el.innerHTML = state.wallets.map(w => '<div class="wal-row" onclick="openWalletHistory(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
+    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span><button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
+  const many = state.wallets.length > 1;
+  document.getElementById('wallet-move-btn').hidden = !many;
+  document.getElementById('wallet-hint').hidden = many;
+  const mv = (state.moves || []).filter(m => m && walReal(m.wallet) !== walReal(m.wallet2)).slice(0, 50);   // dompet yang dihapus melebur ke utama
+  document.getElementById('wallet-moves-sec').hidden = !mv.length;
+  document.getElementById('wallet-moves').innerHTML = mv.map(m => '<div class="wal-row small" onclick="openMove(' + _jsArg(m.id) + ')"><span class="wal-txt"><span class="wal-move">' + _esc(walLabel(m.wallet)) + ' → ' + _esc(walLabel(m.wallet2)) +
+    '</span><span class="wal-name">' + _esc(fmtTanggal(m.date) + (m.time ? ' · ' + m.time : '')) + '</span></span><span class="wal-val">' + fmt(m.amount) + '</span></div>').join('');
+  applyBalVis();
+}
+
+// Satu emoji utuh, yang terakhir diketik. Emoji diketik lewat keyboard, tanpa daftar pilihan.
+function walOneEmoji(el) {
+  const cut = s => { s = s.trim(); if (!s) return ''; try { return [...new Intl.Segmenter('id', { granularity: 'grapheme' }).segment(s)].pop().segment; } catch (e) { return [...s].pop(); } };
+  const v = cut(el.value.slice(0, el.selectionEnd == null ? undefined : el.selectionEnd)) || cut(el.value);
+  if (v !== el.value) el.value = v.length > 32 ? '' : v;
+}
+function openWalletEdit(id) {
+  if (!id && state.wallets.length >= 30) { showToast('Paling banyak 30 dompet'); return; }
+  const w = id ? walFind(id) : null;
+  walEditing = w ? id : null;
+  document.getElementById('wallet-title').textContent = w ? 'Ubah Dompet' : 'Dompet Baru';
+  document.getElementById('wallet-emoji').value = w ? w.emoji : '';
+  document.getElementById('wallet-name').value = w ? w.name : '';
+  const amt = document.getElementById('wallet-amount'); amt.value = ''; amt.dataset.raw = 0;
+  document.getElementById('wallet-amount-wrap').hidden = !!w;
+  document.getElementById('wallet-amount-note').textContent = 'Diambil dari ' + walLabel(WAL_MAIN) + (balHidden ? '' : ' yang berisi ' + fmt(Math.max(0, walBalances(null)[WAL_MAIN]))) +
+    ', jadi total saldo tidak berubah. Kalau uang ini belum pernah dicatat, kosongkan dulu lalu catat sebagai pemasukan ke dompet ini.';
+  document.getElementById('wallet-del').hidden = !w || id === WAL_MAIN;
+  document.getElementById('wallet-overlay').classList.add('open');
+}
+const walNewId = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + Math.random().toString(36).slice(2);
+function saveWallet() {
+  walOneEmoji(document.getElementById('wallet-emoji'));
+  const name = document.getElementById('wallet-name').value.trim(), emoji = document.getElementById('wallet-emoji').value.trim();
+  if (!name) { showToast('Isi nama dompet'); return; }
+  const same = state.wallets.find(w => w.name.toLowerCase() === name.toLowerCase() && w.id !== walEditing);
+  if (same) { showToast('Sudah ada dompet bernama ' + same.name); return; }
+  const w = walEditing ? walFind(walEditing) : null;
+  if (walEditing && !w) { document.getElementById('wallet-overlay').classList.remove('open'); return; }     // sudah dihapus dari perangkat lain
+  if (w) Object.assign(w, { name, emoji: emoji || '👛' });
+  else {
+    const n = getRaw('wallet-amount'), free = Math.max(0, walBalances(null)[WAL_MAIN]);
+    if (n > free) { showToast(walName(WAL_MAIN) + ' hanya berisi ' + fmt(free)); return; }
+    const id = walNewId();
+    state.wallets.push({ id, name, emoji: emoji || '💳' });
+    if (n > 0) walPutMove(null, WAL_MAIN, id, n, todayStr());
+  }
+  save(); walSync(); renderAll();
+  document.getElementById('wallet-overlay').classList.remove('open');
+  showToast(w ? 'Dompet disimpan' : 'Dompet ditambahkan');
+}
+async function deleteWallet() {
+  const w = walFind(walEditing);
+  if (!w || w.id === WAL_MAIN) return;
+  if (!await askConfirm({ title: 'Hapus dompet?', message: w.name + ' dihapus. Uang dan transaksinya pindah ke ' + walName(WAL_MAIN) + ', tidak ada catatan yang hilang.', okText: 'Hapus', danger: true })) return;
+  state.wallets = state.wallets.filter(x => x.id !== w.id);
+  save(); walSync(); renderAll();
+  document.getElementById('wallet-overlay').classList.remove('open');
+  showToast('Dompet dihapus');
+}
+
+function walPutMove(old, from, to, amount, date) {
+  const m = { id: old ? old.id : walNewId(), type: 'transfer', desc: 'Pindah uang', cat: '', icon: '', amount, date, time: old ? old.time : new Date().toTimeString().slice(0, 5), wallet: from, wallet2: to, synced: false };
+  state.moves = dbSortTx([m, ...(state.moves || []).filter(x => x && x.id !== m.id)]);
+  walLogMove(old ? 'tx_edit' : 'tx_add', m);
+}
+const walLogMove = (kind, m) => logActivity(kind, { id: m.id, desc: 'Pindah uang ' + fmt(m.amount), date: m.date }, walLabel(m.wallet) + ' → ' + walLabel(m.wallet2));
+function walFree(id) {          // isi dompet tanpa menghitung pindah uang yang sedang diubah
+  let n = walBalances(null)[id];
+  if (moveEditing) { if (walReal(moveEditing.wallet) === id) n += moveEditing.amount; if (walReal(moveEditing.wallet2) === id) n -= moveEditing.amount; }
+  return n;
+}
+function openMove(id) {
+  moveEditing = id ? state.moves.find(m => m && m.id === id) || null : null;
+  const m = moveEditing, amt = document.getElementById('move-amount');
+  walFill('move-from', m ? m.wallet : state.wallets[0].id);
+  walFill('move-to', m ? m.wallet2 : state.wallets[1].id);
+  moveEnds('');
+  amt.value = m ? m.amount.toLocaleString('id-ID') : ''; amt.dataset.raw = m ? m.amount : 0;
+  document.getElementById('move-date').value = m ? m.date : todayStr();
+  document.getElementById('move-title').textContent = m ? 'Ubah Pindah Uang' : 'Pindah Uang';
+  document.getElementById('move-del').hidden = !m;
+  document.getElementById('move-overlay').classList.add('open');
+}
+let _moveWas = ['', ''];
+function moveEnds(side) {
+  const a = document.getElementById('move-from'), b = document.getElementById('move-to');
+  if (side && a.value === b.value) { if (side === 'from') b.value = _moveWas[0]; else a.value = _moveWas[1]; }   // memilih yang sama: keduanya bertukar
+  _moveWas = [a.value, b.value];
+  document.getElementById('move-free').textContent = balHidden ? '' : 'Berisi ' + rpSigned(walFree(a.value));
+}
+function saveMove() {
+  const from = document.getElementById('move-from').value, to = document.getElementById('move-to').value, n = getRaw('move-amount'), date = document.getElementById('move-date').value;
+  if (!n) { showToast('Isi jumlah uangnya'); return; }
+  if (from === to) { showToast('Pilih dua dompet yang berbeda'); return; }
+  if (!date) { showToast('Pilih tanggal'); return; }
+  if (n > walFree(from)) { showToast(walName(from) + ' hanya berisi ' + rpSigned(walFree(from))); return; }
+  walPutMove(moveEditing, from, to, n, date);
+  save(); renderAll();
+  document.getElementById('move-overlay').classList.remove('open');
+  showToast(fmt(n) + ' dipindah ke ' + walName(to));
+}
+async function deleteMove() {
+  const m = moveEditing;
+  if (!m || !await askConfirm({ title: 'Hapus pindah uang?', message: fmt(m.amount) + ' kembali ke ' + walName(m.wallet) + '.', okText: 'Hapus', danger: true })) return;
+  state.moves = state.moves.filter(x => x && x.id !== m.id);
+  walLogMove('tx_delete', m);
+  save(); renderAll();
+  document.getElementById('move-overlay').classList.remove('open');
+  showToast('Pindah uang dihapus');
 }
 
 // ─── MODAL TRANSAKSI ───────────────────────────────────────────────────────
@@ -2455,6 +2679,7 @@ function openModal() {
   const dateEl = document.getElementById('tx-date');
   if(dateEl) dateEl.value = todayStr();
   resetVehicleFields(null);
+  walFill('tx-wallet', '');
   setTxType('expense');
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(()=>{autoFocus(inp);},300);
@@ -2464,6 +2689,7 @@ function setTxType(t){
   txType=t;
   document.getElementById('tb-exp')?.classList.toggle('on',t==='expense');
   document.getElementById('tb-inc')?.classList.toggle('on',t==='income');
+  const wl=document.getElementById('tx-wallet-label'); if(wl) wl.textContent = t==='income' ? 'Masuk ke dompet' : 'Pakai dompet';
 }
 
 // ─── TAMBAH BERUNTUN (daftar sementara, baru disimpan saat tekan Simpan) ───
@@ -2478,7 +2704,7 @@ function addDraftTx() {
   if(!amount||amount<=0){showToast('Masukkan jumlah yang valid');return;}
   if(!desc){showToast('Masukkan keterangan');return;}
   if(!date){showToast('Pilih tanggal transaksi');return;}
-  txDrafts.push({type:txType,desc,cat,icon,amount,date,...getVehicleFields(cat)});
+  txDrafts.push({type:txType,desc,cat,icon,amount,date,...getVehicleFields(cat),...walGet('tx-wallet')});
   const inp=document.getElementById('tx-amount-input');
   if(inp){inp.value='';inp.dataset.raw=0;}
   document.getElementById('tx-amount').value='';
@@ -2512,7 +2738,7 @@ function renderDrafts() {
     const row=document.createElement('div');
     row.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px;';
     const ic=document.createElement('span'); ic.textContent=d.icon;
-    const nm=document.createElement('span'); nm.textContent=d.desc+(d.km?' · '+fmtKm(d.km):'');
+    const nm=document.createElement('span'); nm.textContent=d.desc+(d.km?' · '+fmtKm(d.km):'')+(d.wallet&&walOn()?' · '+walLabel(d.wallet):'');
     nm.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     const am=document.createElement('span'); am.textContent=(sign>0?'+':'−')+fmt(d.amount);
     am.style.cssText='font-weight:600;color:'+(sign>0?'var(--green)':'var(--red)')+';';
@@ -2539,7 +2765,7 @@ async function commitTxDrafts() {
     id: crypto.randomUUID ? crypto.randomUUID() : (Date.now()+'_'+i),
     type:d.type, desc:d.desc, cat:d.cat, icon:d.icon,
     amount:d.amount, date:d.date, time, synced:false,
-    ...(d.km ? {km:d.km} : {}), ...(d.svc ? {svc:d.svc} : {})
+    ...(d.km ? {km:d.km} : {}), ...(d.svc ? {svc:d.svc} : {}), ...(d.wallet ? {wallet:d.wallet} : {})
   }));
   created.forEach(tx=>state.transactions.unshift(tx));
   save();
@@ -2584,6 +2810,7 @@ async function saveTx() {
       const updated = { ...state.transactions[idx], type:finalType, desc, cat, icon, amount, date:txDateVal, time:cleanTime, synced:false, edited:true };
       delete updated.km; delete updated.svc;
       Object.assign(updated, getVehicleFields(cat));
+      if (walOn()) { delete updated.wallet; Object.assign(updated, walGet('tx-wallet')); }
       const diffNote = txDiffNote(state.transactions[idx], updated);
       state.transactions[idx] = updated;
       save();
@@ -2598,7 +2825,7 @@ async function saveTx() {
   }
 
   // Isi form yang sedang terbuka ikut masuk daftar, lalu semuanya disimpan
-  txDrafts.push({type:txType,desc,cat,icon,amount,date:txDateVal,...getVehicleFields(cat)});
+  txDrafts.push({type:txType,desc,cat,icon,amount,date:txDateVal,...getVehicleFields(cat),...walGet('tx-wallet')});
   return commitTxDrafts();
 }
 
@@ -3617,7 +3844,7 @@ async function clearData() {
 
   logActivity('tx_delete', { id: 'all', desc: 'Semua transaksi', cat: '', date: todayStr() }, total + ' transaksi dihapus sekaligus');
   window._dbAllowWipe = true;     // disengaja: izinkan penghapusan massal ke database
-  state.transactions = []; save(); renderAll();
+  state.transactions = []; state.moves = []; save(); renderAll();
   showToast('✓ ' + total + ' transaksi dihapus');
   dbSync('flush').finally(() => { window._dbAllowWipe = false; });
 }
@@ -3652,6 +3879,7 @@ function openRecurModal() {
   document.getElementById('recur-type-exp').classList.add('on');
   document.getElementById('recur-type-inc').classList.remove('on');
   recurType = 'expense';
+  walFill('recur-wallet', '');
   document.getElementById('recur-overlay').classList.add('open');
   setTimeout(() => autoFocus(document.getElementById('recur-desc')), 300);
 }
@@ -3684,6 +3912,7 @@ function openEditRecur(i) {
   if(intEl) intEl.value = r.interval || 1;
   document.getElementById('recur-day').value = r.day || 1;
   toggleRecurInterval(r.freq || 'monthly');
+  walFill('recur-wallet', r.wallet);
 
   recurType = r.type || 'expense';
   document.getElementById('recur-type-exp').classList.toggle('on', recurType === 'expense');
@@ -3753,6 +3982,7 @@ function saveRecurring() {
         type: recurType,
         freq, interval, day
       };
+      if (walOn()) { delete state.recurring[idx].wallet; Object.assign(state.recurring[idx], walGet('recur-wallet')); }
       save();
       document.getElementById('recur-overlay').classList.remove('open');
       editingRecurId = null;
@@ -3769,7 +3999,8 @@ function saveRecurring() {
     type:     recurType,
     freq, interval, day,
     active:   true,
-    lastRun:  null
+    lastRun:  null,
+    ...walGet('recur-wallet')
   };
 
   state.recurring.push(item);
@@ -3864,7 +4095,8 @@ async function runRecurringNow(i) {
     date:   today,
     time:   new Date().toTimeString().slice(0,5),
     synced: false,
-    fromRecurring: true
+    fromRecurring: true,
+    ...(r.wallet ? { wallet: r.wallet } : {})
   };
 
   state.transactions.unshift(tx);
@@ -3928,7 +4160,8 @@ async function processRecurring() {
         date:   today,
         time:   new Date().toTimeString().slice(0,5),
         synced: false,
-        fromRecurring: true
+        fromRecurring: true,
+        ...(r.wallet ? { wallet: r.wallet } : {})
       };
       state.transactions.unshift(tx);
       state.recurring[i].lastRun = today;
@@ -4075,6 +4308,7 @@ function openScanModal() {
   document.getElementById('scan-file-camera').value = '';
   document.getElementById('scan-file-gallery').value = '';
 
+  walFill('scan-wallet', '');
   overlay.classList.add('open');
 }
 
@@ -4234,7 +4468,8 @@ async function saveScanTx() {
     icon: cat.split(' ')[0] || '💸',
     amount, date,
     time: new Date().toTimeString().slice(0, 5),
-    synced: false
+    synced: false,
+    ...walGet('scan-wallet')
   };
 
   state.transactions.unshift(tx);
@@ -4322,7 +4557,7 @@ document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
 // ─── TAB & MODAL INPUT: TETAP DI TEMPAT (setelah simpan & setelah refresh) ──
 const LAST_SCREEN_KEY = 'xdape_last_screen';
 const TX_DRAFT_KEY    = 'xdape_tx_modal_draft';
-const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings'];
+const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings','wallet'];
 
 function getActiveScreenName() {
   const a = document.querySelector('.screen.active');
@@ -4359,6 +4594,7 @@ function saveTxModalDraft() {
       desc:   document.getElementById('tx-desc')?.value || '',
       cat:    document.getElementById('tx-cat')?.value || '',
       date:   document.getElementById('tx-date')?.value || '',
+      wallet: document.getElementById('tx-wallet')?.value || '',
       drafts: txDrafts
     }));
   } catch (e) {}
@@ -4383,6 +4619,7 @@ function restoreTxModal() {
   if (d.desc) document.getElementById('tx-desc').value = d.desc;
   if (d.cat)  { document.getElementById('tx-cat').value  = d.cat; onTxCatChange(); }
   if (d.date) document.getElementById('tx-date').value = d.date;
+  if (d.wallet) walFill('tx-wallet', d.wallet);
 }
 
 (function watchTxModal() {

@@ -47,7 +47,7 @@ final class Home extends Screen.Page {
 
     @Override void fill() {
         LinearLayout h = Ui.row(a), n = Ui.col(a);
-        n.addView(Ui.fit(a, Fmt.lengkap(Fmt.today()), 19, Ui.text, 8));
+        n.addView(Ui.fit(a, Fmt.lengkap(Fmt.today()), 15.5f, Ui.text, 7));
         state = Ui.fit(a, "", 13, Ui.amber, 5);
         problem();
         Ui.add(n, state, 6);
@@ -66,6 +66,7 @@ final class Home extends Screen.Page {
 
         Hero.alerts(a, body);                           // peringatan budget selalu paling atas, seperti di situs
         Ui.add(body, Hero.build(a, this::refresh), 14);
+        if (Dompet.on()) Dompet.strip(a, body);
         quick();
 
         LinearLayout c = card(14);

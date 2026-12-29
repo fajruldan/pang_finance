@@ -487,6 +487,38 @@ body.modal-open .fab {
 .bs-val.exp { color: var(--red); }
 .bs-val.hidden-val { filter: blur(6px); }
 .period-row { display: flex; gap: 6px; margin-top: 18px; }
+
+/* ─── DOMPET ─────────────────────────── */
+[hidden].wal-strip, [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-amount-wrap[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
+.wal-strip { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+.wal-strip::-webkit-scrollbar, .wal-pills::-webkit-scrollbar { display: none; }
+.wal-chip { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
+.wal-chip:hover, .wal-row:hover { background: var(--raised); }
+.wal-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--raised); font-size: 19px; flex-shrink: 0; }
+.wal-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.wal-name { font-size: 12.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wal-val { font-family: var(--font-num); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wal-val.neg { color: var(--red); }
+.wal-val.hidden-val { filter: blur(6px); user-select: none; }
+.wal-pills { display: flex; gap: 6px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+.wal-pill { flex: 0 0 auto; padding: 7px 13px; border-radius: 100px; border: 1px solid var(--border-2); color: var(--sub); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.wal-pill.active { background: var(--raised); border-color: var(--sub); color: var(--text); font-weight: 600; }
+.wal-total { margin: -6px 0 14px; color: var(--sub); font-size: 14px; }
+.wal-list { display: flex; flex-direction: column; gap: 8px; }
+.wal-row { display: flex; align-items: center; gap: 14px; padding: 13px 10px 13px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; }
+.wal-row .wal-ico { width: 46px; height: 46px; border-radius: 14px; font-size: 24px; }
+.wal-row .wal-name { font-size: 14px; }
+.wal-row .wal-txt .wal-val { font-size: 19px; }
+.wal-row.small { padding: 12px 16px; }
+.wal-row.small .wal-name { font-size: 12.5px; }
+.wal-move { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wal-hint, .wal-note { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.wal-hint { margin: 12px 4px 0; }
+.wal-note { margin: -6px 0 14px; }
+.wal-actions { display: flex; gap: 10px; margin: 14px 0 26px; }
+.wal-actions .add-item-btn { flex: 1 1 0; justify-content: center; min-height: 48px; padding: 0 10px; white-space: nowrap; }
+#wallet-emoji, #wallet-name { height: 50px; }
+.wal-two { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; }
 .period-pill {
   padding: 5px 13px; border-radius: 100px;
   font-size: 12px; cursor: pointer;
@@ -1746,6 +1778,9 @@ div[data-more] { border-top: 1px solid var(--border); }
           </div>
         </div>
 
+        <!-- Isi tiap dompet, hanya tampil kalau fitur Dompet dinyalakan di Pengaturan -->
+        <div class="wal-strip" id="home-wallets" hidden></div>
+
         <div class="quick-grid">
           <div class="quick-btn" onclick="openModal()">
             <div class="qb-icon"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></div>
@@ -1852,6 +1887,7 @@ div[data-more] { border-top: 1px solid var(--border); }
           <div class="filter-pill"        onclick="setFilter(this,'expense')">Pengeluaran</div>
           <div class="filter-pill"        onclick="setFilter(this,'pending')">Pending</div>
         </div>
+        <div class="wal-pills" id="hist-wallets" hidden></div>
         <div class="history-summary-bar" id="history-summary"></div>
         <div class="tx-list" id="history-tx"></div>
       </div>
@@ -1911,6 +1947,24 @@ div[data-more] { border-top: 1px solid var(--border); }
         <div class="page-title">Terjadwal</div>
         <button class="add-item-btn" onclick="openRecurModal()" style="margin-bottom:14px;"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Tambah Terjadwal</button>
         <div id="recurring-list" style="margin-top:4px;"></div>
+      </div>
+    </div>
+
+    <!-- DOMPET -->
+    <div class="screen" id="screen-wallet">
+      <div class="page">
+        <div class="page-title">Dompet</div>
+        <div class="wal-total">Semua dompet: <span class="wal-val" id="wallet-total"></span></div>
+        <div class="wal-list" id="wallet-list"></div>
+        <div class="wal-hint" id="wallet-hint" hidden>Tambah dompet lain, misalnya ATM atau e-wallet.</div>
+        <div class="wal-actions">
+          <button class="add-item-btn" onclick="openWalletEdit('')"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Tambah Dompet</button>
+          <button class="add-item-btn" id="wallet-move-btn" onclick="openMove('')" hidden><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Pindah Uang</button>
+        </div>
+        <div class="sec" id="wallet-moves-sec" hidden>
+          <div class="sec-hd"><span class="sec-title">Riwayat Pindah Uang</span></div>
+          <div class="wal-list" id="wallet-moves"></div>
+        </div>
       </div>
     </div>
 
@@ -1992,6 +2046,18 @@ div[data-more] { border-top: 1px solid var(--border); }
           </div>
           <div class="settings-item" onclick="goScreen('log')">
             <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-list-checks"/></svg></span><div><div class="s-item-text">Log Aktivitas</div><div class="s-item-sub">Riwayat login dan perubahan transaksi</div></div></div>
+            <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <div class="settings-head">Dompet</div>
+          <div class="settings-item" onclick="toggleWallet()">
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-wallet"/></svg></span><div><div class="s-item-text">Dompet Lainnya</div><div class="s-item-sub">Pisahkan uang di ATM, tunai, dan lainnya</div></div></div>
+            <div class="toggle" id="toggle-wallet"></div>
+          </div>
+          <div class="settings-item" id="wallet-manage" onclick="goScreen('wallet')" hidden>
+            <div class="settings-left"><span class="s-item-ico"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></span><div><div class="s-item-text">Atur Dompet</div><div class="s-item-sub" id="wallet-count"></div></div></div>
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
         </div>
@@ -2129,6 +2195,10 @@ div[data-more] { border-top: 1px solid var(--border); }
       <label class="form-label">Tanggal</label>
       <input class="form-input" id="tx-date" type="date" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
     </div>
+    <div class="form-group wal-field" hidden>
+      <label class="form-label" id="tx-wallet-label">Pakai dompet</label>
+      <select class="form-input" id="tx-wallet"></select>
+    </div>
     <!-- Daftar transaksi yang sudah ditambahkan tapi belum disimpan -->
     <div id="tx-drafts" style="display:none;margin-top:6px;"></div>
     <button class="submit-btn" id="tx-add-btn" onclick="addDraftTx()"
@@ -2150,6 +2220,61 @@ div[data-more] { border-top: 1px solid var(--border); }
       <button type="button" class="submit-btn del" id="photo-del" onclick="photoDelete()">Hapus Foto</button>
       <button type="button" class="submit-btn" id="photo-pick" onclick="document.getElementById('photo-file').click()">Pilih Foto</button>
       <button type="button" class="submit-btn" id="photo-save" onclick="photoSave()" hidden>Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DOMPET -->
+<div class="overlay" id="wallet-overlay" onclick="closeOverlay(event,'wallet-overlay')">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title" id="wallet-title">Dompet Baru</div>
+    <div class="wal-two">
+      <div class="form-group">
+        <label class="form-label" for="wallet-emoji">Emoji</label>
+        <input class="form-input" id="wallet-emoji" placeholder="💳" autocomplete="off" oninput="if(!event.isComposing)walOneEmoji(this)" style="text-align:center;font-size:22px;padding-left:6px;padding-right:6px;"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="wallet-name">Nama dompet</label>
+        <input class="form-input" id="wallet-name" placeholder="Contoh: ATM" maxlength="30" autocomplete="off"/>
+      </div>
+    </div>
+    <div class="wal-note">Emoji diketik lewat keyboard: di HP tekan tombol emoji, di Windows tekan tombol Windows dan titik.</div>
+    <div class="form-group" id="wallet-amount-wrap">
+      <label class="form-label" for="wallet-amount">Uang di dompet ini sekarang (boleh kosong)</label>
+      <input class="form-input" id="wallet-amount" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
+      <div class="wal-note" id="wallet-amount-note" style="margin:8px 0 0;"></div>
+    </div>
+    <div class="photo-row">
+      <button type="button" class="submit-btn del" id="wallet-del" onclick="deleteWallet()" hidden>Hapus</button>
+      <button type="button" class="submit-btn" onclick="saveWallet()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PINDAH UANG ANTAR DOMPET -->
+<div class="overlay" id="move-overlay" onclick="closeOverlay(event,'move-overlay')">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title" id="move-title">Pindah Uang</div>
+    <div class="form-group wal-field">
+      <label class="form-label" for="move-from">Dari</label>
+      <select class="form-input" id="move-from" onchange="moveEnds('from')"></select>
+      <div class="wal-note" id="move-free" style="margin:6px 0 0;"></div>
+    </div>
+    <div class="form-group wal-field">
+      <label class="form-label" for="move-to">Ke</label>
+      <select class="form-input" id="move-to" onchange="moveEnds('to')"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="move-amount">Jumlah (Rp)</label>
+      <input class="form-input" id="move-amount" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this)" style="text-align:right;font-size:18px;font-weight:bold;"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="move-date">Tanggal</label>
+      <input class="form-input" id="move-date" type="date"/>
+    </div>
+    <div class="photo-row">
+      <button type="button" class="submit-btn del" id="move-del" onclick="deleteMove()" hidden>Hapus</button>
+      <button type="button" class="submit-btn" onclick="saveMove()">Simpan</button>
     </div>
   </div>
 </div>
@@ -2286,6 +2411,10 @@ div[data-more] { border-top: 1px solid var(--border); }
       <label class="form-label">Kategori</label>
       <select class="form-input" id="recur-cat"></select>
     </div>
+    <div class="form-group wal-field" hidden>
+      <label class="form-label">Dompet</label>
+      <select class="form-input" id="recur-wallet"></select>
+    </div>
     <div class="form-group">
       <label class="form-label">Frekuensi</label>
       <select class="form-input" id="recur-freq" onchange="toggleRecurInterval(this.value)">
@@ -2372,6 +2501,10 @@ div[data-more] { border-top: 1px solid var(--border); }
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Catatan (opsional)</label>
         <input id="scan-result-notes" type="text" placeholder="Catatan kecil" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:14px;color:var(--text);">
       </div>
+    <div class="form-group wal-field" hidden>
+      <label class="form-label">Dompet</label>
+      <select class="form-input" id="scan-wallet"></select>
+    </div>
       <div style="display:flex;gap:8px;margin-bottom:14px;">
         <button id="scan-type-exp" class="type-btn on" onclick="setScanTxType('expense')" style="flex:1;padding:10px;border-radius:10px;border:2px solid var(--border);background:var(--raised);font-weight:600;cursor:pointer;transition:.2s;">💸 Pengeluaran</button>
         <button id="scan-type-inc" class="type-btn" onclick="setScanTxType('income')" style="flex:1;padding:10px;border-radius:10px;border:2px solid var(--border);background:var(--raised);font-weight:600;cursor:pointer;transition:.2s;">💰 Pemasukan</button>
