@@ -47,7 +47,7 @@ final class Home extends Screen.Page {
 
     @Override void fill() {
         LinearLayout h = Ui.row(a), n = Ui.col(a);
-        n.addView(Ui.fit(a, Fmt.lengkap(Fmt.today()), 15.5f, Ui.text, 7));
+        n.addView(Ui.fit(a, Fmt.lengkap(Fmt.today()), 12.5f, Ui.sub, 7));
         state = Ui.fit(a, "", 13, Ui.amber, 5);
         problem();
         Ui.add(n, state, 6);
