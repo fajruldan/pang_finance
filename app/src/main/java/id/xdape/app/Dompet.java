@@ -20,8 +20,9 @@ import java.util.UUID;
  * Dompet: uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan dan diatur di Menu, halaman ini saja.
  * Daftarnya disimpan di Store.wallets dan sama dengan situs: [{id, name, emoji, on}], yang pertama selalu dompet utama
  * dan membawa tanda nyala. Transaksi tanpa dompet, atau yang dompetnya sudah dihapus, dihitung di dompet utama,
- * jadi tidak ada uang yang hilang. Dompet bisa diaktifkan satu atau beberapa (active, di dompet pertama): dompet
- * yang mati disembunyikan di mana-mana (saldo, transaksi, grafik, laporan, pilihan di form) kecuali di halaman ini. Transaksi baru masuk ke yang aktif paling awal kecuali dipilih lain.
+ * jadi tidak ada uang yang hilang. Dompet utama selalu aktif: semua pemasukan dan pengeluaran masuk ke sana kecuali
+ * dipilih lain di form, dan isinya tidak bisa diketik. Dompet lain bisa diaktifkan atau dimatikan (active, di dompet pertama): dompet
+ * yang mati disembunyikan di mana-mana (saldo, transaksi, grafik, laporan, pilihan di form) kecuali di halaman ini.
  */
 final class Dompet extends Screen.Page {
     static final String MAIN = "utama";
@@ -39,23 +40,20 @@ final class Dompet extends Screen.Page {
     static boolean has(String id) { return on() && find(id) != null && actives().contains(id); }
     /** Dompet yang berlaku untuk sebuah id: yang kosong atau sudah dihapus berarti dompet utama. */
     private static String real(String id) { return id.length() > 0 && find(id) != null ? id : MAIN; }
-    /** Dompet yang aktif, menurut urutan diaktifkan. Selalu ada paling sedikit satu. */
+    /** Dompet yang aktif: dompet utama, lalu yang lain menurut urutan diaktifkan. */
     static ArrayList<String> actives() {
         ArrayList<String> l = new ArrayList<>();
+        l.add(MAIN);
         JSONObject o = Store.wallets.optJSONObject(0);
         JSONArray v = o == null ? null : o.optJSONArray("active");
         for (int i = 0; v != null && i < v.length(); i++) { String id = v.optString(i); if (find(id) != null && !l.contains(id)) l.add(id); }
-        if (l.isEmpty()) l.add(MAIN);
         return l;
     }
-    static String active() { return actives().get(0); }
-    /** Dompet untuk transaksi baru, dalam bentuk yang disimpan di transaksi ("" = dompet utama). */
-    static String use() { return !on() || active().equals(MAIN) ? "" : active(); }
-    /** Nyalakan atau matikan satu dompet; false kalau itu satu-satunya yang aktif. */
+    /** Nyalakan atau matikan satu dompet; dompet utama tidak bisa dimatikan. */
     static boolean flip(String id) {
+        if (id.equals(MAIN)) return false;
         ArrayList<String> l = actives();
         if (!l.remove(id)) l.add(id);
-        if (l.isEmpty()) return false;
         try { Store.wallets.optJSONObject(0).put("active", new JSONArray(l)); } catch (JSONException | NullPointerException e) { return false; }
         Store.changed();
         return true;
@@ -116,10 +114,25 @@ final class Dompet extends Screen.Page {
 
     static void turn(boolean on) {
         try {
-            if (Store.wallets.length() == 0) Store.wallets.put(new JSONObject().put("id", MAIN).put("name", "Dompet utama").put("emoji", "👛"));
+            if (Store.wallets.length() == 0) Store.wallets.put(new JSONObject().put("id", MAIN).put("name", "Dompet utama").put("emoji", "👛").put("utama", 1));
             Store.wallets.optJSONObject(0).put("on", on);
         } catch (JSONException e) { return; }
         Store.changed();
+    }
+
+    /**
+     * Sekali saja per akun (tanda "utama" di dompet pertama, ikut tersimpan di database): transaksi lama yang terlanjur
+     * ada di dompet lain dikembalikan ke dompet utama. Catatan isi awal dompet lain tetap di tempatnya.
+     */
+    static void gather() {
+        JSONObject o = Store.wallets.optJSONObject(0);
+        if (o == null || o.optInt("utama") > 0) return;
+        java.util.HashSet<String> ids = new java.util.HashSet<>();
+        for (Tx t : Store.txs) if (!of(t).equals(MAIN) && !(t.income && (t.desc.startsWith("Saldo awal ") || t.desc.startsWith("Tambah saldo ")))) ids.add(t.id);
+        try { o.put("utama", 1); } catch (JSONException e) { return; }
+        if (ids.isEmpty()) { Store.changed(); return; }
+        Store.rewallet(ids, "", "");
+        if (Store.listener != null) { Store.listener.onData(); Store.listener.onNote(Fmt.num(ids.size()) + " transaksi dipindah ke " + name(MAIN)); }
     }
 
     // ── potongan tampilan yang dipakai layar lain ──
@@ -154,7 +167,7 @@ final class Dompet extends Screen.Page {
         final boolean hide = Store.flag("hide");
         HashMap<String, Long> b = balances(null);
         final List<String> act = actives();
-        Ui.add(body, Ui.lines(Ui.text(a, "Dompet yang dimatikan disembunyikan, termasuk uang dan transaksinya. Datanya tetap tersimpan.", 13.5f, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 4, 0, 4);
+        Ui.add(body, Ui.lines(Ui.text(a, "Semua pemasukan dan pengeluaran otomatis masuk ke " + name(MAIN) + ". Dompet lain yang dimatikan disembunyikan, datanya tetap tersimpan.", 13.5f, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 4, 0, 4);
         for (final String[] w : choices()) {
             LinearLayout c = Ui.row(a), t = Ui.col(a);
             c.setBackground(Ui.tap(Ui.surface, 20));
@@ -164,7 +177,8 @@ final class Dompet extends Screen.Page {
             long n = b.get(w[0]);
             Ui.add(t, Ui.fit(a, hide ? "Rp ••••" : Fmt.signed(n), 18, n < 0 && !hide ? Ui.red : Ui.text, 8), 6);
             Ui.grow(c, t, 0);
-            Ui.add(c, toggle(w, true), 50, 30, 0, 8, 0, 0, 0);
+            if (w[0].equals(MAIN)) Ui.add(c, Ui.text(a, "Selalu aktif", 12.5f, Ui.muted, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
+            else Ui.add(c, toggle(w, true), 50, 30, 0, 8, 0, 0, 0);
             Ui.add(c, Ui.iconBtn(a, "pencil", Ui.muted, "Ubah " + w[2], () -> edit(find(w[0]))), 42, 46, 0, 2, 0, 0, 0);
             Ui.press(c, () -> { History.walletOnly(w[0]); a.showTab(1); });
             Ui.add(body, c, 8);
@@ -189,7 +203,7 @@ final class Dompet extends Screen.Page {
                 Ui.add(c, toggle(w, false), 50, 30, 0, 8, 0, 0, 0);
                 Ui.add(body, c, 8);
             }
-            if (!two) Ui.add(body, Ui.lines(Ui.text(a, "Untuk memindah uang atau transaksi, nyalakan dulu kedua dompetnya.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
+            if (!two) Ui.add(body, Ui.lines(Ui.text(a, "Untuk memindah uang atau transaksi, nyalakan dulu dompet tujuannya.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
         }
         section("Pengaturan");
         item(body, "wallet", "Fitur dompet", "Kalau dimatikan, semua uang dihitung jadi satu", all, () -> { all.flip(); App.main.postDelayed(() -> turn(false), 220); });
@@ -215,7 +229,6 @@ final class Dompet extends Screen.Page {
         final Charts.Toggle g = new Charts.Toggle(a, me);
         g.setContentDescription((me ? "Nonaktifkan " : "Aktifkan ") + w[2]);
         Ui.press(g, () -> {
-            if (me && actives().size() == 1) { a.toast("Paling sedikit satu dompet harus aktif", true); return; }
             g.flip();
             App.main.postDelayed(() -> flip(w[0]), 220);
         });
@@ -241,12 +254,15 @@ final class Dompet extends Screen.Page {
         Ui.add(s.body, Ui.lines(Ui.text(a, "Emoji diketik lewat keyboard HP, bebas pilih yang mana saja.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
         final long free = Math.max(0, balances(null).get(MAIN));
         final boolean isMain = o != null && o.optString("id").equals(MAIN);
-        final EditText amt = Form.money(s.body, o == null ? "Uang di dompet ini sekarang (boleh kosong)" : "Tambah uang ke dompet ini (boleh kosong)", 0);
+        LinearLayout money = Ui.col(a);
+        if (!isMain) s.body.addView(money);                                    // isi dompet utama hanya dari transaksi, tidak bisa ditambah di sini
+        else Ui.add(s.body, Ui.lines(Ui.text(a, "Isinya dihitung otomatis dari seluruh transaksi, jadi tidak perlu ditambah.", 13.5f, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 14, 0, 0);
+        final EditText amt = Form.money(money, o == null ? "Uang di dompet ini sekarang (boleh kosong)" : "Tambah uang ke dompet ini (boleh kosong)", 0);
         final boolean[] fromMain = {false};              // asal uangnya: uang baru (dicatat sebagai pemasukan) atau dipindah dari dompet utama
         final LinearLayout src = Ui.row(a);
         final TextView note = Ui.lines(Ui.text(a, "", 13, Ui.muted, 5));
-        if (!isMain) Ui.add(s.body, src, 10);
-        Ui.add(s.body, note, Ui.M, Ui.W, 0, 2, 8, 0, 0);
+        Ui.add(money, src, 10);
+        Ui.add(money, note, Ui.M, Ui.W, 0, 2, 8, 0, 0);
         source(src, note, fromMain);
         LinearLayout f = Ui.row(a);
         if (o != null && !o.optString("id").equals(MAIN)) {
@@ -291,7 +307,7 @@ final class Dompet extends Screen.Page {
     /** Pindah uang antar dompet: baru (m = null) atau mengubah yang lama. */
     private void move(final Tx m) {
         final Sheet s = new Sheet(a, m == null ? "Pindah uang" : "Ubah pindah uang", false);
-        final String[] v = {m == null ? active() : real(m.wallet), m == null ? other(active()) : real(m.to), m == null ? Fmt.today() : m.date};
+        final String[] v = {m == null ? MAIN : real(m.wallet), m == null ? other(MAIN) : real(m.to), m == null ? Fmt.today() : m.date};
         final LinearLayout two = Ui.col(a);
         s.body.addView(two);
         final EditText amt = Form.money(s.body, "Jumlah (Rp)", m == null ? 0 : m.amount);
@@ -339,7 +355,7 @@ final class Dompet extends Screen.Page {
     /** Pindah banyak transaksi sekaligus ke dompet lain. Uangnya ikut, karena isi dompet dihitung dari transaksinya. */
     private final class Many {
         private final Sheet s = new Sheet(a, "Pindah transaksi", true);
-        private final String[] v = {active(), other(active())};
+        private final String[] v = {MAIN, other(MAIN)};
         private final java.util.HashSet<String> sel = new java.util.HashSet<>();
         private final ArrayList<Tx> found = new ArrayList<>();
         private final LinearLayout two = Ui.col(a), rows = Ui.col(a);

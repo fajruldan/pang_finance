@@ -63,7 +63,7 @@ final class Recurring extends Screen.Page {
         t[1] = Form.picker(s.body, "Seberapa sering", "repeat", FN[Math.max(0, java.util.Arrays.asList(FQ).indexOf(cat[1]))], () -> Sheet.choose(a, "Seberapa sering", FN, java.util.Arrays.asList(FQ).indexOf(cat[1]), i -> { cat[1] = FQ[i]; n[0] = 1; t[1].setText(FN[i]); extra(extra, cat, n); }));
         extra(extra, cat, n);
         s.body.addView(extra);
-        final String[] w = {r == null ? Dompet.use() : r.optString("wallet")};
+        final String[] w = {r == null ? "" : r.optString("wallet")};
         if (Dompet.on() && Dompet.choices(w[0]).size() > 1) { Form.label(s.body, "Dompet"); Dompet.chips(s.body, w[0], x -> w[0] = x); }
         LinearLayout b = Ui.row(a);
         if (r != null) {

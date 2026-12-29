@@ -491,6 +491,8 @@ body.modal-open .fab {
 [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-off-sec[hidden], #wallet-off-note[hidden], #export-wallets[hidden], #wallet-src[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
 .wal-pills::-webkit-scrollbar { display: none; }
 .wal-row .toggle { flex-shrink: 0; }
+.wal-always { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+#wallet-auto[hidden], #wallet-amount-wrap[hidden] { display: none; }
 .wal-row:hover { background: var(--raised); }
 .wal-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--raised); font-size: 19px; flex-shrink: 0; }
 .wal-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
@@ -1981,7 +1983,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="screen" id="screen-wallet">
       <div class="page">
         <div class="page-title">Dompet</div>
-        <div class="wal-total">Dompet yang dimatikan disembunyikan, termasuk uang dan transaksinya. Datanya tetap tersimpan.</div>
+        <div class="wal-total">Semua pemasukan dan pengeluaran otomatis masuk ke Dompet utama. Dompet lain yang dimatikan disembunyikan, datanya tetap tersimpan.</div>
         <div class="wal-list" id="wallet-list"></div>
         <div class="wal-hint" id="wallet-hint" hidden>Tambah dompet lain, misalnya ATM atau e-wallet.</div>
         <div class="wal-actions">
@@ -1992,7 +1994,7 @@ div[data-more] { border-top: 1px solid var(--border); }
         <div class="sec" id="wallet-off-sec" hidden>
           <div class="sec-hd"><span class="sec-title">Dimatikan</span></div>
           <div class="wal-list" id="wallet-off"></div>
-          <div class="wal-hint" id="wallet-off-note">Untuk memindah uang atau transaksi, nyalakan dulu kedua dompetnya.</div>
+          <div class="wal-hint" id="wallet-off-note">Untuk memindah uang atau transaksi, nyalakan dulu dompet tujuannya.</div>
         </div>
         <div class="sec" id="wallet-moves-sec" hidden>
           <div class="sec-hd"><span class="sec-title">Riwayat Pindah Uang</span></div>
@@ -2277,6 +2279,7 @@ div[data-more] { border-top: 1px solid var(--border); }
       </div>
     </div>
     <div class="wal-note">Emoji diketik lewat keyboard: di HP tekan tombol emoji, di Windows tekan tombol Windows dan titik.</div>
+    <div class="wal-note" id="wallet-auto" hidden>Isinya dihitung otomatis dari seluruh transaksi, jadi tidak perlu ditambah.</div>
     <div class="form-group" id="wallet-amount-wrap">
       <label class="form-label" for="wallet-amount" id="wallet-amount-label"></label>
       <input class="form-input" id="wallet-amount" type="text" inputmode="numeric" placeholder="0" oninput="fmtInput(this);walSource()" style="text-align:right;font-size:18px;font-weight:bold;"/>

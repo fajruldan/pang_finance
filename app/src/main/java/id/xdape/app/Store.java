@@ -257,7 +257,7 @@ final class Store {
         txs = l;
         try {
             queue.put(new JSONObject().put("ckey", UUID.randomUUID().toString()).put("kind", "tx_edit").put("at", iso(System.currentTimeMillis()))
-                    .put("desc", n + " transaksi pindah dompet").put("date", Fmt.today()).put("note", Dompet.label(from) + " → " + Dompet.label(to)));
+                    .put("desc", n + " transaksi pindah dompet").put("date", Fmt.today()).put("note", (from.equals(to) ? "Semua" : Dompet.label(from)) + " → " + Dompet.label(to)));
         } catch (JSONException e) { /* log tidak boleh menggagalkan */ }
         changed();
     }
@@ -354,7 +354,7 @@ final class Store {
             String err = "";
             try {
                 boolean first = onMain(g, () -> server == null);
-                if (pull || first) pull(g);
+                if (pull || first) { pull(g); onMain(g, () -> { Dompet.gather(); return null; }); }
                 flush(g);
                 flushLog(g);
             } catch (Api.Err e) {
