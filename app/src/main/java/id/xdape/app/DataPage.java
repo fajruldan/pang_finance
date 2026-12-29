@@ -25,6 +25,7 @@ final class DataPage extends Screen.Page {
         section("Buat laporan");
         item(body, "file-text", "Export PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
         item(body, "table", "Export Excel", "Rekap, grafik, dan daftar transaksi", null, () -> ask(false));
+        if (Dompet.note().length() > 0) Ui.add(body, Ui.lines(Ui.text(a, Dompet.note() + " Nyalakan dompet lain kalau ingin ikut masuk laporan.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
 
         section("Database");
         int p = Store.pending();
@@ -60,8 +61,8 @@ final class DataPage extends Screen.Page {
         if (i == 2) return new String[]{Fmt.plus(t, -13), t};
         if (i == 5) {
             String lo = "9999-12-31", hi = "0000-01-01";
-            for (Tx x : Store.txs) { if (x.date.compareTo(lo) < 0) lo = x.date; if (x.date.compareTo(hi) > 0) hi = x.date; }
-            return Store.txs.isEmpty() ? new String[]{t, t} : new String[]{lo, hi};
+            for (Tx x : Dompet.txs()) { if (x.date.compareTo(lo) < 0) lo = x.date; if (x.date.compareTo(hi) > 0) hi = x.date; }
+            return Dompet.txs().isEmpty() ? new String[]{t, t} : new String[]{lo, hi};
         }
         String m = Fmt.ymPlus(ym, i == 3 ? -3 : -12);
         return new String[]{Fmt.plus(m + "-" + Fmt.two(Math.min(Fmt.day(t), Fmt.day(Fmt.ymLast(m)))), 1), t};

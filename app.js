@@ -1709,7 +1709,7 @@ function fixMainChartSize() {
 function renderBalance() {
   // Dompet menyala: kartu saldo hanya menjumlahkan dompet yang diaktifkan.
   const act = walOn() ? walActives() : null;
-  const mine = act ? state.transactions.filter(t => t && act.includes(walOf(t))) : state.transactions;
+  const mine = walTxs();
   const txs = filterByPeriod(mine, currentPeriod);
   const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
@@ -1726,7 +1726,7 @@ function renderBalance() {
   const moved = pindah(t => !range || (t.date >= range.from && (currentPeriod !== 'prev' || t.date <= range.to)));
 
   const title = document.getElementById('bal-title');
-  if(title) title.textContent = !act ? 'Total Saldo' : act.length === 1 ? 'Saldo ' + walName(act[0]) : 'Total ' + act.length + ' dompet';
+  if(title) title.textContent = 'Total Saldo';
   const balNum = document.getElementById('bal-num');
   const wait = dbWaiting();
   if(balNum) { balNum.textContent = wait ? 'Memuat…' : rp(bal); balNum.classList.toggle('waiting', wait); }
@@ -1754,15 +1754,13 @@ function renderBalance() {
     }
   }
 
-  renderWalletStrip(currentPeriod === 'prev' ? range.to : null);
-
   const pendingCount = document.getElementById('pending-count');
   if(pendingCount) pendingCount.textContent = visiblePending();
 
   applyBalVis();
 }
 
-function txCard(t) {
+function txCard(t, home) {
   if(!t) return '';
   const amount = Number(t.amount) || 0;
   const icon = t.icon || '💸';
@@ -1774,7 +1772,7 @@ function txCard(t) {
     <div class="tx-ico">${_esc(icon)}</div>
     <div class="tx-meta">
       <div class="tx-name">${_esc(desc)}</div>
-      <div class="tx-sub">${_esc(date)}${walOn() && walOf(t) !== WAL_MAIN ? ' · ' + _esc(walLabel(t.wallet)) : ''} · ${_esc(cat)}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${_esc([t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · '))}</div>` : ''}
+      <div class="tx-sub">${_esc(date)}${!home && walOn() && walActives().length > 1 && walOf(t) !== WAL_MAIN ? ' · ' + _esc(walLabel(t.wallet)) : ''} · ${_esc(cat)}</div>${(t.km > 0 || t.svc) ? `<div class="tx-sub tx-km">${isDigitalCat(t.cat) ? '📱' : '🔧'} ${_esc([t.svc, t.km > 0 ? fmtKm(t.km) : ''].filter(Boolean).join(' · '))}</div>` : ''}
     </div>
     <div class="tx-right">
       <div class="tx-amt ${t.type==='income'?'plus':'minus'}">${t.type==='income'?'+':'-'} ${fmt(amount)}</div>
@@ -1818,9 +1816,9 @@ async function confirmDeleteTx(id) {
 }
 
 function renderHomeTx() {
-  const txs = filterByPeriod(state.transactions, currentPeriod).slice(0,6);
+  const txs = filterByPeriod(walTxs(), currentPeriod).slice(0,6);
   const container = document.getElementById('home-tx');
-  if(container) container.innerHTML = txs.length ? txs.map(txCard).join('') : dbWaiting() ? dbWaitHtml() : '<div class="tx-empty">Belum ada transaksi</div>';
+  if(container) container.innerHTML = txs.length ? txs.map(t => txCard(t, true)).join('') : dbWaiting() ? dbWaitHtml() : '<div class="tx-empty">Belum ada transaksi</div>';
 }
 function dbWaitHtml() {
   if (navigator.onLine && dbStatus.state !== 'error') return '<div class="tx-empty">Mengambil data dari database…</div>';
@@ -1829,7 +1827,7 @@ function dbWaitHtml() {
 
 function renderHistory() {
   const q = (document.getElementById('search-input')?.value||'').toLowerCase();
-  let txs = [...state.transactions];
+  let txs = [...walTxs()];
   txs = txs.filter(t => t !== null);
   if(currentFilter==='income')  txs = txs.filter(t=>t.type==='income');
   if(currentFilter==='expense') txs = txs.filter(t=>t.type==='expense');
@@ -1853,7 +1851,7 @@ function renderHistory() {
 
   const container = document.getElementById('history-tx');
   if(container) {
-    if(txs.length) renderChunked(container, txs, txCard, { chunk: 40 });
+    if(txs.length) renderChunked(container, txs, t => txCard(t), { chunk: 40 });
     else { if(container._io) container._io.disconnect(); container.innerHTML = '<div class="tx-empty">Tidak ada transaksi</div>'; }
   }
 }
@@ -1925,7 +1923,7 @@ function initCharts() {
 
 function getChartData(period) {
   const now = new Date();
-  const txs = state.transactions.filter(t => t !== null);
+  const txs = walTxs().filter(t => t !== null);
 
   if(period==='week') {
     const labels=[],inc=[],exp=[];
@@ -1990,11 +1988,11 @@ function setRecapPeriod(el, p) {
   if(ys) ys.style.display = p==='pilih-tahun' ? 'block' : 'none';
   if(p === 'pilih-bulan') {
     buildRecapSelectors();
-    const months = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
+    const months = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
     if(months.length) { currentRecapPeriod = 'ym:' + months[0]; renderRecap(); }
   } else if(p === 'pilih-tahun') {
     buildRecapSelectors();
-    const years = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
+    const years = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
     if(years.length) { currentRecapPeriod = 'yr:' + years[0]; renderRecap(); }
   } else {
     renderRecap();
@@ -2002,8 +2000,8 @@ function setRecapPeriod(el, p) {
 }
 
 function buildRecapSelectors() {
-  const months = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
-  const years  = [...new Set(state.transactions.filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
+  const months = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,7)))].sort().reverse();
+  const years  = [...new Set(walTxs().filter(t=>t).map(t=>t.date.slice(0,4)))].sort().reverse();
   const activeYm = currentRecapPeriod.startsWith('ym:') ? currentRecapPeriod.slice(3) : (months[0]||'');
   const activeYr = currentRecapPeriod.startsWith('yr:') ? currentRecapPeriod.slice(3) : (years[0]||'');
 
@@ -2046,7 +2044,7 @@ function fmtTanggal(ds) {
 function renderRecap() {
   buildRecapSelectors();
   if(currentRecapPeriod==='pilih-bulan' || currentRecapPeriod==='pilih-tahun') return;
-  const txs = filterByPeriod(state.transactions, currentRecapPeriod);
+  const txs = filterByPeriod(walTxs(), currentRecapPeriod);
   const inc = txs.filter(t=>t && t.type==='income').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const exp = txs.filter(t=>t && t.type==='expense').reduce((s,t)=>s+(Number(t.amount)||0),0);
   const sel = inc - exp;
@@ -2118,7 +2116,7 @@ function renderRecap() {
 function budgetSpentList() {
   const ym = localDateStr(new Date()).slice(0,7);
   const spent = state.budgets.map(() => 0);
-  for(const t of state.transactions) {
+  for(const t of walTxs()) {
     if(!t || t.type !== 'expense' || !t.cat || !t.date || !t.date.startsWith(ym)) continue;
     const amt = Number(t.amount) || 0;
     for(let i = 0; i < state.budgets.length; i++) {
@@ -2514,7 +2512,8 @@ function closeEditMode() {
 // Uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan sendiri di Pengaturan. Daftarnya sama dengan di
 // aplikasi: [{id, name, emoji, on}], yang pertama selalu dompet utama. Transaksi tanpa dompet, atau yang dompetnya sudah
 // dihapus, dihitung di dompet utama, jadi tidak ada uang yang hilang.
-// Dompet bisa diaktifkan satu atau beberapa (active, di dompet pertama): saldo di Beranda adalah jumlah dompet yang aktif saja.
+// Dompet bisa diaktifkan satu atau beberapa (active, di dompet pertama): dompet yang mati
+// disembunyikan di mana-mana (saldo, transaksi, grafik, laporan, pilihan di form) kecuali di halaman Dompet.
 // Transaksi baru masuk ke yang aktif paling awal kecuali dipilih lain.
 const walOn = () => !!(state.wallets && state.wallets[0] && state.wallets[0].on);
 const walFind = id => (state.wallets || []).find(w => w && w.id === id);
@@ -2524,7 +2523,15 @@ const walName = id => (walFind(walReal(id)) || {}).name || 'Dompet utama';
 const walEmoji = id => (walFind(walReal(id)) || {}).emoji || '👛';
 const walActives = () => { const v = (state.wallets && state.wallets[0] || {}).active, l = Array.isArray(v) ? [...new Set(v)].filter(walFind) : []; return l.length ? l : [WAL_MAIN]; };
 const walActive = () => walActives()[0];
-const walOther = id => (state.wallets.find(w => w && w.id !== id) || {}).id || id;
+// Transaksi yang boleh ditampilkan: milik dompet yang aktif saja. Data lengkapnya tetap di state.transactions.
+function walTxs() {
+  if (!walOn()) return state.transactions;
+  const act = walActives();
+  return act.length === state.wallets.length ? state.transactions : state.transactions.filter(t => t && act.includes(walOf(t)));
+}
+// Dompet yang ditawarkan di form: yang aktif, ditambah yang sedang dipakai data lama itu
+const walChoices = cur => { const act = walActives(); return (state.wallets || []).filter(w => w && (act.includes(w.id) || w.id === cur)); };
+const walOther = id => walActives().find(x => x !== id) || (state.wallets.find(w => w && w.id !== id) || {}).id || id;
 const walFlow = (m, ids) => (ids.includes(walReal(m.wallet2)) ? Number(m.amount) || 0 : 0) - (ids.includes(walReal(m.wallet)) ? Number(m.amount) || 0 : 0);   // pengaruh pindah uang ke jumlah isi dompet
 const walLabel = id => walEmoji(id) + ' ' + walName(id);
 const rpSigned = n => (n < 0 ? '-' : '') + fmt(n);
@@ -2537,12 +2544,13 @@ function walBalances(until) {
   (state.moves || []).forEach(t => { if (t && (!until || t.date <= until)) { m[walReal(t.wallet)] -= Number(t.amount) || 0; m[walReal(t.wallet2)] += Number(t.amount) || 0; } });
   return m;
 }
-// Pilihan dompet di form: hanya tampil kalau fiturnya menyala
+// Pilihan dompet di form: hanya tampil kalau fiturnya menyala dan memang ada yang bisa dipilih
 function walFill(id, cur) {
+  const opts = walChoices(walReal(cur));
   const el = document.getElementById(id);
   if (!el) return;
-  el.closest('.wal-field').hidden = !walOn();
-  el.innerHTML = (state.wallets || []).map(w => '<option value="' + _esc(w.id) + '">' + _esc(w.emoji + ' ' + w.name) + '</option>').join('');
+  el.closest('.wal-field').hidden = !walOn() || (opts.length < 2 && /^(tx|recur|scan)-/.test(id));
+  el.innerHTML = opts.map(w => '<option value="' + _esc(w.id) + '">' + _esc(w.emoji + ' ' + w.name) + '</option>').join('');
   el.value = walReal(cur);
 }
 function walGet(id) {
@@ -2553,6 +2561,8 @@ function walGet(id) {
 function walSync() {
   document.getElementById('toggle-wallet')?.classList.toggle('on', walOn());
   const row = document.getElementById('wallet-manage');
+  const note = document.getElementById('export-wallets');
+  if (note) { note.hidden = !walOn() || walActives().length === state.wallets.length; note.textContent = 'Hanya dompet yang aktif: ' + walChoices().map(w => w.name).join(', ') + '. Nyalakan dompet lain kalau ingin ikut masuk laporan PDF dan Excel.'; }
   if (row) { row.hidden = !walOn(); document.getElementById('wallet-count').textContent = (state.wallets || []).length + ' dompet, pindah uang'; }
   if (!walOn() && isScreenActive('wallet')) goScreen('settings');
 }
@@ -2562,17 +2572,6 @@ function toggleWallet() {
   save(); walSync(); renderAll();
   showToast(walOn() ? 'Dompet dinyalakan. Tekan Atur Dompet untuk menambah' : 'Dompet dimatikan, catatannya tetap tersimpan');
 }
-function renderWalletStrip(until) {
-  const el = document.getElementById('home-wallets');
-  if (!el) return;
-  el.hidden = !walOn();
-  if (el.hidden) { el.innerHTML = ''; return; }
-  const b = walBalances(until), act = walActives(), was = el.scrollLeft;
-  // ditekan = ikut atau tidak ikut dijumlahkan
-  el.innerHTML = state.wallets.map(w => '<button type="button" class="wal-chip' + (act.includes(w.id) ? ' on" aria-pressed="true' : '" aria-pressed="false') + '" onclick="flipWallet(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
-    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span></button>').join('');
-  el.scrollLeft = was;
-}
 // Nyalakan atau matikan satu dompet di saldo Beranda; paling sedikit satu tetap aktif
 function flipWallet(id) {
   if (!walOn() || !walFind(id)) return;
@@ -2580,14 +2579,14 @@ function flipWallet(id) {
   l = l.includes(id) ? l.filter(x => x !== id) : [...l, id];
   if (!l.length) { showToast('Paling sedikit satu dompet harus aktif'); return; }
   state.wallets[0].active = l;
-  save(); renderAll();
+  save(); walSync(); renderAll();
 }
 function renderWalletFilter() {
   const el = document.getElementById('hist-wallets');
   if (!el) return;
-  if (walFilter && (!walOn() || !walFind(walFilter))) walFilter = '';
-  el.hidden = !walOn();
-  el.innerHTML = el.hidden ? '' : [{ id: '', emoji: '', name: 'Semua dompet' }, ...state.wallets].map(w =>
+  if (walFilter && (!walOn() || !walActives().includes(walFilter))) walFilter = '';
+  el.hidden = !walOn() || walActives().length < 2;
+  el.innerHTML = el.hidden ? '' : [{ id: '', emoji: '', name: 'Semua dompet' }, ...walChoices()].map(w =>
     '<div class="wal-pill' + (w.id === walFilter ? ' active' : '') + '" onclick="setWalletFilter(' + _jsArg(w.id) + ')">' + _esc((w.emoji + ' ' + w.name).trim()) + '</div>').join('');
 }
 function setWalletFilter(id) { walFilter = id; renderHistory(); }
@@ -2602,12 +2601,17 @@ function renderWallets() {
   if (!el || !walOn()) return;
   const b = walBalances(null);
   const act = walActives();
-  el.innerHTML = state.wallets.map(w => '<div class="wal-row" onclick="openWalletHistory(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
-    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span>' + '<div class="toggle' + (act.includes(w.id) ? ' on' : '') + '" role="switch" aria-checked="' + act.includes(w.id) + '" aria-label="Aktifkan ' + _esc(w.name) + '" onclick="event.stopPropagation();flipWallet(' + _jsArg(w.id) + ')"></div>' + '<button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
+  const sw = (w, on) => '<div class="toggle' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Aktifkan ' + _esc(w.name) + '" onclick="event.stopPropagation();flipWallet(' + _jsArg(w.id) + ')"></div>';
+  el.innerHTML = walChoices().map(w => '<div class="wal-row" onclick="openWalletHistory(' + _jsArg(w.id) + ')"><span class="wal-ico">' + _esc(w.emoji) + '</span><span class="wal-txt"><span class="wal-name">' + _esc(w.name) +
+    '</span><span class="wal-val' + (b[w.id] < 0 ? ' neg' : '') + '">' + rpSigned(b[w.id]) + '</span></span>' + sw(w, true) + '<button type="button" class="icon-btn" onclick="event.stopPropagation();openWalletEdit(' + _jsArg(w.id) + ')" title="Ubah" aria-label="Ubah ' + _esc(w.name) + '">' + ico('pencil') + '</button></div>').join('');
   const many = state.wallets.length > 1;
-  document.getElementById('wallet-move-btn').hidden = document.getElementById('wallet-movetx-btn').hidden = !many;
+  const off = state.wallets.filter(w => w && !act.includes(w.id));
+  document.getElementById('wallet-off-sec').hidden = !off.length;
+  document.getElementById('wallet-off').innerHTML = off.map(w => '<div class="wal-row small off"><span class="wal-txt"><span class="wal-name">' + _esc(w.emoji + '  ' + w.name) + '</span></span>' + sw(w, false) + '</div>').join('');
+  document.getElementById('wallet-off-note').hidden = act.length > 1;
+  document.getElementById('wallet-move-btn').hidden = document.getElementById('wallet-movetx-btn').hidden = act.length < 2;
   document.getElementById('wallet-hint').hidden = many;
-  const mv = (state.moves || []).filter(m => m && walReal(m.wallet) !== walReal(m.wallet2)).slice(0, 50);   // dompet yang dihapus melebur ke utama
+  const mv = (state.moves || []).filter(m => m && walReal(m.wallet) !== walReal(m.wallet2) && (act.includes(walReal(m.wallet)) || act.includes(walReal(m.wallet2)))).slice(0, 50);   // dompet yang dihapus melebur ke utama
   document.getElementById('wallet-moves-sec').hidden = !mv.length;
   document.getElementById('wallet-moves').innerHTML = mv.map(m => '<div class="wal-row small" onclick="openMove(' + _jsArg(m.id) + ')"><span class="wal-txt"><span class="wal-move">' + _esc(walLabel(m.wallet)) + ' → ' + _esc(walLabel(m.wallet2)) +
     '</span><span class="wal-name">' + _esc(fmtTanggal(m.date) + (m.time ? ' · ' + m.time : '')) + '</span></span><span class="wal-val">' + fmt(m.amount) + '</span></div>').join('');
@@ -2667,7 +2671,7 @@ function saveWallet() {
   }
   save(); walSync(); renderAll();
   document.getElementById('wallet-overlay').classList.remove('open');
-  showToast(w ? 'Dompet disimpan' : 'Dompet ditambahkan');
+  showToast(w ? 'Dompet disimpan' : 'Dompet ditambahkan. Nyalakan untuk memakainya');
 }
 async function deleteWallet() {
   const w = walFind(walEditing);
@@ -3303,7 +3307,7 @@ async function exportPDF() {
 
   if(!inclTx && !inclRecap) { showToast('Pilih minimal satu konten'); return; }
 
-  const txs = filterByPeriod(state.transactions, period).filter(t => t);
+  const txs = filterByPeriod(walTxs(), period).filter(t => t);
   if(!txs.length) { showToast('Tidak ada transaksi pada periode ini'); return; }
 
   _pdfBusy = true;
@@ -3337,7 +3341,7 @@ function exportCSV() {
 
 function exportCSVPlain() {
   const rows = [['ID','Tanggal','Waktu','Tipe','Keterangan','Kategori','Jumlah','Synced']];
-  state.transactions.filter(t=>t).forEach(t=>
+  walTxs().filter(t=>t).forEach(t=>
     rows.push([t.id,t.date,t.time||'',t.type,t.desc,t.cat,t.amount,t.synced?'ya':'tidak'])
   );
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
@@ -3765,7 +3769,7 @@ function xlLines(s, colChars) {
 
 async function doExportCSV() {
   const period      = document.getElementById('csv-period').value;
-  const txs         = filterByPeriod(state.transactions, period).filter(t=>t);
+  const txs         = filterByPeriod(walTxs(), period).filter(t=>t);
   const periodLabel = exportPeriodLabel(period, 'file');
   const PERIOD_LBL  = exportPeriodLabel(period);
   const sorted      = txs.slice().sort((a,b)=>b.date.localeCompare(a.date));

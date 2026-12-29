@@ -641,7 +641,7 @@ final class Store {
     }
     static List<Tx> range(String from, String to) {
         ArrayList<Tx> l = new ArrayList<>();
-        for (Tx t : txs) if ((from == null || t.date.compareTo(from) >= 0) && (to == null || t.date.compareTo(to) <= 0)) l.add(t);
+        for (Tx t : Dompet.txs()) if ((from == null || t.date.compareTo(from) >= 0) && (to == null || t.date.compareTo(to) <= 0)) l.add(t);
         return l;
     }
     static long[] budgetSpent() {
@@ -649,7 +649,7 @@ final class Store {
         long[] s = new long[budgets.length()];
         String[] names = new String[s.length];
         for (int i = 0; i < s.length; i++) names[i] = budgets.optJSONObject(i).optString("name");
-        for (Tx t : txs) {
+        for (Tx t : Dompet.txs()) {
             if (t.income || !t.date.startsWith(ym)) continue;
             for (int i = 0; i < s.length; i++) if (t.cat.contains(names[i])) s[i] += t.amount;
         }

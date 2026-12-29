@@ -64,7 +64,7 @@ final class Recurring extends Screen.Page {
         extra(extra, cat, n);
         s.body.addView(extra);
         final String[] w = {r == null ? Dompet.use() : r.optString("wallet")};
-        if (Dompet.on()) { Form.label(s.body, "Dompet"); Dompet.chips(s.body, w[0], x -> w[0] = x); }
+        if (Dompet.on() && Dompet.choices(w[0]).size() > 1) { Form.label(s.body, "Dompet"); Dompet.chips(s.body, w[0], x -> w[0] = x); }
         LinearLayout b = Ui.row(a);
         if (r != null) {
             Ui.add(b, trash(s, r), 54, 54, 0, 0, 0, 10, 0);

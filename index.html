@@ -488,13 +488,10 @@ body.modal-open .fab {
 .period-row { display: flex; gap: 6px; margin-top: 18px; }
 
 /* ─── DOMPET ─────────────────────────── */
-[hidden].wal-strip, [hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-src[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
-.wal-strip { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
-.wal-strip::-webkit-scrollbar, .wal-pills::-webkit-scrollbar { display: none; }
-.wal-chip { flex: 1 1 0; min-width: max-content; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--font); text-align: left; cursor: pointer; }
-.wal-chip.on, .wal-chip.on:hover { border-color: var(--green); background: var(--raised); }
+[hidden].wal-pills, [hidden].wal-field, [hidden].wal-hint, #wallet-manage[hidden], #wallet-move-btn[hidden], #wallet-movetx-btn[hidden], #mt-all[hidden], #wallet-off-sec[hidden], #wallet-off-note[hidden], #export-wallets[hidden], #wallet-src[hidden], #wallet-moves-sec[hidden], #wallet-del[hidden], #move-del[hidden] { display: none !important; }
+.wal-pills::-webkit-scrollbar { display: none; }
 .wal-row .toggle { flex-shrink: 0; }
-.wal-chip:hover, .wal-row:hover { background: var(--raised); }
+.wal-row:hover { background: var(--raised); }
 .wal-ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--raised); font-size: 19px; flex-shrink: 0; }
 .wal-txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .wal-name { font-size: 12.5px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -512,6 +509,8 @@ body.modal-open .fab {
 .wal-row .wal-ico { width: 46px; height: 46px; border-radius: 14px; font-size: 24px; }
 .wal-row .wal-name { font-size: 14px; }
 .wal-row .wal-txt .wal-val { font-size: 19px; }
+.wal-row.off { cursor: default; }
+.wal-row.off .wal-name { color: var(--muted); }
 .wal-row.small { padding: 12px 16px; }
 .wal-row.small .wal-name { font-size: 12.5px; }
 .wal-move { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1809,9 +1808,6 @@ div[data-more] { border-top: 1px solid var(--border); }
           </div>
         </div>
 
-        <!-- Isi tiap dompet, hanya tampil kalau fitur Dompet dinyalakan di Pengaturan -->
-        <div class="wal-strip" id="home-wallets" hidden></div>
-
         <div class="quick-grid">
           <div class="quick-btn" onclick="openModal()">
             <div class="qb-icon"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></div>
@@ -1985,13 +1981,18 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="screen" id="screen-wallet">
       <div class="page">
         <div class="page-title">Dompet</div>
-        <div class="wal-total">Nyalakan dompet yang ingin dijumlahkan di saldo Beranda.</div>
+        <div class="wal-total">Dompet yang dimatikan disembunyikan, termasuk uang dan transaksinya. Datanya tetap tersimpan.</div>
         <div class="wal-list" id="wallet-list"></div>
         <div class="wal-hint" id="wallet-hint" hidden>Tambah dompet lain, misalnya ATM atau e-wallet.</div>
         <div class="wal-actions">
           <button class="add-item-btn" onclick="openWalletEdit('')"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Tambah Dompet</button>
           <button class="add-item-btn" id="wallet-move-btn" onclick="openMove('')" hidden><svg class="ico" aria-hidden="true"><use href="#i-repeat"/></svg>Pindah Uang</button>
           <button class="add-item-btn" id="wallet-movetx-btn" onclick="openMoveTx()" hidden><svg class="ico" aria-hidden="true"><use href="#i-clipboard-list"/></svg>Pindah Transaksi</button>
+        </div>
+        <div class="sec" id="wallet-off-sec" hidden>
+          <div class="sec-hd"><span class="sec-title">Dimatikan</span></div>
+          <div class="wal-list" id="wallet-off"></div>
+          <div class="wal-hint" id="wallet-off-note">Untuk memindah uang atau transaksi, nyalakan dulu kedua dompetnya.</div>
         </div>
         <div class="sec" id="wallet-moves-sec" hidden>
           <div class="sec-hd"><span class="sec-title">Riwayat Pindah Uang</span></div>
@@ -2018,6 +2019,7 @@ div[data-more] { border-top: 1px solid var(--border); }
             <span class="s-arrow"><svg class="ico" aria-hidden="true"><use href="#i-chevron-right"/></svg></span>
           </div>
 
+          <div class="wal-hint" id="export-wallets" hidden></div>
         </div>
         <div class="settings-section">
           <div class="settings-head" style="color:var(--red);"><svg class="ico" aria-hidden="true"><use href="#i-triangle-alert"/></svg> Do Not</div>

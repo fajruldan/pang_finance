@@ -139,7 +139,7 @@ final class History extends Screen {
     /** Tampilan Kalender: tekan nama bulan, daftar bulan muncul dari bawah. */
     private void months() {
         String hi = Fmt.today().substring(0, 7), lo = Fmt.ymPlus(hi, -11);
-        for (Tx x : Store.txs) { String m = x.date.substring(0, 7); if (m.compareTo(lo) < 0) lo = m; if (m.compareTo(hi) > 0) hi = m; }
+        for (Tx x : Dompet.txs()) { String m = x.date.substring(0, 7); if (m.compareTo(lo) < 0) lo = m; if (m.compareTo(hi) > 0) hi = m; }
         if (ym.compareTo(hi) > 0) hi = ym;
         if (ym.compareTo(lo) < 0) lo = ym;
         final ArrayList<String> l = new ArrayList<>();
@@ -194,7 +194,7 @@ final class History extends Screen {
         long in = 0, out = 0;
         int cnt = 0;
         Day d = null;
-        for (Tx t : Store.txs) {
+        for (Tx t : Dompet.txs()) {
             if (kind == 1 && !t.income || kind == 2 && t.income || kind == 3 && t.synced) continue;
             if (kind != 3 && ym.length() > 0 && !t.date.startsWith(ym)) continue;       // yang belum terkirim tampil dari bulan mana pun
             if (!cal && kind != 3 && day.length() > 0 && !t.date.equals(day)) continue;
@@ -224,8 +224,8 @@ final class History extends Screen {
 
     /** Tombol saring per dompet: yang sedang dipilih (sel) atau sisanya. */
     private void wallets(boolean sel) {
-        if (!Dompet.on()) return;
-        for (final String[] w : Dompet.list()) {
+        if (!Dompet.on() || Dompet.actives().size() < 2) return;
+        for (final String[] w : Dompet.choices()) {
             final boolean me = w[0].equals(wallet);
             if (me == sel) Ui.add(chips, Ui.chip(a, w[1] + " " + w[2], me, () -> { wallet = me ? "" : w[0]; rebuild(); list.setSelection(0); }), Ui.W, Ui.W, 0, chips.getChildCount() == 0 ? 0 : 8, 0, 0, 0);
         }

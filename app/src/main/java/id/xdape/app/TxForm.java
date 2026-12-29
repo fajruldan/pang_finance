@@ -76,7 +76,7 @@ final class TxForm {
         s.body.addView(chips);
         extra = Ui.col(a);
         s.body.addView(extra);
-        if (Dompet.on()) { Form.label(s.body, income ? "Masuk ke dompet" : "Pakai dompet"); walletLabel = (TextView) s.body.getChildAt(s.body.getChildCount() - 1); Dompet.chips(s.body, wallet, w -> wallet = w); }
+        if (Dompet.on() && Dompet.choices(wallet).size() > 1) { Form.label(s.body, income ? "Masuk ke dompet" : "Pakai dompet"); walletLabel = (TextView) s.body.getChildAt(s.body.getChildCount() - 1); Dompet.chips(s.body, wallet, w -> wallet = w); }
         Form.label(s.body, "Tanggal");
         days = Ui.row(a);
         s.body.addView(days);

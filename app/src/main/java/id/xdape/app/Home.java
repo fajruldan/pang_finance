@@ -66,7 +66,6 @@ final class Home extends Screen.Page {
 
         Hero.alerts(a, body);                           // peringatan budget selalu paling atas, seperti di situs
         Ui.add(body, Hero.build(a, this::refresh), 14);
-        if (Dompet.on()) Dompet.strip(a, body);
         quick();
 
         LinearLayout c = card(14);
@@ -94,7 +93,7 @@ final class Home extends Screen.Page {
         r.addView(all);
         Ui.add(body, r, 14);
         final List<Tx> recent = Hero.txs();             // ikut periode di kartu saldo, seperti di situs
-        if (Store.txs.isEmpty()) {
+        if (Dompet.txs().isEmpty()) {
             LinearLayout e = card(2);
             e.addView(Ui.empty(a, "wallet", "Belum ada catatan", "Tekan tombol + di bawah untuk mencatat transaksi pertama."));
         } else if (recent.isEmpty()) {

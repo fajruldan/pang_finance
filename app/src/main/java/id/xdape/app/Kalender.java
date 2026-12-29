@@ -45,7 +45,7 @@ final class Kalender extends View {
     /** Bulan ini, atau bulan yang lebih depan kalau di sana sudah ada transaksi. */
     static String last() {
         String m = Fmt.today().substring(0, 7);
-        for (Tx x : Store.txs) if (x.date.compareTo(m + "-99") > 0) m = x.date.substring(0, 7);
+        for (Tx x : Dompet.txs()) if (x.date.compareTo(m + "-99") > 0) m = x.date.substring(0, 7);
         return m;
     }
     private boolean stuck(float dx) { return dx < 0 && max.length() > 0 && ym.compareTo(max) >= 0; }

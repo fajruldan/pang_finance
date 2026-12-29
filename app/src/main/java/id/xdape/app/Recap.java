@@ -31,7 +31,7 @@ final class Recap extends Screen.Page {
     private static List<Integer> years() {
         int now = Fmt.year(Fmt.today());
         ArrayList<Integer> l = new ArrayList<>();
-        for (Tx x : Store.txs) { int y = Fmt.year(x.date); if (y <= now && !l.contains(y)) l.add(y); }
+        for (Tx x : Dompet.txs()) { int y = Fmt.year(x.date); if (y <= now && !l.contains(y)) l.add(y); }
         Collections.sort(l, Collections.reverseOrder());
         return l;
     }
@@ -45,7 +45,7 @@ final class Recap extends Screen.Page {
     /** Tekan nama periode: daftar bulan, tahun, atau minggu muncul dari bawah, mundur sampai catatan pertama. */
     private void pick() {
         String t = Fmt.today(), old = t;
-        for (Tx x : Store.txs) if (x.date.compareTo(old) < 0) old = x.date;
+        for (Tx x : Dompet.txs()) if (x.date.compareTo(old) < 0) old = x.date;
         final ArrayList<Integer> l = new ArrayList<>();
         final int now = Fmt.year(t);
         List<Integer> ys = years();

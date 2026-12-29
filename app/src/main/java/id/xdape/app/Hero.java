@@ -58,7 +58,7 @@ final class Hero {
         if (period == 0) return Store.range(Fmt.plus(t, -6), t);
         if (period == 1) return Store.range(ym + "-01", t);
         if (period == 2) { String m = Fmt.ymPlus(ym, -1); return Store.range(m + "-01", Fmt.ymLast(m)); }
-        return Store.txs;
+        return Dompet.txs();
     }
 
     /** changed dipanggil setelah periode atau tombol mata ditekan. */
@@ -95,21 +95,16 @@ final class Hero {
         v.setTypeface(semi ? f6 : f5);
         return v;
     }
-    /** Batas tanggal saldo yang sedang ditampilkan; null = sampai sekarang. */
-    static String until() { return period == 2 ? Fmt.ymLast(Fmt.ymPlus(Fmt.today().substring(0, 7), -1)) : null; }
     private View make() {
         final boolean hide = Store.flag("hide");
         // Dompet menyala: kartu ini hanya menjumlahkan dompet yang diaktifkan.
         final List<String> act = Dompet.on() ? Dompet.actives() : null;
-        List<Tx> mine = txs();
-        if (act != null) { mine = new java.util.ArrayList<>(); for (Tx x : txs()) if (act.contains(Dompet.of(x))) mine.add(x); }
-        long[] v = Store.sum(mine);
+        long[] v = Store.sum(txs());
         // Saldo = uang yang benar-benar tersisa, termasuk sisa sebelum periode ini; "Bln Lalu" = sisa pada akhir bulan lalu.
         // Periode hanya memilih pemasukan dan pengeluarannya. Hitungannya sama dengan renderBalance() di situs.
         String now = Fmt.today(), ym = now.substring(0, 7), from = period == 0 ? Fmt.plus(now, -6) : (period == 2 ? Fmt.ymPlus(ym, -1) : ym) + "-01";
         long bal = 0, carry = 0, moved = 0;
-        for (Tx x : Store.txs) {
-            if (act != null && !act.contains(Dompet.of(x))) continue;
+        for (Tx x : Dompet.txs()) {
             long k = x.income ? x.amount : -x.amount;
             if (period != 2 || x.date.compareTo(ym + "-01") < 0) bal += k;
             if (period != 3 && x.date.compareTo(from) < 0) carry += k;
@@ -124,7 +119,7 @@ final class Hero {
         Ui.pad(c, 18, 10, 10, 16);
 
         LinearLayout top = Ui.row(a);
-        Ui.grow(top, act == null ? t("Total saldo", 13, muted, false) : Ui.one(t(act.size() == 1 ? "Saldo " + Dompet.name(act.get(0)) : "Total " + act.size() + " dompet", 13, muted, false)), 0);
+        Ui.grow(top, t("Total saldo", 13, muted, false), 0);
         LinearLayout per = Ui.row(a);
         per.setBackground(Ui.tapLine(0, 100, border2));
         Ui.pad(per, 12, 0, 8, 0);
