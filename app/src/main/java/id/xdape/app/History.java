@@ -41,51 +41,58 @@ final class History extends Screen {
     @Override View build() {
         LinearLayout p = Ui.col(a);
         top = Ui.col(a);
-        Ui.pad(top, 18, 10, 18, 6);
+        Ui.pad(top, 20, 12, 20, 6);
         cal = Store.flag("kalender");
         LinearLayout sw = Ui.row(a);
-        sw.setBackground(Ui.box(Ui.raised, 15));
+        sw.setBackground(Ui.box(Ui.raised, 24));
         Ui.pad(sw, 3, 3, 3, 3);
         String[] nm = {"Daftar", "Kalender"};
         for (int i = 0; i < 2; i++) {
             final boolean k = i == 1;
-            mode[i] = Ui.center(Ui.fit(a, nm[i], 13, Ui.sub, 7));
-            Ui.pad(mode[i], 12, 0, 12, 0);
+            mode[i] = Ui.center(Ui.fit(a, nm[i], 15, Ui.text, 7));
+            Ui.pad(mode[i], 15, 0, 15, 0);
             Ui.press(mode[i], () -> { Store.setFlag("kalender", k); day = ""; rebuild(); list.setSelection(0); });
-            Ui.add(sw, mode[i], Ui.W, 36, 0, 0, 0, 0, 0);
+            Ui.add(sw, mode[i], Ui.W, 42, 0, 0, 0, 0, 0);
         }
         LinearLayout h = header("Riwayat", sw);
         top.addView(h);
         LinearLayout m = Ui.row(a);
-        m.setBackground(Ui.box(Ui.surface, 17));
+        m.setBackground(Ui.box(Ui.surface, 24));
         prev = Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> step(-1));
         Ui.add(m, prev, 48, 48, 0, 0, 0, 0, 0);
-        month = Ui.center(Ui.text(a, "", 15.5f, Ui.text, 7));
-        month.setMinHeight(Ui.dp(48));
-        Ui.press(month, this::pick);
-        Ui.grow(m, month, 0);
+        month = Ui.fit(a, "", 17, Ui.text, 7);
+        LinearLayout mid = Ui.row(a);
+        mid.setGravity(Gravity.CENTER);
+        mid.setMinimumHeight(Ui.dp(48));
+        android.widget.ImageView cl = new android.widget.ImageView(a);
+        cl.setImageDrawable(new Icon("m-riwayat", Ui.link, Ui.dp(19), 2.3f));
+        Ui.add(mid, cl, 19, 19, 0, 0, 0, 7, 0);
+        mid.addView(month);
+        mid.setContentDescription("Pilih tanggal atau bulan");
+        Ui.press(mid, this::pick);
+        Ui.grow(m, mid, 0);
         next = Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> step(1));
         Ui.add(m, next, 48, 48, 0, 0, 0, 0, 0);
-        Ui.add(top, m, 8);
+        Ui.add(top, m, 10);
         FrameLayout f = find = new FrameLayout(a);
         search = Form.input(a, "Cari catatan atau kategori", InputType.TYPE_CLASS_TEXT, 60);
-        Ui.size(search, 15);
+        search.setBackground(Ui.box(Ui.surface, 24));
         search.setMinHeight(Ui.dp(48));
-        Ui.pad(search, 46, 0, 14, 0);
+        Ui.pad(search, 48, 0, 16, 0);
         search.setText(query);
         Form.watch(search, () -> { query = search.getText().toString().trim(); rebuild(); });
         f.addView(search, Ui.fl(Ui.M, Ui.W, 0));
-        f.addView(Ui.icon(a, "search", Ui.muted, 19), Ui.fl(48, 48, Gravity.START | Gravity.CENTER_VERTICAL));
-        Ui.add(top, f, 8);
+        f.addView(Ui.icon(a, "search", Ui.muted, 21), Ui.fl(48, 48, Gravity.START | Gravity.CENTER_VERTICAL));
+        Ui.add(top, f, 10);
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         chips = Ui.row(a);
         hs.addView(chips);
         Ui.add(top, hs, 10);
         LinearLayout sr = Ui.row(a);
-        sum = Ui.one(Ui.text(a, "", 13.5f, Ui.sub, 5));
-        sumIn = Ui.one(Ui.text(a, "", 13.5f, Ui.green, 7));
-        sumOut = Ui.fit(a, "", 13.5f, Ui.red, 7);
+        sum = Ui.one(Ui.text(a, "", 15, Ui.sub, 7));
+        sumIn = Ui.one(Ui.text(a, "", 15, Ui.green, 7));
+        sumOut = Ui.fit(a, "", 15, Ui.red, 7);
         sr.addView(sum);
         Ui.add(sr, sumIn, Ui.W, Ui.W, 0, 12, 0, 0, 0);
         Ui.grow(sr, sumOut, 12);
@@ -97,7 +104,7 @@ final class History extends Screen {
         list.setSelector(Ui.none());
         list.setClipToPadding(false);
         list.setVerticalScrollBarEnabled(false);
-        Ui.pad(list, 12, 0, 12, 116);
+        Ui.pad(list, 20, 0, 20, 116);
         list.setAdapter(ad);
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             private int first, y;
@@ -171,14 +178,14 @@ final class History extends Screen {
         if (!search.getText().toString().trim().equals(query)) search.setText(query);
         rebuild();
     }
-    @Override void room(int bottom) { if (list != null) list.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(104) + bottom); }
+    @Override void room(int bottom) { if (list != null) list.setPadding(Ui.dp(20), 0, Ui.dp(20), Ui.dp(104) + bottom); }
     @Override void sync() { ad.notifyDataSetChanged(); }
 
     private void rebuild() {
         cal = Store.flag("kalender");
         if (cal && ym.length() == 0) ym = Fmt.today().substring(0, 7);
         if (cal && kind == 3) kind = 0;
-        for (int i = 0; i < 2; i++) { boolean on = cal == (i == 1); mode[i].setBackground(on ? Ui.box(Ui.NOTE, 12) : Ui.none()); mode[i].setTextColor(on ? Ui.INK : Ui.sub); }
+        for (int i = 0; i < 2; i++) { boolean on = cal == (i == 1); mode[i].setBackground(on ? Ui.box(Ui.NOTE, 21) : Ui.none()); mode[i].setTextColor(on ? Ui.INK : Ui.text); }
         find.setVisibility(cal ? View.GONE : View.VISIBLE);
         month.setText(ym.length() == 0 ? "Semua waktu" : day.length() > 0 && !cal ? Fmt.HARI[Fmt.dow(day)] + ", " + Fmt.tgl(day) : Fmt.ymLabel(ym));
         next.setAlpha(end() ? .25f : 1f);
@@ -214,6 +221,7 @@ final class History extends Screen {
             if (cal && day.length() > 0 && !t.date.equals(day)) continue;
             if (d == null || !d.date.equals(t.date)) { d = new Day(t.date); rows.add(d); }
             d.net += t.signed();
+            if (t.income) d.in += t.amount; else d.out += t.amount;
             rows.add(t);
         }
         if (cal && rows.size() == 1) rows.add(day.length() > 0 ? "Tidak ada transaksi pada " + Fmt.tgl(day) : "Belum ada transaksi di " + Fmt.ymLabel(ym));
@@ -225,7 +233,7 @@ final class History extends Screen {
         if (none != null) { holder.removeView(none); none = null; }
         if (cnt == 0 && !cal) {
             none = q.length() > 0 ? Ui.empty(a, "search", "Tidak ditemukan", "Coba kata lain, atau tekan nama bulan lalu pilih Semua waktu.")
-                    : Ui.empty(a, "clipboard-list", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan " + (day.length() > 0 ? "pada " + Fmt.tgl(day) : "di " + Fmt.ymLabel(ym)) + ".");
+                    : Ui.empty(a, "m-riwayat", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan " + (day.length() > 0 ? "pada " + Fmt.tgl(day) : "di " + Fmt.ymLabel(ym)) + ".");
             holder.addView(none, Ui.fl(Ui.M, Ui.W, Gravity.TOP));
         }
     }
@@ -239,7 +247,7 @@ final class History extends Screen {
         }
     }
 
-    private static final class Day { final String date; long net; Day(String d) { date = d; } }
+    private static final class Day { final String date; long net, in, out; Day(String d) { date = d; } }
 
     private static final class Month { final long[] in = new long[32], out = new long[32]; }
 
@@ -258,8 +266,7 @@ final class History extends Screen {
                 if (k == null) {
                     k = new Kalender(a, true, d -> { day = d.equals(day) ? "" : d; rebuild(); });
                     k.swipe = History.this::step;
-                    k.setBackground(Ui.box(Ui.surface, 22));
-                    Ui.pad(k, 8, 10, 8, 8);
+                    Ui.pad(k, 0, 8, 0, 4);
                 }
                 k.max = Kalender.last();
                 k.min = Kalender.low();
@@ -267,7 +274,7 @@ final class History extends Screen {
                 return k;
             }
             if (o instanceof String) {
-                TextView t = v == null ? Ui.center(Ui.text(a, "", 14, Ui.muted, 5)) : (TextView) v;
+                TextView t = v == null ? Ui.center(Ui.text(a, "", 16, Ui.muted, 5)) : (TextView) v;
                 Ui.pad(t, 20, 30, 20, 30);
                 t.setText((String) o);
                 return t;
@@ -277,22 +284,20 @@ final class History extends Screen {
                 LinearLayout l = (LinearLayout) v;
                 if (l == null) {
                     l = Ui.row(a);
-                    Ui.pad(l, 10, 18, 12, 8);
-                    Ui.grow(l, Ui.text(a, "", 13.5f, Ui.sub, 7), 0);
-                    l.addView(Ui.text(a, "", 13, Ui.muted, 5));
+                    l.setMinimumHeight(Ui.dp(40));
+                    Ui.pad(l, 0, 8, 0, 2);
+                    Ui.grow(l, Ui.fit(a, "", 16, Ui.text, 8), 0);
+                    l.addView(Ui.text(a, "", 14, Ui.green, 7));
+                    Ui.add(l, Ui.text(a, "", 14, Ui.red, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
                 }
+                boolean hide = Store.flag("hide");
                 ((TextView) l.getChildAt(0)).setText(Fmt.hari(d.date));
-                ((TextView) l.getChildAt(1)).setTextColor(d.net >= 0 ? Ui.green : Ui.red);
-                ((TextView) l.getChildAt(1)).setText(Store.flag("hide") ? "" : (d.net >= 0 ? "+" : "-") + Fmt.num(d.net));
+                ((TextView) l.getChildAt(1)).setText(hide || d.in == 0 ? "" : "+" + Fmt.num(d.in));
+                ((TextView) l.getChildAt(2)).setText(hide || d.out == 0 ? "" : "-" + Fmt.num(d.out));
                 return l;
             }
             TxRow r = (TxRow) v;
             if (r == null) r = new TxRow(a);
-            boolean up = i == 0 || rows.get(i - 1) instanceof Day, dn = i + 1 >= rows.size() || !(rows.get(i + 1) instanceof Tx);
-            float a1 = Ui.dp(up ? 20 : 0), b1 = Ui.dp(dn ? 20 : 0);
-            android.graphics.drawable.GradientDrawable g = Ui.box(Ui.surface, 0);
-            g.setCornerRadii(new float[]{a1, a1, a1, a1, b1, b1, b1, b1});
-            r.setBackground(g);
             r.bind((Tx) o, false);
             return r;
         }

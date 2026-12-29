@@ -28,15 +28,19 @@ final class Tarik extends ScrollView {
         setOverScrollMode(OVER_SCROLL_NEVER);           // efek melar bawaan bertabrakan dengan tarikan
         tip = Ui.row(a);
         tip.setGravity(Gravity.CENTER);
-        icon = Ui.icon(a, "refresh-cw", Ui.green, 20);
+        icon = Ui.icon(a, "refresh-cw", Ui.link, 20);
         Ui.add(tip, icon, 22, 22, 0, 0, 0, 10, 0);
-        text = Ui.text(a, "", 13.5f, Ui.sub, 7);
+        text = Ui.text(a, "", 14, Ui.text, 7);
         tip.addView(text);
         tip.setAlpha(0);
     }
+    private int over;                                   // tinggi bilah status di atas petunjuk (px)
+    void inset(int top) { over = top; tip.setPadding(0, top, 0, 0); tip.getLayoutParams().height = Ui.dp(GAP) + top; tip.requestLayout(); }
+    private int gap() { return Ui.dp(GAP) + over / 2; }
     /** Petunjuk ada di belakang isi, terlihat saat isinya turun. */
     View wrap() {
         FrameLayout f = new FrameLayout(getContext());
+        f.setBackgroundColor(Ui.tema.hero);
         f.addView(tip, Ui.fl(Ui.M, GAP, Gravity.TOP));
         f.addView(this, Ui.fl(Ui.M, Ui.M, 0));
         return f;
@@ -68,9 +72,9 @@ final class Tarik extends ScrollView {
         if (!pull) return super.onTouchEvent(e);
         int act = e.getActionMasked();
         if (act == MotionEvent.ACTION_MOVE) {
-            float d = Math.max(0, e.getY() - y0), far = Ui.dp(150);
+            float d = Math.max(0, e.getY() - y0), far = Ui.dp(150) + over;
             move(far * d / (d + far));                  // makin jauh makin berat
-            boolean now = offset >= Ui.dp(GAP);
+            boolean now = offset >= gap();
             if (now && !ready) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             ready = now;
             text.setText(ready ? "Lepas untuk memperbarui" : "Tarik untuk memperbarui");
@@ -87,8 +91,8 @@ final class Tarik extends ScrollView {
         offset = y;
         View body = getChildAt(0);
         if (body != null) body.setTranslationY(y);
-        tip.setAlpha(Math.min(1, y / Ui.dp(GAP)));
-        tip.setTranslationY((y - Ui.dp(GAP)) / 2);
+        tip.setAlpha(Math.min(1, y / gap()));
+        tip.setTranslationY((y - gap()) / 2);
     }
     private void glide(float to) {
         if (slide != null) slide.cancel();
@@ -100,7 +104,7 @@ final class Tarik extends ScrollView {
     private void start() {
         busy = true;
         text.setText("Memperbarui...");
-        glide(Ui.dp(GAP));
+        glide(gap());
         spin = ValueAnimator.ofFloat(0, 360);
         spin.setDuration(800);
         spin.setInterpolator(x -> x);

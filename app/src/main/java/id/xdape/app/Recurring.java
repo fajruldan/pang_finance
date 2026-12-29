@@ -32,11 +32,11 @@ final class Recurring extends Screen.Page {
             LinearLayout c = Ui.row(a), t = Ui.col(a);
             c.setBackground(Ui.tap(Ui.surface, 20));
             Ui.pad(c, 14, 14, 14, 14);
-            Ui.add(c, Ui.emoji(a, r.optString("icon", "💸"), Cats.color(r.optString("cat")), 46), 46, 46, 0, 0, 0, 13, 0);
+            Ui.add(c, Cats.badge(a, r.optString("cat"), 46), 46, 46, 0, 0, 0, 13, 0);
             t.addView(Ui.one(Ui.text(a, r.optString("desc"), 15.5f, Ui.text, 7)));
             Ui.add(t, Ui.fit(a, (in ? "+" : "-") + Fmt.rp(r.optLong("amount")), 14.5f, in ? Ui.green : Ui.red, 7), 5);
             String last = r.isNull("lastRun") ? "" : r.optString("lastRun");
-            Ui.add(t, Ui.one(Ui.text(a, when(r) + (Fmt.valid(last) ? " · terakhir " + Fmt.day(last) + " " + Fmt.BLN[Fmt.month(last)] : ""), 12.5f, Ui.muted, 5)), 5);
+            Ui.add(t, Ui.one(Ui.text(a, when(r) + (Fmt.valid(last) ? " · terakhir " + Fmt.day(last) + " " + Fmt.BLN[Fmt.month(last)] : ""), 13.5f, Ui.muted, 5)), 5);
             t.setAlpha(on ? 1 : .5f);
             Ui.grow(c, t, 0);
             final Charts.Toggle g = new Charts.Toggle(a, on);
@@ -46,7 +46,7 @@ final class Recurring extends Screen.Page {
             Ui.press(c, () -> edit(r));
             Ui.add(body, c, i == 0 ? 8 : 8);
         }
-        Ui.add(body, Ui.center(Ui.lines(Ui.text(a, "Dicatat otomatis saat aplikasi dibuka pada harinya.", 13, Ui.muted, 5))), 18);
+        Ui.add(body, Ui.center(Ui.lines(Ui.text(a, "Dicatat otomatis saat aplikasi dibuka pada harinya.", 14, Ui.muted, 5))), 18);
     }
 
     private void edit(final JSONObject r) {

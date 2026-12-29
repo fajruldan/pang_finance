@@ -93,6 +93,7 @@ final class Dompet extends Screen.Page {
         for (String[] w : choices()) b.append(b.length() == 0 ? "" : ", ").append(w[2]);
         return "Hanya dompet yang aktif: " + b + ".";
     }
+    static String id(String wallet) { return real(wallet); }
     static String of(Tx t) { return real(t.wallet); }
     static String name(String id) { JSONObject o = find(real(id)); return o == null ? "Dompet utama" : o.optString("name"); }
     static String emoji(String id) { JSONObject o = find(real(id)); return o == null ? "👛" : o.optString("emoji", "👛"); }
@@ -153,17 +154,17 @@ final class Dompet extends Screen.Page {
         final boolean hide = Store.flag("hide");
         HashMap<String, Long> b = balances(null);
         final List<String> act = actives();
-        Ui.add(body, Ui.lines(Ui.text(a, "Transaksi otomatis masuk ke " + name(MAIN) + ", kecuali dipilih dompet lain saat mencatat. Dompet yang dimatikan disembunyikan, datanya tetap tersimpan.", 13.5f, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 4, 0, 4);
+        Ui.add(body, Ui.lines(Ui.text(a, "Transaksi otomatis masuk ke " + name(MAIN) + ", kecuali dipilih dompet lain saat mencatat. Dompet yang dimatikan disembunyikan, datanya tetap tersimpan.", 15, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 4, 0, 4);
         for (final String[] w : choices()) {
             LinearLayout c = Ui.row(a), t = Ui.col(a);
             c.setBackground(Ui.tap(Ui.surface, 20));
             Ui.pad(c, 14, 13, 6, 13);
-            Ui.add(c, Ui.emoji(a, w[1], Ui.green, 46), 46, 46, 0, 0, 0, 13, 0);
+            Ui.add(c, Ui.emoji(a, w[1], Ui.NOTE, 46), 46, 46, 0, 0, 0, 13, 0);
             t.addView(Ui.one(Ui.text(a, w[2], 14, Ui.sub, 7)));
             long n = b.get(w[0]);
             Ui.add(t, Ui.fit(a, hide ? "Rp ••••" : Fmt.signed(n), 18, n < 0 && !hide ? Ui.red : Ui.text, 8), 6);
             Ui.grow(c, t, 0);
-            if (w[0].equals(MAIN)) Ui.add(c, Ui.text(a, "Selalu aktif", 12.5f, Ui.muted, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
+            if (w[0].equals(MAIN)) Ui.add(c, Ui.text(a, "Selalu aktif", 13.5f, Ui.muted, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
             else Ui.add(c, toggle(w, true), 50, 30, 0, 8, 0, 0, 0);
             Ui.add(c, Ui.iconBtn(a, "pencil", Ui.muted, "Ubah " + w[2], () -> { JSONObject o = find(w[0]); edit(o == null ? main() : o); }), 42, 46, 0, 2, 0, 0, 0);
             Ui.press(c, () -> { History.walletOnly(w[0]); a.showTab(1); });
@@ -171,7 +172,7 @@ final class Dompet extends Screen.Page {
         }
         final boolean two = act.size() > 1;
         if (count() < 2) {
-            Ui.add(body, Ui.lines(Ui.text(a, "Tambah dompet lain dengan tombol + di atas, misalnya ATM atau e-wallet.", 13.5f, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 14, 4, 0);
+            Ui.add(body, Ui.lines(Ui.text(a, "Tambah dompet lain dengan tombol + di atas, misalnya ATM atau e-wallet.", 15, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 14, 4, 0);
         } else if (two) {
             LinearLayout r = Ui.row(a);
             Ui.grow(r, Ui.btn(a, "Pindah uang", true, () -> move(null)), 0);
@@ -189,7 +190,7 @@ final class Dompet extends Screen.Page {
                 Ui.add(c, toggle(w, false), 50, 30, 0, 8, 0, 0, 0);
                 Ui.add(body, c, 8);
             }
-            if (!two) Ui.add(body, Ui.lines(Ui.text(a, "Untuk memindah uang atau transaksi, nyalakan dulu dompet tujuannya.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
+            if (!two) Ui.add(body, Ui.lines(Ui.text(a, "Untuk memindah uang atau transaksi, nyalakan dulu dompet tujuannya.", 14, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
         }
         int shown = 0;
         for (final Tx m : Store.moves) {
@@ -201,7 +202,7 @@ final class Dompet extends Screen.Page {
             c.setBackground(Ui.tap(Ui.surface, 18));
             Ui.pad(c, 14, 12, 14, 12);
             t.addView(Ui.one(Ui.text(a, label(m.wallet) + " → " + label(m.to), 14.5f, Ui.text, 7)));
-            Ui.add(t, Ui.text(a, Fmt.tgl(m.date) + (m.time.length() > 0 ? " · " + m.time : ""), 12.5f, Ui.muted, 5), 5);
+            Ui.add(t, Ui.text(a, Fmt.tgl(m.date) + (m.time.length() > 0 ? " · " + m.time : ""), 13.5f, Ui.muted, 5), 5);
             Ui.grow(c, t, 0);
             Ui.add(c, Ui.text(a, hide ? "••••" : Fmt.num(m.amount), 14.5f, Ui.text, 7), Ui.W, Ui.W, 0, 10, 0, 0, 0);
             Ui.press(c, () -> move(m));
@@ -235,16 +236,16 @@ final class Dompet extends Screen.Page {
         Ui.add(r, l, 76, Ui.W, 0, 0, 0, 0, 0);
         Ui.grow(r, n, 10);
         s.body.addView(r);
-        Ui.add(s.body, Ui.lines(Ui.text(a, "Emoji diketik lewat keyboard HP, bebas pilih yang mana saja.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
+        Ui.add(s.body, Ui.lines(Ui.text(a, "Emoji diketik lewat keyboard HP, bebas pilih yang mana saja.", 14, Ui.muted, 5)), Ui.M, Ui.W, 0, 2, 8, 0, 0);
         final long free = Math.max(0, balances(null).get(MAIN));
         final boolean isMain = o != null && o.optString("id").equals(MAIN);
         LinearLayout money = Ui.col(a);
         if (!isMain) s.body.addView(money);                                    // isi dompet utama hanya dari transaksi, tidak bisa ditambah di sini
-        else Ui.add(s.body, Ui.lines(Ui.text(a, "Isinya dihitung otomatis dari seluruh transaksi, jadi tidak perlu ditambah.", 13.5f, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 14, 0, 0);
+        else Ui.add(s.body, Ui.lines(Ui.text(a, "Isinya dihitung otomatis dari seluruh transaksi, jadi tidak perlu ditambah.", 15, Ui.sub, 5)), Ui.M, Ui.W, 0, 2, 14, 0, 0);
         final EditText amt = Form.money(money, o == null ? "Uang di dompet ini sekarang (boleh kosong)" : "Tambah uang ke dompet ini (boleh kosong)", 0);
         final boolean[] fromMain = {false};              // asal uangnya: uang baru (dicatat sebagai pemasukan) atau dipindah dari dompet utama
         final LinearLayout src = Ui.row(a);
-        final TextView note = Ui.lines(Ui.text(a, "", 13, Ui.muted, 5));
+        final TextView note = Ui.lines(Ui.text(a, "", 14, Ui.muted, 5));
         Ui.add(money, src, 10);
         Ui.add(money, note, Ui.M, Ui.W, 0, 2, 8, 0, 0);
         source(src, note, fromMain);
@@ -350,7 +351,7 @@ final class Dompet extends Screen.Page {
         private final java.util.HashSet<String> sel = new java.util.HashSet<>();
         private final ArrayList<Tx> found = new ArrayList<>();
         private final LinearLayout two = Ui.col(a), rows = Ui.col(a);
-        private final TextView all = Ui.text(a, "", 13.5f, Ui.green, 7), info = Ui.text(a, "", 13.5f, Ui.sub, 7), after = Ui.center(Ui.lines(Ui.text(a, "", 13, Ui.sub, 5))), go;
+        private final TextView all = Ui.text(a, "", 14, Ui.link, 7), info = Ui.text(a, "", 15, Ui.sub, 7), after = Ui.center(Ui.lines(Ui.text(a, "", 14, Ui.sub, 5))), go;
         private final EditText q = Form.input(a, "Cari catatan atau kategori", android.text.InputType.TYPE_CLASS_TEXT, 60);
         private int max = 40;
 
@@ -415,7 +416,8 @@ final class Dompet extends Screen.Page {
             sum();
         }
         private void mark(LinearLayout r, android.widget.ImageView c, boolean on) {
-            r.setBackground(Ui.tap(on ? Ui.greenBg : Ui.surface, 18));
+            r.setBackground(Ui.tap(on ? Ui.raised : Ui.surface, 20));
+            Ui.pad(r, 12, 0, 12, 0);
             c.setBackground(on ? Ui.box(Ui.NOTE, 8) : Ui.box(Ui.raised, 8, Ui.muted));
             c.setImageDrawable(new Icon("check", on ? Ui.INK : 0, Ui.dp(16), 3f));
             c.setContentDescription(on ? "Dipilih" : "Belum dipilih");

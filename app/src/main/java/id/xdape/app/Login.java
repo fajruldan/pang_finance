@@ -32,8 +32,8 @@ final class Login {
         Ui.pad(box, 26, 32, 26, 40);
         ImageView logo = new ImageView(a);
         logo.setImageResource(R.drawable.logo);
-        // garis logo hitam: di mode gelap diberi alas uang supaya tetap terlihat
-        logo.setBackground(Ui.box(Ui.dark ? Ui.NOTE_IN : Ui.greenBg, 30));
+        // garis logo hitam: alasnya selalu terang supaya tetap terlihat
+        logo.setBackground(Ui.box(new Tema.Set(Tema.warna, false).hero, 34));
         Ui.pad(logo, 12, 12, 12, 12);
         ((LinearLayout.LayoutParams) Ui.add(box, logo, 104, 104, 0, 0, 0, 0, 22).getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
         Ui.add(box, Ui.center(Ui.text(a, "x-dape", 34, Ui.text, 8)), 0);
@@ -44,7 +44,7 @@ final class Login {
         pass = Form.password(box, "Masukkan password", 12);
         pass.setImeOptions(EditorInfo.IME_ACTION_GO);
         pass.setOnEditorActionListener((v, id, e) -> { go(); return true; });
-        err = Ui.text(a, why == null ? "" : why, 13.5f, Ui.red, 7);
+        err = Ui.text(a, why == null ? "" : why, 15, Ui.red, 7);
         err.setMinHeight(Ui.dp(18));
         Ui.center(err);
         Ui.add(box, err, Ui.M, Ui.W, 0, 2, 12, 0, 10);

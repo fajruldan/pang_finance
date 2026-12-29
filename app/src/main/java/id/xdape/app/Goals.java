@@ -36,9 +36,9 @@ final class Goals extends Screen.Page {
             int pct = (int) Math.min(100, Math.round(cur * 100.0 / tar));
             boolean ok = cur >= tar;
             LinearLayout c = card(i == 0 ? 8 : 10), h = Ui.row(a), t = Ui.col(a);
-            Ui.add(h, Ui.emoji(a, g.optString("icon", "💰"), Ui.green, 48), 48, 48, 0, 0, 0, 13, 0);
+            Ui.add(h, Ui.emoji(a, g.optString("icon", "💰"), Ui.NOTE, 48), 48, 48, 0, 0, 0, 13, 0);
             t.addView(Ui.one(Ui.text(a, g.optString("name"), 16.5f, Ui.text, 8)));
-            Ui.add(t, Ui.fit(a, ok ? "Target tercapai" : due(g), 13, ok ? Ui.green : Ui.muted, 5), 6);
+            Ui.add(t, Ui.fit(a, ok ? "Target tercapai" : due(g), 14, ok ? Ui.green : Ui.muted, 5), 6);
             Ui.grow(h, t, 0);
             Ui.add(h, Ui.iconBtn(a, "trash-2", Ui.muted, "Hapus tabungan", () -> Sheet.confirm(a, "Hapus tabungan?", g.optString("name") + " dan catatan progresnya akan dihapus.", "Hapus", true, 0, () -> {
                 Store.goals = Budget.without(Store.goals, g); Store.changed(); a.toast("Tabungan dihapus"); })), 44, 44, 0, 4, 0, -8, 0);
@@ -49,7 +49,7 @@ final class Goals extends Screen.Page {
             Ui.add(c, n, 18);
             Ui.add(c, new Charts.Bar(a, pct / 100f, Ui.NOTE, first), Ui.M, 12, 0, 0, 10, 0, 10);
             long m = monthly(g);
-            c.addView(Ui.lines(Ui.text(a, ok ? "dari " + Fmt.rp(tar) : "Kurang " + Fmt.rp(tar - cur) + " dari " + Fmt.rp(tar) + (m > 0 ? ". Setor sekitar " + Fmt.rp(m) + " per bulan." : ""), 13, Ui.muted, 5)));
+            c.addView(Ui.lines(Ui.text(a, ok ? "dari " + Fmt.rp(tar) : "Kurang " + Fmt.rp(tar - cur) + " dari " + Fmt.rp(tar) + (m > 0 ? ". Setor sekitar " + Fmt.rp(m) + " per bulan." : ""), 14, Ui.muted, 5)));
             LinearLayout b = Ui.row(a);
             Ui.grow(b, Ui.btn(a, "Tarik", false, () -> money(g, false)), 0);
             Ui.grow(b, Ui.btn(a, "Setor", true, () -> money(g, true)), 10);

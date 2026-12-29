@@ -24,11 +24,13 @@ import android.widget.TextView;
 /** Warna, huruf, dan pabrik komponen kecil. */
 final class Ui {
     static final int M = ViewGroup.LayoutParams.MATCH_PARENT, W = ViewGroup.LayoutParams.WRAP_CONTENT;
-    // warna uang kertas dari logo: tetap sama di terang maupun gelap
-    static final int NOTE = 0xff7de953, NOTE_IN = 0xffa9f98d, INK = 0xff0d1b08;
+    /** Warna tombol di atas warna utama. */
+    static final int INK = 0xffffffff;
+    static Tema.Set tema;                                // susunan warna yang sedang dipakai
 
     static boolean dark;
-    static int bg, sheet, surface, raised, line, text, sub, muted, green, red, amber, greenBg, redBg, amberBg;
+    /** bg layar, surface kolom dan kartu, raised alas pilihan, link teks yang bisa ditekan, NOTE warna utama. green dan red hanya untuk uang masuk, uang keluar, berhasil, dan bahaya. */
+    static int bg, sheet, surface, raised, line, text, sub, muted, link, NOTE, green, red, amber, greenBg, redBg, amberBg;
     static float density = 1, scale = 1;
     private static Typeface f5, f7, f8;
     static final Interpolator OUT = new PathInterpolator(.2f, .8f, .2f, 1f);
@@ -44,18 +46,16 @@ final class Ui {
         int t = App.prefs().getInt("theme", 0);          // 0 ikut HP, 1 terang, 2 gelap
         int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         dark = t == 2 || (t == 0 && night == Configuration.UI_MODE_NIGHT_YES);
-        if (dark) {
-            // AMOLED: latar hitam pekat (piksel mati), permukaan hampir hitam dengan rona hijau
-            bg = 0xff000000; sheet = 0xff070a06; surface = 0xff0f150d; raised = 0xff1a2417; line = 0xff223020;
-            text = 0xfff2f7ef; sub = 0xffb3c0ad; muted = 0xff84927e;
-            green = 0xff7de953; red = 0xffff5f57; amber = 0xffffc857;
-            greenBg = 0xff143010; redBg = 0xff33150f; amberBg = 0xff2e210a;
-        } else {
-            bg = sheet = 0xfff2f6ef; surface = 0xffffffff; raised = 0xffe8eee4; line = 0xffdde5d8;
-            text = 0xff10190d; sub = 0xff4a5846; muted = 0xff66745f;
-            green = 0xff1d7a26; red = 0xffc62f26; amber = 0xff925a00;
-            greenBg = 0xffddf7d0; redBg = 0xfffde4e1; amberBg = 0xfffdefcf;
-        }
+        Tema.load();
+        set(Tema.warna, dark);
+    }
+    static void set(int warna, boolean d) {
+        dark = d;
+        Tema.Set t = tema = new Tema.Set(warna, d);
+        bg = t.surf; sheet = t.sheet; surface = t.field; raised = t.tint; line = t.line;
+        text = t.ink; sub = muted = t.sub; link = t.link; NOTE = t.a;
+        green = t.green; red = t.red; amber = t.amber;
+        greenBg = d ? 0xff0c2b1b : 0xffdff5e8; redBg = d ? 0xff34140f : 0xfffde5e2; amberBg = d ? 0xff2e210a : 0xfffdefcf;
     }
 
     static int dp(float v) { return Math.round(v * density); }
@@ -107,11 +107,11 @@ final class Ui {
     static GradientDrawable box(int color, float r) { GradientDrawable g = new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(r)); return g; }
     static GradientDrawable box(int color, float r, int stroke) { GradientDrawable g = box(color, r); g.setStroke(dp(1), stroke); return g; }
     static Drawable tap(int color, float r) {
-        return new RippleDrawable(ColorStateList.valueOf(alpha(dark ? Color.WHITE : INK, .12f)), Color.alpha(color) == 0 ? null : box(color, r), box(Color.WHITE, r));
+        return new RippleDrawable(ColorStateList.valueOf(alpha(dark ? Color.WHITE : text, .12f)), Color.alpha(color) == 0 ? null : box(color, r), box(Color.WHITE, r));
     }
     /** Sama seperti tap, dengan garis tepi. */
-    static Drawable tapLine(int color, float r, int stroke) { return new RippleDrawable(ColorStateList.valueOf(alpha(dark ? Color.WHITE : INK, .12f)), box(color, r, stroke), box(Color.WHITE, r)); }
-    static LinearLayout card(Context c) { LinearLayout l = col(c); l.setBackground(box(surface, 22)); pad(l, 18, 18, 18, 18); return l; }
+    static Drawable tapLine(int color, float r, int stroke) { return new RippleDrawable(ColorStateList.valueOf(alpha(dark ? Color.WHITE : text, .12f)), box(color, r, stroke), box(Color.WHITE, r)); }
+    static LinearLayout card(Context c) { LinearLayout l = col(c); l.setBackground(box(surface, 28)); pad(l, 18, 18, 18, 18); return l; }
 
     // ── sentuhan: mengecil sedikit saat ditekan ──
     static void press(final View v, final Runnable r) {
@@ -141,15 +141,24 @@ final class Ui {
     /** Emoji kategori di atas lingkaran warna kategorinya. */
     static TextView emoji(Context c, String e, int color, int size) {
         TextView t = center(text(c, e, size * .44f, text, 5));
-        t.setBackground(box(alpha(color, dark ? .22f : .20f), size * .36f));
+        t.setBackground(box(alpha(color, dark ? .22f : .20f), size * .33f));
         return t;
+    }
+    /** Ikon garis di atas kotak berwarna, menurut gaya ikon yang dipilih. */
+    static ImageView badge(Context c, String name, int color, int key, int size) {
+        int[] k = Tema.badge(color, key, Tema.ikon, dark, NOTE);
+        ImageView i = new ImageView(c);
+        i.setImageDrawable(new Icon(name, k[1], dp(size * .57f), 2.2f));
+        i.setScaleType(ImageView.ScaleType.CENTER);
+        i.setBackground(box(k[0], size * .33f));
+        return i;
     }
 
     // ── tombol ──
     static TextView btn(Context c, String s, boolean primary, Runnable r) {
-        TextView t = center(fit(c, s, 15.5f, primary ? INK : text, 7));
-        t.setBackground(tap(primary ? NOTE : raised, 17));
-        t.setMinHeight(dp(54));
+        TextView t = center(fit(c, s, 17, primary ? INK : text, 8));
+        t.setBackground(tap(primary ? NOTE : raised, 28));
+        t.setMinHeight(dp(56));
         pad(t, 12, 0, 12, 0);
         press(t, r);
         return t;
@@ -157,14 +166,14 @@ final class Ui {
     static TextView danger(Context c, String s, Runnable r) {
         TextView t = btn(c, s, false, r);
         t.setTextColor(red);
-        t.setBackground(tap(redBg, 17));
+        t.setBackground(tap(redBg, 28));
         return t;
     }
     static TextView chip(Context c, String s, boolean on, Runnable r) {
-        TextView t = center(fit(c, s, 13.5f, on ? INK : sub, 7));
-        t.setBackground(tap(on ? NOTE : raised, 19));
-        t.setMinHeight(dp(38));
-        pad(t, 13, 0, 13, 0);
+        TextView t = center(fit(c, s, 15, on ? INK : text, 7));
+        t.setBackground(tap(on ? NOTE : raised, 21));
+        t.setMinHeight(dp(42));
+        pad(t, 16, 0, 16, 0);
         press(t, r);
         return t;
     }
@@ -174,11 +183,11 @@ final class Ui {
         LinearLayout l = col(c);
         l.setGravity(Gravity.CENTER_HORIZONTAL);
         pad(l, 24, 36, 24, 36);
-        ImageView i = icon(c, icon, green, 30);
-        i.setBackground(box(greenBg, 24));
+        ImageView i = icon(c, icon, link, 30);
+        i.setBackground(box(raised, 24));
         add(l, i, 68, 68, 0, 0, 0, 0, 0);
-        add(l, center(text(c, title, 16.5f, text, 7)), 16);
-        add(l, center(lines(text(c, body, 13.5f, muted, 5))), 6);
+        add(l, center(text(c, title, 18, text, 8)), 16);
+        add(l, center(lines(text(c, body, 15, muted, 5))), 6);
         return l;
     }
     private Ui() {}

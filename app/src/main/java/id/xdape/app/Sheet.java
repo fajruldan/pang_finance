@@ -26,25 +26,25 @@ class Sheet extends FrameLayout {
         this.a = a;
         this.full = full;
         scrim = new View(a);
-        scrim.setBackgroundColor(Ui.dark ? 0xb3000000 : 0x7310190d);
+        scrim.setBackgroundColor(Ui.dark ? 0xb3000000 : 0x80081016);
         scrim.setOnClickListener(v -> { if (!full) a.back(); });
         addView(scrim, Ui.fl(Ui.M, Ui.M, 0));
         panel = Ui.col(a);
         panel.setClickable(true);
         android.graphics.drawable.GradientDrawable g = Ui.box(full ? Ui.bg : Ui.sheet, 0);
         if (Ui.dark && !full) g.setStroke(Ui.dp(1), Ui.line);
-        float r = Ui.dp(full ? 0 : 28);
+        float r = Ui.dp(full ? 0 : 32);
         g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         panel.setBackground(g);
         FrameLayout.LayoutParams lp = Ui.fl(Ui.M, full ? Ui.M : Ui.W, Gravity.BOTTOM);
         addView(panel, lp);
         fitEdges();
-        LinearLayout head = Ui.row(a);
+        head = Ui.row(a);
         Ui.pad(head, 20, full ? 10 : 18, 10, 6);
-        Ui.grow(head, Ui.text(a, title, 20, Ui.text, 8), 0);
+        name = Ui.grow(head, Ui.text(a, title, 23, Ui.text, 8), 0);
         shut = Ui.iconBtn(a, "x", Ui.sub, "Tutup", () -> a.close(this));
-        shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(26), 3.4f));          // X merah tebal tanpa kotak
-        Ui.add(head, shut, 44, 44, 0, 8, 0, 0, 0);
+        shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(27), 4f));          // X merah tebal tanpa kotak
+        Ui.add(head, shut, 48, 48, 0, 8, 0, 0, 0);
         panel.addView(head);
         scroll = new ScrollView(a);
         scroll.setVerticalScrollBarEnabled(false);
@@ -60,13 +60,38 @@ class Sheet extends FrameLayout {
     /** Gerakan kembali tidak menutup lembar ini, supaya isian tidak hilang; tombol X dibuat merah tebal. */
     void lock() {
         locked = true;
-        shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(27), 3.4f));
-        shut.setBackground(Ui.tap(Ui.redBg, 15));
     }
+    private final LinearLayout head;
+    private final TextView name;
+    private LinearLayout crown;
+    /** Bagian atas berwarna: X di kiri, judul di tengah, tombol lain di kanan, lalu isi tambahan di bawahnya. */
+    LinearLayout crown(View right) {
+        crown = Ui.col(a);
+        android.graphics.drawable.GradientDrawable g = Ui.box(Ui.tema.hero, 0);
+        float r = Ui.dp(40);
+        g.setCornerRadii(new float[]{0, 0, 0, 0, r, r, r, r});
+        crown.setBackground(g);
+        panel.removeView(head);
+        head.removeAllViews();
+        Ui.pad(head, 0, 0, 0, 0);
+        shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(25), 4f));
+        shut.setBackground(Ui.tap(Ui.tema.card, 23));
+        Ui.add(head, shut, 46, 46, 0, 0, 0, 0, 0);
+        Ui.size(name, 20);
+        Ui.grow(head, Ui.center(name), 0);
+        Ui.add(head, right == null ? new View(a) : right, 46, 46, 0, 0, 0, 0, 0);
+        crown.addView(head, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        panel.addView(crown, 0, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        fitEdges();
+        return crown;
+    }
+    Runnable edges;                    // dipanggil setelah tepi layar atau keyboard berubah
     void footer(View v) { foot.setVisibility(VISIBLE); foot.addView(v, new LinearLayout.LayoutParams(Ui.M, Ui.W)); }
 
     void fitEdges() {
-        panel.setPadding(a.left, full ? a.top : 0, a.right, a.bottom);
+        panel.setPadding(a.left, full && crown == null ? a.top : 0, a.right, a.bottom);
+        if (crown != null) crown.setPadding(Ui.dp(20), a.top + Ui.dp(12), Ui.dp(20), Ui.dp(16));
+        if (edges != null) edges.run();
         if (full) return;
         LayoutParams lp = (LayoutParams) panel.getLayoutParams();
         lp.topMargin = a.top + Ui.dp(28);
@@ -90,7 +115,7 @@ class Sheet extends FrameLayout {
     // ── bentuk siap pakai ──
     static void confirm(final MainActivity a, String title, String msg, String ok, boolean danger, int wait, final Runnable yes) {
         final Sheet s = new Sheet(a, title, false);
-        s.body.addView(Ui.lines(Ui.text(a, msg, 14.5f, Ui.sub, 5)));
+        s.body.addView(Ui.lines(Ui.text(a, msg, 16, Ui.sub, 5)));
         LinearLayout r = Ui.row(a);
         Ui.grow(r, Ui.btn(a, "Batal", false, a::back), 0);
         final Runnable go = () -> { if (!s.closing) { a.close(s); yes.run(); } };
@@ -113,11 +138,11 @@ class Sheet extends FrameLayout {
         for (int i = 0; i < opt.length; i++) {
             final int k = i;
             LinearLayout r = Ui.row(a);
-            r.setBackground(Ui.tap(i == sel ? Ui.greenBg : 0, 14));
-            r.setMinimumHeight(Ui.dp(50));
+            r.setBackground(Ui.tap(i == sel ? Ui.raised : 0, 18));
+            r.setMinimumHeight(Ui.dp(52));
             Ui.pad(r, 14, 0, 14, 0);
-            Ui.grow(r, Ui.text(a, opt[i], 15.5f, i == sel ? Ui.green : Ui.text, i == sel ? 7 : 5), 0);
-            if (i == sel) Ui.add(r, Ui.icon(a, "check", Ui.green, 20), 22, 22, 0, 0, 0, 0, 0);
+            Ui.grow(r, Ui.text(a, opt[i], 16, i == sel ? Ui.link : Ui.text, i == sel ? 7 : 5), 0);
+            if (i == sel) Ui.add(r, Ui.icon(a, "check", Ui.link, 20), 22, 22, 0, 0, 0, 0, 0);
             Ui.press(r, () -> { a.close(s); p.on(k); });
             Ui.add(s.body, r, 2);
         }

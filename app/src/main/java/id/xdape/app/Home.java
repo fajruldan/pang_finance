@@ -24,7 +24,16 @@ final class Home extends Screen.Page {
             App.main.postDelayed(() -> { if (asked && t == tarik) finish(false); }, 60000);     // jaga-jaga, jangan berputar selamanya
         });
     }
-    @Override android.view.View wrap(android.widget.ScrollView s) { return tarik.wrap(); }
+    @Override android.view.View wrap(android.widget.ScrollView s) {
+        android.widget.FrameLayout f = (android.widget.FrameLayout) tarik.wrap();
+        strip = new android.view.View(a);
+        f.addView(strip, new android.widget.FrameLayout.LayoutParams(Ui.M, a.top));
+        s.setFillViewport(true);
+        body.setBackgroundColor(Ui.bg);
+        s.setOnScrollChangeListener((v, x, y, ox, oy) -> { strip(y); if (a.shows(this)) a.scrolled(y - oy, y <= 0); });
+        strip(0);
+        return f;
+    }
     private void finish(boolean ok) {
         asked = false;
         tarik.done(ok);
@@ -45,90 +54,104 @@ final class Home extends Screen.Page {
         if (asked && began) finish(Store.syncError.length() == 0);
     }
 
+    @Override boolean bleed() { return true; }
+    private LinearLayout top;                       // isi bagian atas, digeser turun setinggi bilah status
+    private android.view.View strip;                // alas jam dan baterai saat halaman digulir
+    private int waves;                              // tinggi bagian atas
+    @Override void room(int bottom) {
+        if (body == null) return;
+        body.setPadding(0, 0, 0, Ui.dp(104) + bottom);
+        if (top != null) Ui.pad(top, 20, 0, 20, 22);
+        if (top != null) top.setPadding(top.getPaddingLeft(), a.top + Ui.dp(12), top.getPaddingRight(), top.getPaddingBottom());
+        if (strip != null) { android.view.ViewGroup.LayoutParams lp = strip.getLayoutParams(); lp.height = a.top; strip.setLayoutParams(lp); }
+        tarik.inset(a.top);
+    }
+    private void strip(int y) {
+        strip.setAlpha(y > 0 ? 1 : 0);
+        strip.setBackgroundColor(y < waves - a.top ? Ui.tema.hero : Ui.bg);
+    }
+
     @Override void fill() {
         LinearLayout h = Ui.row(a), n = Ui.col(a);
-        n.addView(Ui.fit(a, Fmt.lengkap(Fmt.today()), 12.5f, Ui.sub, 7));
-        state = Ui.fit(a, "", 13, Ui.amber, 5);
+        n.addView(Ui.fit(a, "Halo, " + Store.user, 20, Ui.text, 8));
+        Ui.add(n, Ui.fit(a, Fmt.lengkap(Fmt.today()), 13, Ui.sub, 5), 1);
+        state = Ui.fit(a, "", 13, Ui.amber, 7);
         problem();
-        Ui.add(n, state, 6);
+        Ui.add(n, state, 2);
         Foto.Avatar av = new Foto.Avatar(a);            // hanya tampil; ganti foto lewat Menu
         Ui.add(h, av, 46, 46, 0, 0, 0, 12, 0);
         Ui.grow(h, n, 0);
         final int next = Ui.dark ? 1 : 2;
-        Ui.add(h, Ui.iconBtn(a, Ui.dark ? "sun" : "moon", Ui.sub, Ui.dark ? "Ganti ke mode terang" : "Ganti ke mode gelap", () -> {
+        round(h, Ui.dark ? "sun" : "moon", Ui.dark ? "Ganti ke mode terang" : "Ganti ke mode gelap", () -> {
             App.prefs().edit().putInt("theme", next).apply();
             a.recreate();
-        }), 40, 44, 0, 6, 0, 0, 0);
-        body.addView(h);
+        });
+        final boolean hide = Store.flag("hide");
+        round(h, hide ? "eye-off" : "eye", hide ? "Tampilkan saldo" : "Sembunyikan saldo", () -> { Store.setFlag("hide", !hide); refresh(); });
 
-        Hero.alerts(a, body);                           // peringatan budget selalu paling atas, seperti di situs
-        Ui.add(body, Hero.build(a, this::refresh), 14);
-        quick();
+        android.view.View[] v = Hero.build(a, h, this::refresh);
+        top = (LinearLayout) v[1];
+        top.setPadding(top.getPaddingLeft(), a.top + Ui.dp(12), top.getPaddingRight(), top.getPaddingBottom());
+        v[0].addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> waves = b - t);
+        body.addView(v[0], new LinearLayout.LayoutParams(Ui.M, Ui.W));
 
-        LinearLayout c = card(14);
+        final LinearLayout p = Ui.col(a);
+        Ui.pad(p, 20, 0, 20, 0);
+        body.addView(p);
+        List<long[]> thin = Hero.thin();
+        title(p, "Sisa budget", thin.isEmpty() ? "Atur" : "Semua", () -> a.openSub(new Budget(a)));
+        if (thin.isEmpty()) Ui.add(p, Ui.lines(Ui.text(a, "Tentukan batas belanja per kategori, sisanya terlihat di sini.", 15, Ui.sub, 5)), 6);
+        else {
+            LinearLayout r = Ui.row(a);
+            r.setGravity(Gravity.TOP);
+            for (int i = 0; i < 4; i++) Ui.add(r, i < thin.size() ? Hero.drop(a, thin.get(i)) : new android.view.View(a), 0, Ui.W, 1, i == 0 ? 0 : 8, 0, 0, 0);
+            Ui.add(p, r, 8);
+        }
+
+        title(p, "Terbaru", "Riwayat", () -> a.showTab(1));
+        final List<Tx> recent = Dompet.txs();
+        if (recent.isEmpty()) p.addView(Ui.empty(a, "c-dompet", "Belum ada catatan", "Tekan tombol tambah di bawah untuk mencatat transaksi pertama."));
+        for (int i = 0; i < Math.min(5, recent.size()); i++) {
+            final Tx x = recent.get(i);
+            TxRow w = new TxRow(a);
+            w.bind(x, true);
+            Ui.press(w, () -> a.openForm(x, x.income));
+            p.addView(w);
+        }
+
         LinearLayout t = Ui.row(a);
-        Ui.grow(t, Ui.fit(a, "Arus kas", 16.5f, Ui.text, 8), 0);
-        String[] p = {"Minggu", "Bulan", "Tahun"};
+        Ui.grow(t, Ui.fit(a, "Arus kas", 19, Ui.text, 8), 0);
+        String[] nm = {"Minggu", "Bulan", "Tahun"};
         for (int i = 0; i < 3; i++) {
             final int k = i;
-            TextView x = Ui.center(Ui.text(a, p[i], 12.5f, i == chart ? Ui.green : Ui.muted, 7));
-            x.setBackground(Ui.tap(i == chart ? Ui.greenBg : 0, 15));
-            Ui.pad(x, 9, 0, 9, 0);
+            TextView x = Ui.center(Ui.text(a, nm[i], 14, i == chart ? Ui.INK : Ui.sub, 7));
+            x.setBackground(Ui.tap(i == chart ? Ui.NOTE : 0, 17));
+            Ui.pad(x, 12, 0, 12, 0);
             Ui.press(x, () -> { chart = k; first = true; refresh(); });
-            Ui.add(t, x, Ui.W, 32, 0, 2, 0, 0, 0);
+            Ui.add(t, x, Ui.W, 34, 0, 2, 0, 0, 0);
         }
-        c.addView(t);
+        Ui.add(p, t, 24);
         bars = new Charts.Bars(a);
-        Ui.add(c, bars, Ui.M, 100, 0, 0, 10, 0, 0);
+        Ui.add(p, bars, Ui.M, 116, 0, 0, 12, 0, 0);
         series(bars, chart, first);
-
-        LinearLayout r = Ui.row(a);
-        Ui.grow(r, Ui.text(a, "Terbaru", 16.5f, Ui.text, 8), 4);
-        TextView all = Ui.text(a, "Lihat semua", 13.5f, Ui.green, 7);
-        Ui.pad(all, 8, 10, 4, 10);
-        Ui.press(all, () -> a.showTab(1));
-        r.addView(all);
-        Ui.add(body, r, 14);
-        final List<Tx> recent = Hero.txs();             // ikut periode di kartu saldo, seperti di situs
-        if (Dompet.txs().isEmpty()) {
-            LinearLayout e = card(2);
-            e.addView(Ui.empty(a, "wallet", "Belum ada catatan", "Tekan tombol + di bawah untuk mencatat transaksi pertama."));
-        } else if (recent.isEmpty()) {
-            LinearLayout e = card(2);
-            e.addView(Ui.center(Ui.text(a, "Belum ada transaksi pada periode ini", 14, Ui.muted, 5)));
-        } else {
-            LinearLayout l = Ui.add(body, Ui.col(a), 2);
-            l.setBackground(Ui.box(Ui.surface, 22));
-            Ui.pad(l, 6, 6, 6, 6);
-            for (int i = 0; i < Math.min(6, recent.size()); i++) {
-                final Tx x = recent.get(i);
-                TxRow v = new TxRow(a);
-                v.bind(x, true);
-                v.setBackground(Ui.tap(0, 17));
-                Ui.press(v, () -> a.openForm(x, x.income));
-                l.addView(v);
-            }
-        }
     }
-
-    private void quick() {
+    private void title(LinearLayout p, String s, String more, Runnable go) {
         LinearLayout r = Ui.row(a);
-        tile(r, "arrow-up-right", "Keluar", Ui.red, Ui.redBg, 0, () -> a.openForm(null, false));
-        tile(r, "arrow-down-left", "Masuk", Ui.green, Ui.greenBg, 8, () -> a.openForm(null, true));
-        tile(r, "scan-line", "Scan struk", Ui.amber, Ui.amberBg, 8, () -> Scan.open(a));
-        tile(r, "file-text", "Laporan", Ui.sub, Ui.raised, 8, () -> a.openSub(new DataPage(a)));
-        Ui.add(body, r, 12);
+        Ui.grow(r, Ui.text(a, s, 19, Ui.text, 8), 0);
+        TextView m = Ui.text(a, more, 15, Ui.link, 7);
+        Ui.pad(m, 10, 8, 0, 8);
+        Ui.press(m, go);
+        r.addView(m);
+        Ui.add(p, r, 16);
     }
-    private void tile(LinearLayout r, String icon, String s, int c, int bg, int left, Runnable go) {
-        LinearLayout l = Ui.col(a);
-        l.setGravity(Gravity.CENTER);
-        l.setBackground(Ui.tap(Ui.surface, 20));
-        ImageView i = Ui.icon(a, icon, c, 21);
-        i.setBackground(Ui.box(bg, 14));
-        l.addView(i, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
-        Ui.add(l, Ui.center(Ui.fit(a, s, 12.5f, Ui.text, 7)), 8);
-        Ui.press(l, go);
-        Ui.add(r, l, 0, 92, 1, left, 0, 0, 0);
+    private void round(LinearLayout h, String icon, String label, Runnable go) {
+        ImageView i = new ImageView(a);
+        i.setImageDrawable(new Icon(icon, Ui.text, Ui.dp(22), 2.2f));
+        i.setScaleType(ImageView.ScaleType.CENTER);
+        i.setBackground(Ui.tap(Ui.tema.card, 23));
+        i.setContentDescription(label);
+        Ui.press(i, go);
+        Ui.add(h, i, 46, 46, 0, 8, 0, 0, 0);
     }
 
     static void series(Charts.Bars b, int mode, boolean anim) {

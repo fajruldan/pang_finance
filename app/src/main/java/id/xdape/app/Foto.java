@@ -119,12 +119,12 @@ final class Foto {
                 m.setScale(w / b.getWidth(), h / b.getHeight());
                 s.setLocalMatrix(m);
                 p.setShader(s);
-                c.drawRoundRect(r, w * .34f, w * .34f, p);
+                c.drawRoundRect(r, w / 2, w / 2, p);
                 p.setShader(null);
                 return;
             }
             p.setColor(Ui.NOTE);
-            c.drawRoundRect(r, w * .34f, w * .34f, p);
+            c.drawRoundRect(r, w / 2, w / 2, p);
             p.setColor(Ui.INK);
             p.setTypeface(Ui.font(8));
             p.setTextSize(w * .42f);
@@ -160,7 +160,7 @@ final class Foto {
                 final Sheet s = new Sheet(a, "Atur foto", true);
                 final Crop c = new Crop(a, pic);
                 Ui.add(s.body, c, Ui.M, 340, 0, 0, 10, 0, 0);
-                Ui.add(s.body, Ui.center(Ui.text(a, "Geser untuk mengatur posisi, cubit untuk memperbesar", 13.5f, Ui.muted, 5)), 16);
+                Ui.add(s.body, Ui.center(Ui.text(a, "Geser untuk mengatur posisi, cubit untuk memperbesar", 15, Ui.muted, 5)), 16);
                 s.footer(Ui.btn(a, "Pakai foto ini", true, () -> { a.close(s); set(c.result(384)); push(a, "Foto profil disimpan"); }));
                 a.open(s);
             });

@@ -24,8 +24,9 @@ final class TxForm {
     private String cat, date, svc, wallet;
     private final EditText amt, desc;
     private EditText km;
-    private final LinearLayout chips, extra, days;
-    private TextView hint, walletLabel;
+    private final LinearLayout chips, extra;
+    private final TextView days;
+    private TextView hint;
 
     static void date(MainActivity a, String cur, final Got g) {
         Kalender.pick(a, cur, g::on);
@@ -46,58 +47,178 @@ final class TxForm {
         picked = v != null;
         s = new Sheet(a, old != null ? "Ubah transaksi" : fill != null ? "Hasil scan" : "Catat transaksi", true);
         s.lock();
-        s.body.addView(new Form.Two(a, "Uang keluar", "Uang masuk", income, () -> { income = !income; cat = ""; svc = ""; picked = false; guess(); chips(); extra(); tint(); }), new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        View scan = null;
+        if (old == null && fill == null) {
+            android.widget.ImageView i = new android.widget.ImageView(a);
+            i.setImageDrawable(new Icon("m-scan", Ui.text, Ui.dp(23), 2.2f));
+            i.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            i.setBackground(Ui.tap(Ui.tema.card, 23));
+            i.setContentDescription("Scan struk");
+            Ui.press(i, () -> { a.close(s); Scan.open(a); });
+            scan = i;
+        }
+        LinearLayout top = s.crown(scan);
+        Form.Two two = new Form.Two(a, "Uang keluar", "Uang masuk", income, () -> { income = !income; cat = ""; svc = ""; picked = false; guess(); chips(); extra(); tint(); });
+        two.setBackground(Ui.box(Ui.tema.card, 26));
+        Ui.add(top, two, 14);
 
         LinearLayout big = Ui.row(a);
         big.setGravity(Gravity.CENTER);
-        Ui.add(big, Ui.text(a, "Rp", 22, Ui.muted, 7), Ui.W, Ui.W, 0, 0, 0, 8, 0);
+        rp = Ui.text(a, "Rp ", 44, Ui.text, 8);
+        big.addView(rp);
         amt = Form.input(a, "0", android.text.InputType.TYPE_CLASS_NUMBER, 20);
         amt.setBackground(null);
-        Ui.size(amt, 42);
         amt.setTypeface(Ui.font(8));
+        amt.setMinHeight(0);
+        amt.setIncludeFontPadding(false);
+        amt.setShowSoftInputOnFocus(false);                    // angkanya diketik lewat tombol besar di bawah
+        amt.setCursorVisible(false);
         Ui.pad(amt, 0, 0, 0, 0);
-        Form.thousands(amt, () -> Ui.size(amt, amt.length() > 11 ? 32 : 42));
+        Form.thousands(amt, this::fit);
         if (v != null && v.amount > 0) amt.setText(Fmt.num(v.amount));
         big.addView(amt, new LinearLayout.LayoutParams(Ui.W, Ui.W));
-        big.setMinimumHeight(Ui.dp(96));
-        big.setOnClickListener(x -> Form.keyboard(amt));
-        Ui.add(s.body, big, 10);
+        big.setMinimumHeight(Ui.dp(56));
+        big.setOnClickListener(x -> pad(true));
+        Ui.add(top, big, 12);
+
+        // ── kategori: ketik untuk mencari, atau pilih yang sering dipakai ──
+        LinearLayout f = Ui.row(a);
+        f.setBackground(Ui.box(Ui.surface, 18));
+        f.setMinimumHeight(Ui.dp(50));
+        Ui.pad(f, 16, 0, 5, 0);
+        Ui.add(f, Ui.icon(a, "search", Ui.sub, 20), 21, 21, 0, 0, 0, 10, 0);
+        find = Form.input(a, "Ketik kategori", android.text.InputType.TYPE_CLASS_TEXT, 40);
+        find.setBackground(null);
+        find.setMinHeight(Ui.dp(50));
+        Ui.pad(find, 0, 0, 8, 0);
+        Form.watch(find, this::chips);
+        Ui.grow(f, find, 0);
+        LinearLayout all = Ui.row(a);
+        all.setGravity(Gravity.CENTER);
+        all.setBackground(Ui.tap(Ui.raised, 20));
+        Ui.pad(all, 12, 0, 13, 0);
+        Ui.add(all, Ui.icon(a, "grid", Ui.link, 17), 17, 17, 0, 0, 0, 6, 0);
+        all.addView(Ui.text(a, "Semua", 15, Ui.link, 7));
+        all.setContentDescription("Semua kategori");
+        Ui.press(all, () -> CatPick.open(a, income, cat, c -> { if (!c.equals(cat)) svc = ""; cat = c; picked = true; clear(); chips(); extra(); }));
+        Ui.add(f, all, Ui.W, 40, 0, 0, 0, 0, 0);
+        s.body.addView(f, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        chips = Ui.col(a);
+        Ui.add(s.body, chips, 10);
 
         desc = Form.input(a, "Untuk apa? Contoh: makan siang", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, Tx.DESC);
-        Ui.pad(desc, 16, 15, 16, 15);
+        Ui.pad(desc, 16, 13, 16, 13);
+        desc.setMinHeight(Ui.dp(50));
         desc.setLineSpacing(0, 1.25f);
         if (v != null) desc.setText(v.desc);
-        Ui.add(s.body, desc, 4);
+        Ui.add(s.body, desc, 10);
         Nomor.on(desc);
         Form.watch(desc, () -> { if (guess()) { chips(); extra(); } });
-
-        Form.label(s.body, "Kategori");
-        chips = Ui.col(a);
-        s.body.addView(chips);
         extra = Ui.col(a);
         s.body.addView(extra);
-        if (Dompet.on() && Dompet.choices(wallet).size() > 1) { Form.label(s.body, income ? "Masuk ke dompet" : "Pakai dompet"); walletLabel = (TextView) s.body.getChildAt(s.body.getChildCount() - 1); Dompet.chips(s.body, wallet, w -> wallet = w); }
-        Form.label(s.body, "Tanggal");
-        days = Ui.row(a);
-        s.body.addView(days);
-        chips(); extra(); days(); tint();
+
+        LinearLayout w = Ui.row(a);
+        days = small(w, "m-riwayat", 0, () -> date(a, date, d -> { date = d; days(); }));
+        ((View) days.getParent()).setContentDescription("Pilih tanggal");
+        if (Dompet.on() && Dompet.choices(wallet).size() > 1) {
+            purse = small(w, "", 10, () -> {
+                final List<String[]> l = Dompet.choices(wallet);
+                String[] o = new String[l.size()];
+                int at = 0;
+                for (int i = 0; i < o.length; i++) { o[i] = l.get(i)[1] + " " + l.get(i)[2]; if (l.get(i)[0].equals(Dompet.id(wallet))) at = i; }
+                Sheet.choose(a, income ? "Masuk ke dompet" : "Pakai dompet", o, at, i -> { wallet = l.get(i)[0]; days(); });
+            });
+            ((View) purse.getParent()).setContentDescription("Pilih dompet");
+        }
+        Ui.add(s.body, w, 10);
+        chips(); extra(); days(); tint(); fit();
         if (v != null && v.km > 0 && km != null) km.setText(Fmt.num(v.km));
 
-        LinearLayout f = Ui.row(a);
+        // ── tombol angka dan simpan ──
+        Ui.pad(s.body, 20, 14, 20, 8);
+        Ui.pad(s.foot, 20, 4, 20, 16);
+        keys = Ui.col(a);
+        s.foot.setVisibility(View.VISIBLE);
+        s.foot.addView(keys, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        String[] k = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", ""};
+        for (int i = 0; i < 12; i += 3) {
+            LinearLayout r = Ui.row(a);
+            for (int j = i; j < i + 3; j++) Ui.add(r, key(k[j]), 0, Ui.M, 1, j == i ? 0 : 4, 0, 0, 0);
+            keys.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.dp(52)));
+        }
+        LinearLayout g = Ui.row(a);
         if (old != null) {
             android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus transaksi", () -> Sheet.confirm(a, "Hapus transaksi?", old.title() + ", " + Fmt.rp(old.amount) + ". Tindakan ini juga menghapusnya dari database.", "Hapus", true, 0, () -> {
                 a.close(s); Store.remove(old); a.toast("Transaksi dihapus"); }));
-            del.setBackground(Ui.tap(Ui.redBg, 17));
-            Ui.add(f, del, 54, 54, 0, 0, 0, 10, 0);
-        } else if (fill == null) Ui.grow(f, Ui.btn(a, "Simpan & lagi", false, () -> save(true)), 0);
-        Ui.grow(f, Ui.btn(a, "Simpan", true, () -> save(false)), old != null || fill != null ? 0 : 10);
-        s.footer(f);
+            del.setBackground(Ui.tap(Ui.redBg, 28));
+            Ui.add(g, del, 56, 56, 0, 0, 0, 10, 0);
+        } else if (fill == null) Ui.add(g, Ui.btn(a, "Simpan & lagi", false, () -> save(true)), 0, Ui.W, 1, 0, 0, 10, 0);
+        Ui.add(g, Ui.btn(a, "Simpan", true, () -> save(false)), 0, Ui.W, 1.35f, 0, 0, 0, 0);
+        Ui.add(s.foot, g, 8);
+        s.edges = this::pad;
+        pad();
         a.open(s);
     }
+    private TextView rp, purse;
+    private EditText find;
+    private LinearLayout keys;
+
+    private TextView small(LinearLayout w, String icon, int left, Runnable r) {
+        LinearLayout l = Ui.row(a);
+        l.setBackground(Ui.tap(Ui.surface, 18));
+        Ui.pad(l, 14, 0, 12, 0);
+        if (icon.length() > 0) {
+            android.widget.ImageView i = new android.widget.ImageView(a);
+            i.setImageDrawable(new Icon(icon, Ui.link, Ui.dp(21), 2f));
+            Ui.add(l, i, 21, 21, 0, 0, 0, 9, 0);
+        }
+        TextView t = Ui.grow(l, Ui.fit(a, "", 16, Ui.text, 7), 0);
+        Ui.press(l, r);
+        Ui.add(w, l, 0, 50, 1, left, 0, 0, 0);
+        return t;
+    }
+    private View key(final String k) {
+        View v;
+        if (k.length() == 0) { android.widget.ImageView i = new android.widget.ImageView(a); i.setImageDrawable(new Icon("backspace", Ui.text, Ui.dp(28), 2.2f)); i.setScaleType(android.widget.ImageView.ScaleType.CENTER); v = i; }
+        else v = Ui.center(Ui.text(a, k, 27, Ui.text, 7));
+        v.setContentDescription(k.length() == 0 ? "Hapus satu angka" : k);
+        v.setBackground(Ui.tap(0, 18));
+        Ui.press(v, () -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+            long n = Fmt.digits(amt.getText());
+            String x = n == 0 ? "" : "" + n;
+            x = k.length() == 0 ? x.substring(0, Math.max(0, x.length() - 1)) : x.length() + k.length() > 12 ? x : x + k;
+            amt.setText(x.length() == 0 || Long.parseLong(x) == 0 ? "" : Fmt.num(Long.parseLong(x)));
+            amt.setSelection(amt.length());
+        });
+        if (k.length() == 0) v.setOnLongClickListener(x -> { amt.setText(""); return true; });
+        return v;
+    }
+    /** Tombol angka disembunyikan selama keyboard HP terbuka, dan tingginya mengikuti sisa layar. */
+    private void pad() { pad(!a.typing()); }
+    private void pad(boolean on) {
+        if (on && a.typing()) Form.hide(s);
+        keys.setVisibility(on ? View.VISIBLE : View.GONE);
+        float tall = a.getResources().getDisplayMetrics().heightPixels / Ui.density, room = tall - (a.top + a.bottom) / Ui.density - 206 - 246 - 88;
+        int h = Ui.dp(Math.max(40, Math.min(76, room / 4)));
+        for (int i = 0; i < keys.getChildCount(); i++) { View r = keys.getChildAt(i); if (r.getLayoutParams().height != h) { r.getLayoutParams().height = h; r.requestLayout(); } }
+    }
+    /** Angka mengecil supaya tetap satu baris. */
+    private void fit() {
+        int n = amt.length();
+        float z = n > 13 ? 28 : n > 11 ? 33 : n > 9 ? 38 : 44;
+        Ui.size(amt, z); Ui.size(rp, z);
+    }
+    private void clear() { if (find.length() > 0) find.setText(""); Form.hide(s); }
 
     private void tint() {
-        amt.setTextColor(income ? Ui.green : Ui.text);
-        if (walletLabel != null) walletLabel.setText(income ? "Masuk ke dompet" : "Pakai dompet");
+        int c = income ? Ui.green : Ui.red;
+        amt.setTextColor(c); amt.setHintTextColor(c); rp.setTextColor(c);
+    }
+    private void days() {
+        String t = Fmt.today();
+        days.setText(date.equals(t) ? "Hari ini" : date.equals(Fmt.plus(t, -1)) ? "Kemarin" : Fmt.HR[Fmt.dow(date)] + ", " + Fmt.day(date) + " " + Fmt.BLN[Fmt.month(date)] + (date.startsWith(t.substring(0, 4)) ? "" : " " + date.substring(0, 4)));
+        if (purse != null) purse.setText(Dompet.label(wallet));
     }
 
     /** Tebak kategori dari keterangan: catatan lama yang sama lebih dulu, lalu kata kunci. */
@@ -125,26 +246,34 @@ final class TxForm {
         ArrayList<Cats.Cat> l = new ArrayList<>(CatPick.all(income));
         Collections.sort(l, (x, y) -> (n.containsKey(y.val) ? n.get(y.val) : 0) - (n.containsKey(x.val) ? n.get(x.val) : 0));
         List<String> show = new ArrayList<>();
-        if (cat.length() > 0) show.add(cat);
-        for (Cats.Cat c : l) if (show.size() < 6 && !show.contains(c.val)) show.add(c.val);
+        String q = find.getText().toString().trim().toLowerCase();
+        if (q.length() > 0) {
+            for (Cats.Cat c : l) if (c.name.toLowerCase().contains(q)) show.add(c.val);
+            for (Cats.Cat c : l) if (!show.contains(c.val) && (" " + c.words).contains(" " + q)) show.add(c.val);
+        } else {
+            if (cat.length() > 0) show.add(cat);
+            for (Cats.Cat c : l) if (show.size() < 7 && !show.contains(c.val)) show.add(c.val);
+        }
+        if (show.isEmpty()) { TextView no = Ui.text(a, "Tidak ada kategori yang cocok", 15, Ui.sub, 5); no.setGravity(Gravity.CENTER_VERTICAL); chips.addView(no, new LinearLayout.LayoutParams(Ui.M, Ui.dp(44))); return; }
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout r = Ui.row(a);
         for (int i = 0; i < show.size(); i++) {
             final String c = show.get(i);
-            Ui.add(r, Ui.chip(a, c, c.equals(cat), () -> { cat = c; svc = ""; picked = true; chips(); extra(); }), Ui.W, 42, 0, i == 0 ? 0 : 8, 0, 0, 0);
+            final boolean on = c.equals(cat);
+            LinearLayout b = Ui.row(a);
+            b.setGravity(Gravity.CENTER);
+            b.setBackground(Ui.tap(on ? Ui.NOTE : Ui.raised, 22));
+            Ui.pad(b, 14, 0, 15, 0);
+            String art = Cats.art(c);
+            if (art.length() > 0) { android.widget.ImageView p = new android.widget.ImageView(a); p.setImageDrawable(new Icon(art, on ? Ui.INK : Ui.text, Ui.dp(18), 2.2f)); Ui.add(b, p, 18, 18, 0, 0, 0, 6, 0); }
+            else Ui.add(b, Ui.text(a, Cats.icon(c), 15, Ui.text, 5), Ui.W, Ui.W, 0, 0, 0, 6, 0);
+            b.addView(Ui.text(a, Cats.brief(c), 15, on ? Ui.INK : Ui.text, 7));
+            Ui.press(b, () -> { if (!c.equals(cat)) svc = ""; cat = c; picked = true; clear(); chips(); extra(); });
+            Ui.add(r, b, Ui.W, 44, 0, i == 0 ? 0 : 8, 0, 0, 0);
         }
         hs.addView(r);
         chips.addView(hs, new LinearLayout.LayoutParams(Ui.M, Ui.W));
-        LinearLayout all = Ui.row(a);
-        all.setBackground(Ui.tapLine(Ui.greenBg, 16, Ui.alpha(Ui.green, .35f)));
-        all.setMinimumHeight(Ui.dp(50));
-        Ui.pad(all, 14, 0, 12, 0);
-        Ui.add(all, Ui.icon(a, "grid", Ui.green, 19), 20, 20, 0, 0, 0, 10, 0);
-        Ui.grow(all, Ui.text(a, "Semua kategori", 14.5f, Ui.green, 7), 0);
-        Ui.add(all, Ui.icon(a, "chevron-right", Ui.green, 18), 20, 20, 0, 6, 0, 0, 0);
-        Ui.press(all, () -> CatPick.open(a, income, cat, c -> { if (!c.equals(cat)) svc = ""; cat = c; picked = true; chips(); extra(); }));
-        Ui.add(chips, all, Ui.M, Ui.W, 0, 0, 10, 0, 0);
     }
 
     /** Isian tambahan: servis + kilometer untuk Transport, jenis layanan untuk Digital. */
@@ -189,20 +318,11 @@ final class TxForm {
         Sheet.choose(a, car ? "Servis kendaraan" : "Jenis layanan", o.toArray(new String[0]), svc.length() == 0 ? 0 : o.indexOf(svc), i -> { svc = i == 0 ? "" : o.get(i); picked = true; extra(); });
     }
 
-    private void days() {
-        days.removeAllViews();
-        final String t = Fmt.today(), y = Fmt.plus(t, -1);
-        Ui.add(days, Ui.chip(a, "Hari ini", date.equals(t), () -> { date = t; days(); }), Ui.W, 42, 0, 0, 0, 0, 0);
-        Ui.add(days, Ui.chip(a, "Kemarin", date.equals(y), () -> { date = y; days(); }), Ui.W, 42, 0, 8, 0, 0, 0);
-        boolean other = !date.equals(t) && !date.equals(y);
-        Ui.add(days, Ui.chip(a, other ? Fmt.tgl(date) : "Pilih tanggal", other, () -> date(a, date, d -> { date = d; days(); })), Ui.W, 42, 0, 8, 0, 0, 0);
-    }
-
     private void save(boolean again) {
         if (s.closing) return;
         long n = Fmt.digits(amt.getText());
         String d = desc.getText().toString().trim();
-        if (n <= 0) { a.toast("Isi jumlah uangnya", true); s.scroll.smoothScrollTo(0, 0); return; }
+        if (n <= 0) { a.toast("Isi jumlah uangnya", true); return; }
         if (d.length() == 0) { a.toast("Isi keterangannya", true); s.scroll.smoothScrollTo(0, 0); return; }
         if (cat.length() == 0) { a.toast("Pilih kategori dulu", true); return; }
         int k = km == null ? 0 : (int) Math.min(9999999, Fmt.digits(km.getText()));
@@ -215,7 +335,7 @@ final class TxForm {
         Store.add(x, note);
         a.toast((income ? "Masuk " : "Keluar ") + Fmt.rp(n) + " dicatat");
         if (!again) { a.close(s); return; }
-        amt.setText(""); desc.setText("");
+        amt.setText(""); desc.setText(""); find.setText("");
         cat = ""; svc = ""; picked = false;
         chips(); extra();
         s.scroll.smoothScrollTo(0, 0);

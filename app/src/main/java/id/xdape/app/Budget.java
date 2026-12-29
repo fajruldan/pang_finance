@@ -14,37 +14,60 @@ final class Budget extends Screen.Page {
 
     static int color(String c, int def) { try { return android.graphics.Color.parseColor(c); } catch (RuntimeException e) { return def; } }
 
+    /** Gambar budget: ikon kategorinya, atau emoji kalau bukan kategori yang dikenal. */
+    static android.view.View art(MainActivity a, JSONObject b, int size) {
+        String c = b.optString("icon", "\uD83D\uDCB8") + " " + b.optString("name");
+        return Cats.art(c).length() > 0 ? Cats.badge(a, c, size) : Ui.emoji(a, b.optString("icon", "\uD83D\uDCB8"), color(b.optString("color"), Ui.NOTE), size);
+    }
+
     @Override void fill() {
-        body.addView(header("Budget", plus("Tambah budget", () -> edit(-1))));
+        body.addView(header("Budget", null));
         final long[] sp = Store.budgetSpent();
-        if (sp.length == 0) { card(10).addView(Ui.empty(a, "target", "Belum ada budget", "Tentukan batas belanja per kategori supaya pengeluaran terkendali.")); return; }
-        long lim = 0, used = 0;
-        for (int i = 0; i < sp.length; i++) { lim += Store.budgets.optJSONObject(i).optLong("limit"); used += sp[i]; }
-        LinearLayout c = card(8);
-        c.addView(Ui.text(a, "Sisa budget " + Fmt.BULAN[Fmt.month(Fmt.today())], 13.5f, Ui.muted, 7));
-        long left = lim - used;
-        Ui.add(c, Ui.fit(a, Fmt.signed(left), 28, left < 0 ? Ui.red : Ui.text, 8), 7);
-        Ui.add(c, new Charts.Bar(a, lim > 0 ? used / (float) lim : 0, used > lim ? Ui.red : used > lim * .8 ? Ui.amber : Ui.green, first), Ui.M, 10, 0, 0, 16, 0, 0);
-        Ui.add(c, Ui.text(a, Fmt.rp(used) + " terpakai dari " + Fmt.rp(lim), 13, Ui.muted, 5), 10);
-        for (int i = 0; i < sp.length; i++) {
-            final int k = i;
-            JSONObject b = Store.budgets.optJSONObject(i);
-            long l = b.optLong("limit");
-            int pct = l > 0 ? Math.round(sp[i] * 100f / l) : 0, col = color(b.optString("color"), Ui.green);
-            LinearLayout x = Ui.row(a);
-            x.setBackground(Ui.tap(Ui.surface, 20));
-            Ui.pad(x, 14, 14, 16, 14);
-            Ui.add(x, Ui.emoji(a, b.optString("icon", "💸"), col, 44), 44, 44, 0, 0, 0, 13, 0);
-            LinearLayout t = Ui.col(a), h = Ui.row(a);
-            Ui.grow(h, Ui.one(Ui.text(a, b.optString("name"), 15.5f, Ui.text, 7)), 0);
-            Ui.add(h, Ui.text(a, pct + "%", 14, pct >= 100 ? Ui.red : pct >= 80 ? Ui.amber : Ui.sub, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
-            t.addView(h);
-            Ui.add(t, new Charts.Bar(a, pct / 100f, pct >= 100 ? Ui.red : pct >= 80 ? Ui.amber : col, first), Ui.M, 8, 0, 0, 9, 0, 8);
-            t.addView((Ui.fit(a, sp[i] > l ? "Lewat " + Fmt.rp(sp[i] - l) + " dari batas " + Fmt.rp(l) : "Sisa " + Fmt.rp(l - sp[i]) + " dari " + Fmt.rp(l), 12.5f, sp[i] > l ? Ui.red : Ui.muted, 5)));
-            Ui.grow(x, t, 0);
-            Ui.press(x, () -> edit(k));
-            Ui.add(body, x, 8);
+        final boolean hide = Store.flag("hide");
+        final String t = Fmt.today();
+        if (sp.length == 0) body.addView(Ui.empty(a, "m-budget", "Belum ada budget", "Tentukan batas belanja per kategori supaya pengeluaran terkendali."));
+        else {
+            long lim = 0, used = 0;
+            for (int i = 0; i < sp.length; i++) { lim += Store.budgets.optJSONObject(i).optLong("limit"); used += sp[i]; }
+            long left = lim - used;
+            String x = left < 0 ? "Lewat " : "Sisa ", y = hide ? "Rp ••••" : Fmt.rp(Math.abs(left));
+            android.text.SpannableString s = new android.text.SpannableString(x + y + " sampai " + Fmt.daysIn(Fmt.year(t), Fmt.month(t)) + " " + Fmt.BULAN[Fmt.month(t)]);
+            s.setSpan(new android.text.style.TypefaceSpan(Ui.font(8)), x.length(), x.length() + y.length(), 33);
+            s.setSpan(new android.text.style.ForegroundColorSpan(left < 0 ? Ui.red : Ui.text), x.length(), x.length() + y.length(), 33);
+            Ui.add(body, Ui.lines(Ui.text(a, s, 16, Ui.sub, 5)), 6);
         }
+        LinearLayout r = null;
+        for (int i = 0; i < sp.length; i++) {
+            if (i % 2 == 0) { r = Ui.row(a); Ui.add(body, r, i == 0 ? 14 : 12); }
+            Ui.add(r, tank(i, sp[i], hide), 0, 184, 1, i % 2 == 0 ? 0 : 12, 0, 0, 0);
+        }
+        if (sp.length % 2 == 1) Ui.add(r, new android.view.View(a), 0, 184, 1, 12, 0, 0, 0);
+        Ui.add(body, Ui.btn(a, "+  Tambah budget", true, () -> edit(-1)), 18);
+    }
+    /** Tangki satu kategori: tinggi airnya adalah sisa budget. */
+    private android.view.View tank(final int i, long spent, boolean hide) {
+        JSONObject b = Store.budgets.optJSONObject(i);
+        long lim = b.optLong("limit"), left = lim - spent;
+        float part = lim > 0 ? Math.max(0, Math.min(1, left / (float) lim)) : 0;
+        boolean low = part <= .2f;
+        android.widget.FrameLayout f = new android.widget.FrameLayout(a);
+        Air air = new Air(a);
+        air.back = Ui.raised;
+        air.front = low ? Ui.tema.a : Ui.tema.a2; air.front2 = low ? Ui.tema.b : Ui.tema.b2;
+        air.top = Ui.dp(16); air.bottom = Ui.dp(34); air.amp = Ui.dp(3.5f);
+        air.level = part <= 0 ? Ui.dp(200) : Ui.dp(184) * (1 - part);
+        f.addView(air, Ui.fl(Ui.M, Ui.M, 0));
+        LinearLayout c = Ui.col(a), h = Ui.row(a);
+        Ui.pad(c, 14, 12, 10, 0);
+        Ui.add(h, art(a, b, 34), 34, 34, 0, 0, 0, 9, 0);
+        Ui.grow(h, Ui.fit(a, Cats.brief(b.optString("name")), 16, Ui.text, 7), 0);
+        c.addView(h);
+        Ui.add(c, Ui.fit(a, hide ? "Rp ••••" : (left < 0 ? "-" : "") + Fmt.rp(Math.abs(left)), 21, left < 0 ? Ui.red : Ui.text, 8), 8);
+        Ui.add(c, Ui.fit(a, hide ? Math.round(part * 100) + "% tersisa" : (left < 0 ? "lewat dari " : "sisa dari ") + Fmt.rp(lim), 14, Ui.text, 5), 1);
+        f.addView(c, Ui.fl(Ui.M, Ui.W, 0));
+        f.setContentDescription("Budget " + b.optString("name"));
+        Ui.press(f, () -> edit(i));
+        return f;
     }
 
     private void edit(final int i) {

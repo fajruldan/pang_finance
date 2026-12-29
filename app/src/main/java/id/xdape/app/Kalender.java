@@ -32,7 +32,7 @@ final class Kalender extends View {
     }
     private int first() { return Fmt.dow(ym + "-01"); }
     private int days() { return Fmt.daysIn(Fmt.year(ym + "-01"), Fmt.month(ym + "-01")); }
-    private int cell() { return Ui.dp(money ? 56 : 46); }
+    private int cell() { return Ui.dp(money ? 57 : 46); }
     private int head() { return Ui.dp(30); }
     int tall() { return head() + (first() + days() + 6) / 7 * cell() + getPaddingTop() + getPaddingBottom(); }
 
@@ -115,7 +115,7 @@ final class Kalender extends View {
         p.setStyle(Paint.Style.FILL);
         for (int i = 0; i < 7; i++) {
             p.setTypeface(Ui.font(7));
-            p.setTextSize(Ui.dp(12));
+            p.setTextSize(Ui.dp(14));
             p.setColor(i == 0 ? Ui.red : Ui.muted);
             c.drawText(Fmt.HR[i], x0 + w * i + w / 2, y0 + Ui.dp(16), p);
         }
@@ -128,19 +128,20 @@ final class Kalender extends View {
             String s = ym + "-" + Fmt.two(d);
             boolean on = s.equals(sel), now = s.equals(today);
             r.set(x + g, y + g, x + w - g, y + h - g);
-            if (on || money && (in[d] > 0 || out[d] > 0)) {
-                p.setColor(on ? Ui.NOTE : Ui.bg);
-                c.drawRoundRect(r, Ui.dp(12), Ui.dp(12), p);
+            if (on) {
+                p.setColor(Ui.NOTE);
+                c.drawRoundRect(r, Ui.dp(15), Ui.dp(15), p);
             }
             if (now && !on) {
                 p.setStyle(Paint.Style.STROKE);
-                p.setStrokeWidth(Ui.dp(1.6f));
-                p.setColor(Ui.green);
-                c.drawRoundRect(r, Ui.dp(12), Ui.dp(12), p);
+                p.setStrokeWidth(Ui.dp(2));
+                p.setColor(Ui.link);
+                r.inset(Ui.dp(1), Ui.dp(1));
+                c.drawRoundRect(r, Ui.dp(14), Ui.dp(14), p);
                 p.setStyle(Paint.Style.FILL);
             }
             p.setTypeface(Ui.font(now || on ? 8 : 7));
-            p.setTextSize(Ui.dp(14.5f));
+            p.setTextSize(Ui.dp(17));
             p.setColor(on ? Ui.INK : k % 7 == 0 ? Ui.red : Ui.text);
             c.drawText("" + d, cx, y + (money ? Ui.dp(19) : h / 2 + Ui.dp(5)), p);
             if (!money) continue;
@@ -150,16 +151,16 @@ final class Kalender extends View {
                 continue;
             }
             float ty = y + Ui.dp(33);
-            if (in[d] > 0) { small(c, "+" + mini(in[d]), cx, ty, w, on ? Ui.INK : Ui.green); ty += Ui.dp(12.5f); }
+            if (in[d] > 0) { small(c, "+" + mini(in[d]), cx, ty, w, on ? Ui.INK : Ui.green); ty += Ui.dp(14); }
             if (out[d] > 0) small(c, "-" + mini(out[d]), cx, ty, w, on ? Ui.INK : Ui.red);
         }
         c.restore();
     }
     private void small(Canvas c, String s, float x, float y, float w, int color) {
         p.setTypeface(Ui.font(7));
-        p.setTextSize(Ui.dp(10.5f));
-        float n = p.measureText(s), max = w - Ui.dp(6);
-        if (n > max) p.setTextSize(Ui.dp(10.5f) * max / n);
+        p.setTextSize(Ui.dp(12.5f));
+        float n = p.measureText(s), max = w - Ui.dp(3);
+        if (n > max) p.setTextSize(Ui.dp(12.5f) * max / n);
         p.setColor(color);
         c.drawText(s, x, y, p);
     }
@@ -178,7 +179,7 @@ final class Kalender extends View {
         final String[] m = {max.length() > 0 && ym.compareTo(max) > 0 ? max : ym};
         final android.widget.ImageView[] nx = new android.widget.ImageView[2];
         final Kalender[] k = new Kalender[1];
-        final TextView label = Ui.center(Ui.text(a, "", 16, Ui.text, 7));
+        final TextView label = Ui.center(Ui.text(a, "", 17, Ui.text, 7));
         final Runnable show = () -> {
             if (max.length() > 0 && m[0].compareTo(max) > 0) m[0] = max;
             if (m[0].compareTo(min) < 0) m[0] = min;
@@ -194,7 +195,7 @@ final class Kalender extends View {
         k[0].min = min;
         k[0].swipe = n -> { m[0] = Fmt.ymPlus(m[0], n); show.run(); };
         LinearLayout r = Ui.row(a);
-        r.setBackground(Ui.box(Ui.surface, 17));
+        r.setBackground(Ui.box(Ui.surface, 24));
         nx[1] = Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); });
         Ui.add(r, nx[1], 48, 48, 0, 0, 0, 0, 0);
         label.setMinHeight(Ui.dp(48));

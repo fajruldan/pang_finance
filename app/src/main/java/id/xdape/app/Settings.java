@@ -25,17 +25,6 @@ final class Settings extends Screen.Page {
 
     @Override void fill() {
         body.addView(header("Pengaturan", null));
-        section("Tampilan");
-        LinearLayout c = card(8);
-        c.addView(Ui.text(a, "Tema", 15.5f, Ui.text, 7));
-        LinearLayout r = Ui.row(a);
-        String[] n = {"Ikut HP", "Terang", "Gelap"};
-        final int cur = App.prefs().getInt("theme", 0);
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            Ui.add(r, Ui.chip(a, n[i], i == cur, () -> { if (k == cur) return; App.prefs().edit().putInt("theme", k).apply(); a.recreate(); }), 0, Ui.W, 1, i == 0 ? 0 : 8, 0, 0, 0);
-        }
-        Ui.add(c, r, 12);
         flag("eye-off", "Sembunyikan nominal", "Saldo dan jumlah ditutup titik", "hide");
         flag("coins", "Kategori investasi", "Tabungan, emas, saham, deposito", "invest");
 
@@ -66,7 +55,7 @@ final class Settings extends Screen.Page {
         final EditText p2 = Form.password(s.body, "Ulangi password baru", 10);
         Form.label(s.body, "Password saat ini");
         final EditText old = Form.password(s.body, "Wajib diisi", 0);
-        final TextView err = Ui.lines(Ui.text(a, "", 13.5f, Ui.red, 7));
+        final TextView err = Ui.lines(Ui.text(a, "", 15, Ui.red, 7));
         Ui.add(s.body, err, 12);
         final boolean[] busy = {false};
         final TextView[] b = new TextView[1];

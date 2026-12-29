@@ -85,44 +85,65 @@ final class Charts {
         }
     }
 
-    static final class Donut extends View {
-        long[] v = {}; int[] col = {}; String mid = "", small = "";
-        private int midCol = Ui.text;
+    /** Batang pengeluaran per hari atau per bulan. Sentuh satu batang untuk melihat angkanya. */
+    static final class Days extends View {
+        private final long[] v; private final String[] lab; private final int now; private final String mark;
+        private int sel = -1;
         private float t = 1;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path q = new Path();
         private final RectF r = new RectF();
-        Donut(Context c) { super(c); }
-        void set(long[] v, int[] col, String mid, int midCol, String small, boolean anim) {
-            this.midCol = midCol;
-            this.v = v; this.col = col; this.mid = mid; this.small = small;
-            if (anim) run(this, f -> t = f, 700); else { t = 1; invalidate(); }
+        Days(Context c, long[] v, String[] lab, int now, String mark, boolean anim) {
+            super(c);
+            this.v = v; this.lab = lab; this.now = now; this.mark = mark;
+            setContentDescription("Grafik pengeluaran");
+            if (anim) run(this, f -> t = f, 600);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                int i = Math.max(0, Math.min(v.length - 1, (int) (e.getX() / getWidth() * v.length)));
+                sel = sel == i ? -1 : i;
+                invalidate();
+            }
+            return e.getActionMasked() != MotionEvent.ACTION_CANCEL;
         }
         @Override protected void onDraw(Canvas c) {
-            float w = Ui.dp(22), d = Math.min(getWidth(), getHeight()) - w, cx = getWidth() / 2f, cy = getHeight() / 2f;
-            r.set(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(w);
-            p.setColor(Ui.raised);
-            c.drawArc(r, 0, 360, false, p);
-            double sum = 0;
-            for (long x : v) sum += x;
-            float a = -90;
-            if (sum > 0) for (int i = 0; i < v.length; i++) {
-                float sw = (float) (v[i] / sum * 360) * t, gap = v.length > 1 && sw > 4 ? 2f : 0;
-                p.setColor(col[i]);
-                c.drawArc(r, a + gap / 2, Math.max(sw - gap, .5f), false, p);
-                a += sw;
-            }
+            int n = v.length;
+            float base = getHeight() - Ui.dp(22), slot = getWidth() / (float) n, w = Math.min(Ui.dp(26), slot * .74f), room = base - (sel >= 0 ? Ui.dp(22) : 0);
+            long max = 1;
+            for (long x : v) max = Math.max(max, x);
             p.setStyle(Paint.Style.FILL);
-            p.setTextAlign(Paint.Align.CENTER);
-            p.setTypeface(Ui.font(8));
-            p.setTextSize(Ui.dp(19));
-            p.setColor(midCol);
-            c.drawText(mid, cx, cy + Ui.dp(3), p);
-            p.setTypeface(Ui.font(5));
-            p.setTextSize(Ui.dp(12));
-            p.setColor(Ui.muted);
-            c.drawText(small, cx, cy + Ui.dp(21), p);
+            p.setTextSize(Ui.dp(13));
+            for (int i = 0; i < n; i++) {
+                float cx = slot * (i + .5f), h = v[i] > 0 ? Math.max(Ui.dp(4), room * v[i] / max * t) : Ui.dp(2), a = Math.min(w / 2, Ui.dp(5)), b = Math.min(Ui.dp(2), h / 2);
+                a = Math.min(a, h);
+                p.setColor(v[i] == 0 ? Ui.line : sel >= 0 ? i == sel ? Ui.NOTE : Ui.tema.a2 : i == now ? Ui.text : Ui.NOTE);
+                r.set(cx - w / 2, base - h, cx + w / 2, base);
+                q.reset();
+                q.addRoundRect(r, new float[]{a, a, a, a, b, b, b, b}, Path.Direction.CW);
+                c.drawPath(q, p);
+            }
+            float free = -1;
+            for (int i = 0; i < n; i++) {
+                boolean me = i == now;
+                String s = me && mark.length() > 0 && n > 7 ? mark : lab[i];
+                if (s.length() == 0) continue;
+                p.setTypeface(Ui.font(me ? 7 : 5));
+                float m = p.measureText(s), x = Math.max(0, Math.min(getWidth() - m, slot * (i + .5f) - m / 2));
+                if (!me && now > i && n > 7 && mark.length() > 0) { float nm = p.measureText(mark), nx = Math.max(0, Math.min(getWidth() - nm, slot * (now + .5f) - nm / 2)); if (x + m > nx - Ui.dp(6)) continue; }
+                if (x < free) continue;
+                p.setColor(me ? Ui.text : Ui.sub);
+                p.setTextAlign(Paint.Align.LEFT);
+                c.drawText(s, x, getHeight() - Ui.dp(4), p);
+                free = x + m + Ui.dp(4);
+            }
+            if (sel < 0) return;
+            String s = (lab[sel].length() > 0 && n <= 12 ? lab[sel] : "Tgl " + (sel + 1)) + ": " + (Store.flag("hide") ? "Rp ••••" : Fmt.rp(v[sel]));
+            p.setTypeface(Ui.font(7));
+            p.setTextSize(Ui.dp(14));
+            p.setColor(Ui.text);
+            float m = p.measureText(s);
+            c.drawText(s, Math.max(0, Math.min(getWidth() - m, slot * (sel + .5f) - m / 2)), Ui.dp(13), p);
         }
     }
 
@@ -266,7 +287,7 @@ final class Charts {
         Bar(Context c, float f, int color, boolean anim) { super(c); this.f = Math.min(1, Math.max(0, f)); this.color = color; if (anim) run(this, x -> t = x, 600); }
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), w = getWidth();
-            p.setColor(Ui.raised);
+            p.setColor(Ui.line);
             r.set(0, 0, w, h);
             c.drawRoundRect(r, h / 2, h / 2, p);
             if (f <= 0) return;
@@ -285,9 +306,9 @@ final class Charts {
         @Override protected void onDraw(Canvas c) {
             float h = getHeight(), k = h / 2 - Ui.dp(4);
             r.set(0, 0, getWidth(), h);
-            p.setColor(Ui.raised); c.drawRoundRect(r, h / 2, h / 2, p);
+            p.setColor(Ui.tema.off); c.drawRoundRect(r, h / 2, h / 2, p);
             p.setColor(Ui.alpha(Ui.NOTE, t)); c.drawRoundRect(r, h / 2, h / 2, p);
-            p.setColor(on ? Ui.INK : Ui.muted);
+            p.setColor(0xffffffff);
             c.drawCircle(h / 2 + (getWidth() - h) * t, h / 2, k, p);
         }
     }

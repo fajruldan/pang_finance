@@ -50,6 +50,35 @@ final class Cats {
         COLOR.put("🔧 Perawatan Kendaraan", 0xff94a3b8);
         COLOR.put("🪙 Pendapatan Lainnya", 0xff84cc16);
     }
+    /** Ikon garis dan warna terang tiap kategori di layar. Warna lama (color) tetap dipakai laporan, supaya sama dengan situs. */
+    private static final HashMap<String, Object[]> ART = new HashMap<>();
+    static {
+        Object[][] v = {{"Makanan", "c-makan", 0xfff0560b}, {"Minuman", "c-minum", 0xffb45309}, {"Transport", "c-bensin", 0xff1877f2}, {"Belanja", "c-belanja", 0xffe0218a}, {"Kesehatan", "c-obat", 0xffe11d48},
+            {"Olahraga", "c-gym", 0xff0369a1}, {"Perawatan Diri", "c-cukur", 0xffa21caf}, {"Hiburan", "c-main", 0xff9333ea}, {"Digital & Subscription", "c-hp", 0xff4f46e5}, {"Pendidikan", "c-sekolah", 0xffc2410c},
+            {"Rumah", "c-rumah", 0xff0c9a68}, {"Tagihan & Utilitas", "c-tagihan", 0xff7c3aed}, {"Keuangan / Finansial", "c-bank", 0xff475569}, {"Perjalanan & Liburan", "c-pesawat", 0xff0284c7}, {"Keluarga", "c-keluarga", 0xffbe185d}, {"Lainnya", "c-lain", 0xff0797b8},
+            {"Gaji", "c-gaji", 0xff0c9a68}, {"Lembur", "c-lembur", 0xff4f46e5}, {"Bonus & Tunjangan", "c-bonus", 0xffb45309}, {"Freelance & Proyek", "c-laptop", 0xff0e7490}, {"Bisnis & Usaha", "c-toko", 0xff0f766e}, {"Hadiah & Pemberian", "c-hadiah", 0xffe0218a}, {"Pendapatan Lainnya", "c-uang", 0xff4d7c0f},
+            {"Tabungan", "c-celengan", 0xff0284c7}, {"Dana Darurat", "c-tameng", 0xff0f766e}, {"Investasi", "c-grafik", 0xff4f46e5}, {"Emas", "c-emas", 0xffa16207}, {"Tabungan Tujuan", "c-target", 0xffe11d48}, {"Deposito", "c-deposito", 0xff475569}, {"Hasil Investasi", "c-naik", 0xff15803d}, {"Perawatan Kendaraan", "c-kunci", 0xff64748b}};
+        for (int i = 0; i < v.length; i++) ART.put((String) v[i][0], new Object[]{v[i][1], v[i][2], i});
+    }
+    /** Warna kategori di layar; kategori yang tidak dikenal memakai warna lamanya. */
+    static int vivid(String cat) { Object[] v = ART.get(name(cat)); return v == null ? color(cat) : (Integer) v[1]; }
+    /** Warna batang, sama dengan alas ikonnya. */
+    static int hue(String cat) { Object[] v = ART.get(name(cat)); return v == null || Tema.ikon == 1 ? vivid(cat) : Tema.badge((Integer) v[1], (Integer) v[2], Tema.ikon, Ui.dark, Ui.NOTE)[0]; }
+    /** Ikon kategori berwarna. Kategori yang tidak ada di daftar tetap memakai emojinya. */
+    static android.view.View badge(android.content.Context c, String cat, int size) {
+        Object[] v = ART.get(name(cat));
+        return v == null ? Ui.emoji(c, icon(cat), color(cat), size) : Ui.badge(c, (String) v[0], (Integer) v[1], (Integer) v[2], size);
+    }
+    /** Nama pendek untuk tempat sempit: "Digital & Subscription" jadi "Digital". Kategori tak dikenal tetap utuh. */
+    static String brief(String cat) {
+        String n = name(cat);
+        if (!ART.containsKey(n)) return n;
+        int i = n.indexOf(" & "), j = n.indexOf(" / ");
+        return i > 0 ? n.substring(0, i) : j > 0 ? n.substring(0, j) : n;
+    }
+    /** Nama ikon garis, "" kalau tidak dikenal. */
+    static String art(String cat) { Object[] v = ART.get(name(cat)); return v == null ? "" : (String) v[0]; }
+
     private static void o(String i, String n, String c, String w) { reg(OUT, i, n, c, w); }
     private static void i(String i, String n, String c, String w) { reg(IN, i, n, c, w); }
     private static void v(String i, String n, String c, String w) { reg(INV, i, n, c, w); }

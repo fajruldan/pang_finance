@@ -61,7 +61,7 @@ public class MainActivity extends Activity implements Store.Listener {
     }
 
     /** Ikon jam dan baterai: gelap di atas latar terang, terang di atas latar gelap. */
-    private void bars(boolean darkIcons) {
+    void bars(boolean darkIcons) {
         WindowInsetsController c = getWindow().getInsetsController();
         int m = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
         if (c != null) c.setSystemBarsAppearance(darkIcons ? m : 0, m);
@@ -70,15 +70,15 @@ public class MainActivity extends Activity implements Store.Listener {
     // ── tepi layar: di Android 16 aplikasi selalu digambar sampai ke belakang bilah status dan navigasi ──
     int left, top, right, bottom;
     private boolean keyboard;
+    /** Keyboard HP sedang terbuka. */
+    boolean typing() { return keyboard; }
     void inset(int l, int t, int r, int b, boolean kb) { left = l; top = t; right = r; bottom = b; keyboard = kb; fitEdges(); }
     private void fitEdges() {
         if (login != null) login.view.setPadding(left, top, right, bottom);
         if (nav != null) {
-            content.setPadding(left, top, right, keyboard ? bottom : 0);
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) nav.getLayoutParams();
-            lp.setMargins(left + Ui.dp(16), 0, right + Ui.dp(16), bottom > 0 ? bottom + Ui.dp(6) : Ui.dp(14));
-            nav.setLayoutParams(lp);
-            nav.setVisibility(keyboard ? View.GONE : View.VISIBLE);       // tidak menutupi hasil pencarian saat mengetik
+            content.setPadding(left, cur != null && cur.bleed() ? 0 : top, right, keyboard ? bottom : 0);
+            nav.edges(left, right, bottom);
+            nav.setVisibility(keyboard || cur != null && cur.alone() ? View.GONE : View.VISIBLE);       // tidak menutupi hasil pencarian saat mengetik
         }
         if (cur != null) cur.room(keyboard ? 0 : bottom);
         for (Sheet s : sheets) s.fitEdges();
@@ -99,7 +99,7 @@ public class MainActivity extends Activity implements Store.Listener {
         past.clear();
         lastFoto = 0; fotoTry = 0;
         lastRenew = System.currentTimeMillis();                  // sesi baru saja dibuat, tidak perlu diperpanjang dulu
-        Hero.period = 3;
+        Hero.period = 1;
         Form.hide(root);
         final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
@@ -139,9 +139,7 @@ public class MainActivity extends Activity implements Store.Listener {
         content = new FrameLayout(this);
         root.addView(content, 0, Ui.fl(Ui.M, Ui.M, 0));
         nav = new NavBar(this, i -> { if (i == NavBar.ADD) openForm(null, false); else showTab(i); });
-        FrameLayout.LayoutParams lp = Ui.fl(Ui.M, 68, Gravity.BOTTOM);
-        lp.setMargins(Ui.dp(16), 0, Ui.dp(16), Ui.dp(14));
-        root.addView(nav, 1, lp);
+        root.addView(nav, 1, Ui.fl(Ui.M, 78, Gravity.BOTTOM));
         fitEdges();
         tabs[0] = new Home(this); tabs[1] = new History(this); tabs[3] = new Recap(this); tabs[4] = new More(this);
         for (Screen s : tabs) if (s != null) s.view = null;
@@ -187,11 +185,14 @@ public class MainActivity extends Activity implements Store.Listener {
     private void show(final Screen s, int dir) {
         if (s == cur) { s.top(); return; }
         final View old = cur == null ? null : cur.view;
+        if (cur != null) cur.leave();
         nav.mini(false);
         pull = 0;
         cur = s;
         if (s.view == null) s.view = s.build(); else s.refresh();
+        content.setPadding(left, s.bleed() ? 0 : top, right, keyboard ? bottom : 0);
         s.room(keyboard ? 0 : bottom);
+        nav.setVisibility(keyboard || s.alone() ? View.GONE : View.VISIBLE);
         final View v = s.view;
         if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
         v.animate().cancel();
@@ -313,7 +314,7 @@ public class MainActivity extends Activity implements Store.Listener {
     private void toast(String s, String icon, int color, int bg, int ms) {          // warnanya ikut tema terang atau gelap
         if (toast != null) root.removeView(toast);
         LinearLayout l = Ui.row(this);
-        l.setBackground(Ui.box(bg, 18, Ui.alpha(color, .45f)));
+        l.setBackground(Ui.box(bg, 24, Ui.alpha(color, .45f)));
         l.setElevation(Ui.dp(40));
         Ui.pad(l, 14, 12, 18, 12);
         Ui.add(l, Ui.icon(this, icon, color, 20), 20, 20, 0, 0, 0, 10, 0);

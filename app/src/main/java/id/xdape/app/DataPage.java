@@ -25,7 +25,7 @@ final class DataPage extends Screen.Page {
         section("Buat laporan");
         item(body, "file-text", "Export PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
         item(body, "table", "Export Excel", "Rekap, grafik, dan daftar transaksi", null, () -> ask(false));
-        if (Dompet.note().length() > 0) Ui.add(body, Ui.lines(Ui.text(a, Dompet.note() + " Nyalakan dompet lain kalau ingin ikut masuk laporan.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
+        if (Dompet.note().length() > 0) Ui.add(body, Ui.lines(Ui.text(a, Dompet.note() + " Nyalakan dompet lain kalau ingin ikut masuk laporan.", 14, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
 
         section("Database");
         int p = Store.pending();
@@ -35,7 +35,7 @@ final class DataPage extends Screen.Page {
             LinearLayout w = Ui.row(a);
             w.setBackground(Ui.box(Ui.amberBg, 16));
             Ui.pad(w, 14, 13, 14, 13);
-            Ui.grow(w, Ui.lines(Ui.text(a, Store.syncWarn, 13.5f, Ui.amber, 7)), 0);
+            Ui.grow(w, Ui.lines(Ui.text(a, Store.syncWarn, 15, Ui.amber, 7)), 0);
             Ui.add(body, w, 8);
         }
         item(body, "cloud-download", "Pulihkan dari database", "Ganti isi HP ini dengan data di database", null, () -> {
@@ -93,7 +93,7 @@ final class DataPage extends Screen.Page {
         r.setBackground(Ui.tap(Ui.surface, 16));
         Ui.pad(r, 16, 13, 14, 13);
         t.addView(Ui.text(a, title, 15, Ui.text, 7));
-        Ui.add(t, Ui.text(a, sub, 13, Ui.muted, 5), 4);
+        Ui.add(t, Ui.text(a, sub, 14, Ui.muted, 5), 4);
         Ui.grow(r, t, 0);
         Ui.add(r, g, 50, 30, 0, 10, 0, 0, 0);
         Ui.press(r, g::flip);

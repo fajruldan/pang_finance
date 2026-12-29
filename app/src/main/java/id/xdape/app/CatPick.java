@@ -43,10 +43,9 @@ final class CatPick {
             if (i < hit.size()) {
                 final Cats.Cat k = hit.get(i);
                 boolean on = k.val.equals(cur);
-                c.setBackground(Ui.tap(on ? Ui.greenBg : Ui.surface, 18));
-                TextView em = Ui.emoji(a, k.icon, k.color, 42);
-                c.addView(em, new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
-                TextView t = Ui.center(Ui.text(a, k.name, 12, on ? Ui.green : Ui.text, 7));
+                c.setBackground(on ? Ui.tapLine(Ui.raised, 22, Ui.link) : Ui.tap(Ui.surface, 22));
+                c.addView(Cats.badge(a, k.val, 42), new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
+                TextView t = Ui.center(Ui.text(a, k.name, 13, on ? Ui.link : Ui.text, 7));
                 t.setMaxLines(2);
                 Ui.pad(t, 4, 0, 4, 0);
                 Ui.add(c, t, 7);

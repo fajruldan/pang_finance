@@ -7,7 +7,7 @@ import android.graphics.Path;
 import android.graphics.PathMeasure;
 import android.view.View;
 
-/** Animasi layar penuh: centang hijau saat masuk, panah keluar pintu merah saat logout. */
+/** Animasi layar penuh: centang saat masuk, panah keluar pintu merah saat logout. */
 final class Curtain extends View {
     private final boolean in; private final String title, small;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -32,7 +32,7 @@ final class Curtain extends View {
         c.drawCircle(cx, h * .72f, (float) Math.hypot(w, h) * seg(t, 0, .55f), p);
         float k = seg(t, .45f, .75f);
         if (k <= 0) return;
-        p.setColor(in ? Ui.NOTE_IN : 0xffe9685f);
+        p.setColor(in ? Tema.mix(Ui.NOTE, 0xffffffff, .22f) : 0xffe9685f);
         c.drawCircle(cx, cy, R * (.6f + .4f * k), p);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);

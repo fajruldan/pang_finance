@@ -18,7 +18,7 @@ import android.widget.TextView;
 final class Form {
     interface Change { void on(); }
 
-    static void label(LinearLayout p, String s) { Ui.add(p, Ui.text(p.getContext(), s, 13, Ui.sub, 7), Ui.M, Ui.W, 0, 2, 18, 0, 8); }
+    static void label(LinearLayout p, String s) { Ui.add(p, Ui.text(p.getContext(), s, 14, Ui.sub, 7), Ui.M, Ui.W, 0, 2, 18, 0, 8); }
 
     static EditText input(Context c, String hint, int type, int max) {
         EditText e = new EditText(c);
@@ -30,7 +30,7 @@ final class Form {
         e.setInputType(type);
         e.setTypeface(Ui.font(5));                 // tipe password mengganti huruf ke monospace
         e.setSingleLine((type & InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0);
-        e.setBackground(Ui.box(Ui.surface, 16, Ui.line));
+        e.setBackground(Ui.box(Ui.surface, 18));
         e.setMinHeight(Ui.dp(54));
         Ui.pad(e, 16, 0, 16, 0);
         e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(max)});
@@ -102,7 +102,7 @@ final class Form {
         eye.setOnClickListener(v -> {
             boolean hidden = e.getTransformationMethod() != null;
             e.setTransformationMethod(hidden ? null : android.text.method.PasswordTransformationMethod.getInstance());
-            eye.setImageDrawable(new Icon(hidden ? "eye-off" : "eye", hidden ? Ui.green : Ui.muted, Ui.dp(21)));
+            eye.setImageDrawable(new Icon(hidden ? "eye-off" : "eye", hidden ? Ui.link : Ui.muted, Ui.dp(21)));
             eye.setContentDescription(hidden ? "Sembunyikan password" : "Lihat password");
             e.setSelection(e.length());
         });
@@ -116,7 +116,7 @@ final class Form {
         Context c = p.getContext();
         if (label != null) label(p, label);
         LinearLayout l = Ui.row(c);
-        l.setBackground(Ui.box(Ui.surface, 16, Ui.line));
+        l.setBackground(Ui.tap(Ui.surface, 18));
         l.setMinimumHeight(Ui.dp(54));
         Ui.pad(l, 16, 0, 12, 0);
         Ui.add(l, Ui.icon(c, icon, Ui.muted, 20), 20, 20, 0, 0, 0, 12, 0);
@@ -133,10 +133,10 @@ final class Form {
         Two(Context c, String x, String y, boolean second, Change ch) {
             super(c);
             this.ch = ch;
-            setBackground(Ui.box(Ui.raised, 18));
+            setBackground(Ui.box(Ui.raised, 26));
             Ui.pad(this, 4, 4, 4, 4);
-            a = Ui.center(Ui.fit(c, x, 14.5f, Ui.sub, 7));
-            b = Ui.center(Ui.fit(c, y, 14.5f, Ui.sub, 7));
+            a = Ui.center(Ui.fit(c, x, 16, Ui.sub, 7));
+            b = Ui.center(Ui.fit(c, y, 16, Ui.sub, 7));
             Ui.add(this, a, 0, 44, 1, 0, 0, 0, 0);
             Ui.add(this, b, 0, 44, 1, 0, 0, 0, 0);
             a.setOnClickListener(v -> set(false));
@@ -146,10 +146,10 @@ final class Form {
         }
         void set(boolean s) { if (s == second) return; second = s; paint(); ch.on(); }
         private void paint() {
-            a.setBackground(second ? Ui.none() : Ui.box(Ui.redBg, 14));
-            b.setBackground(second ? Ui.box(Ui.greenBg, 14) : Ui.none());
-            a.setTextColor(second ? Ui.muted : Ui.red);
-            b.setTextColor(second ? Ui.green : Ui.muted);
+            a.setBackground(second ? Ui.none() : Ui.box(Ui.NOTE, 22));
+            b.setBackground(second ? Ui.box(Ui.NOTE, 22) : Ui.none());
+            a.setTextColor(second ? Ui.sub : Ui.INK);
+            b.setTextColor(second ? Ui.INK : Ui.sub);
         }
     }
 

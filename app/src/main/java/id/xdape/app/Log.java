@@ -95,15 +95,15 @@ final class Log extends Screen.Page {
         r.setBackground(Ui.box(Ui.surface, 18));
         Ui.pad(r, 14, 14, 14, 14);
         boolean del = k.equals("tx_delete");
-        android.widget.ImageView i = Ui.icon(a, ic, bad || del ? Ui.red : Ui.green, 18);
-        i.setBackground(Ui.box(bad || del ? Ui.redBg : Ui.greenBg, 12));
+        android.widget.ImageView i = Ui.icon(a, ic, bad || del ? Ui.red : Ui.link, 18);
+        i.setBackground(Ui.box(bad || del ? Ui.redBg : Ui.raised, 14));
         Ui.add(r, i, 36, 36, 0, 0, 0, 12, 0);
         t.addView(Ui.text(a, title, 14.5f, bad ? Ui.red : Ui.text, 7));
         long amt = o.optLong("amount");
-        if (tx && amt > 0) Ui.add(t, Ui.text(a, (in ? "+" : "-") + Fmt.rp(amt) + (s(o, "cat").length() > 0 ? " · " + Cats.name(s(o, "cat")) : ""), 13.5f, in ? Ui.green : Ui.sub, 7), 6);
-        if (s(o, "note").length() > 0) Ui.add(t, Ui.lines(Ui.text(a, s(o, "note"), 13, Ui.sub, 5)), 6);
+        if (tx && amt > 0) Ui.add(t, Ui.text(a, (in ? "+" : "-") + Fmt.rp(amt) + (s(o, "cat").length() > 0 ? " · " + Cats.name(s(o, "cat")) : ""), 15, in ? Ui.green : Ui.sub, 7), 6);
+        if (s(o, "note").length() > 0) Ui.add(t, Ui.lines(Ui.text(a, s(o, "note"), 14, Ui.sub, 5)), 6);
         long w = time(s(o, "at"));
-        Ui.add(t, Ui.lines(Ui.text(a, (w > 0 ? Fmt.waktu(w) : "") + " · " + s(o, "by") + (s(o, "device").length() > 0 ? "\n" + s(o, "device") : "") + (s(o, "ip").length() > 0 ? " · " + s(o, "ip") : ""), 12.5f, Ui.muted, 5)), 6);
+        Ui.add(t, Ui.lines(Ui.text(a, (w > 0 ? Fmt.waktu(w) : "") + " · " + s(o, "by") + (s(o, "device").length() > 0 ? "\n" + s(o, "device") : "") + (s(o, "ip").length() > 0 ? " · " + s(o, "ip") : ""), 13.5f, Ui.muted, 5)), 6);
         Ui.grow(r, t, 0);
         Ui.add(list, r, 8);
     }

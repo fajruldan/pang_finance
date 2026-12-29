@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#F2F6EF</color>
+    <color name="bg">#FFFFFF</color>
     <color name="icon_bg">#ECFDE2</color>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">#1D7A26</item>
-        <item name="android:colorControlHighlight">#1F0D1B08</item>
+        <item name="android:colorAccent">#1F66E0</item>
+        <item name="android:colorControlHighlight">#1F0E2A47</item>
     </style>
 </resources>
