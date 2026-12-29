@@ -42,7 +42,7 @@ final class TxForm {
         cat = v != null ? v.cat : "";
         date = v != null ? v.date : Fmt.today();
         svc = v != null ? v.svc : "";
-        wallet = v != null ? v.wallet : "";
+        wallet = old != null ? old.wallet : v != null && v.wallet.length() > 0 ? v.wallet : Dompet.use();
         picked = v != null;
         s = new Sheet(a, old != null ? "Ubah transaksi" : fill != null ? "Hasil scan" : "Catat transaksi", true);
         s.lock();

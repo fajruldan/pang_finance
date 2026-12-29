@@ -99,14 +99,24 @@ final class Hero {
     static String until() { return period == 2 ? Fmt.ymLast(Fmt.ymPlus(Fmt.today().substring(0, 7), -1)) : null; }
     private View make() {
         final boolean hide = Store.flag("hide");
-        long[] v = Store.sum(txs());
+        // Dompet menyala: kartu ini hanya menjumlahkan dompet yang diaktifkan.
+        final List<String> act = Dompet.on() ? Dompet.actives() : null;
+        List<Tx> mine = txs();
+        if (act != null) { mine = new java.util.ArrayList<>(); for (Tx x : txs()) if (act.contains(Dompet.of(x))) mine.add(x); }
+        long[] v = Store.sum(mine);
         // Saldo = uang yang benar-benar tersisa, termasuk sisa sebelum periode ini; "Bln Lalu" = sisa pada akhir bulan lalu.
         // Periode hanya memilih pemasukan dan pengeluarannya. Hitungannya sama dengan renderBalance() di situs.
         String now = Fmt.today(), ym = now.substring(0, 7), from = period == 0 ? Fmt.plus(now, -6) : (period == 2 ? Fmt.ymPlus(ym, -1) : ym) + "-01";
-        long bal = 0, carry = 0;
+        long bal = 0, carry = 0, moved = 0;
         for (Tx x : Store.txs) {
+            if (act != null && !act.contains(Dompet.of(x))) continue;
             long k = x.income ? x.amount : -x.amount;
             if (period != 2 || x.date.compareTo(ym + "-01") < 0) bal += k;
+            if (period != 3 && x.date.compareTo(from) < 0) carry += k;
+        }
+        if (act != null) for (Tx x : Store.moves) {
+            long k = Dompet.flow(x, act);
+            if (period != 2 || x.date.compareTo(ym + "-01") < 0) { bal += k; if (period == 3 || x.date.compareTo(from) >= 0) moved += k; }
             if (period != 3 && x.date.compareTo(from) < 0) carry += k;
         }
         LinearLayout c = Ui.col(a);
@@ -114,7 +124,7 @@ final class Hero {
         Ui.pad(c, 18, 10, 10, 16);
 
         LinearLayout top = Ui.row(a);
-        Ui.grow(top, t("Total saldo", 13, muted, false), 0);
+        Ui.grow(top, act == null ? t("Total saldo", 13, muted, false) : Ui.one(t(act.size() == 1 ? "Saldo " + Dompet.name(act.get(0)) : "Total " + act.size() + " dompet", 13, muted, false)), 0);
         LinearLayout per = Ui.row(a);
         per.setBackground(Ui.tapLine(0, 100, border2));
         Ui.pad(per, 12, 0, 8, 0);
@@ -140,14 +150,8 @@ final class Hero {
         blur(amount, hide, 14);
         Ui.add(c, amount, Ui.M, Ui.W, 0, 0, 0, 8, 0);
 
-        if (carry != 0) {
-            LinearLayout r = Ui.row(a);
-            r.addView(t("Termasuk sisa sebelumnya ", 12.5f, muted, false));
-            TextView n = t(Fmt.signed(carry), 12.5f, sub, true);
-            blur(n, hide, 5);
-            Ui.grow(r, n, 0);
-            Ui.add(c, r, Ui.M, Ui.W, 0, 0, 4, 8, 0);
-        }
+        extra(c, "Termasuk sisa sebelumnya ", carry, hide);
+        extra(c, moved > 0 ? "Pindahan dari dompet lain " : "Dipindah ke dompet lain ", moved, hide);
 
         LinearLayout two = Ui.row(a);
         Ui.grow(two, stat("arrow-down-left", "Pemasukan", Fmt.rp(v[0]), green, hide), 0);
@@ -156,6 +160,15 @@ final class Hero {
         return c;
     }
 
+    private void extra(LinearLayout c, String label, long v, boolean hide) {
+        if (v == 0) return;
+        LinearLayout r = Ui.row(a);
+        r.addView(t(label, 12.5f, muted, false));
+        TextView n = t(Fmt.signed(v), 12.5f, sub, true);
+        blur(n, hide, 5);
+        Ui.grow(r, n, 0);
+        Ui.add(c, r, Ui.M, Ui.W, 0, 0, 4, 8, 0);
+    }
     /** Panah dan nominal dalam satu baris; warnanya sudah membedakan masuk dan keluar. */
     private LinearLayout stat(String icon, String label, String v, int color, boolean hide) {
         LinearLayout l = Ui.row(a);
