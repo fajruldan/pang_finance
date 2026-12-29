@@ -11,7 +11,25 @@ final class Home extends Screen.Page {
     private static int chart;                       // 0 minggu, 1 bulan, 2 tahun
     private TextView state;
     private Charts.Bars bars;
+    private Tarik tarik;
+    private boolean asked, began;                   // layar ditarik; sinkronnya sudah mulai
     Home(MainActivity a) { super(a, 0); }
+
+    @Override android.widget.ScrollView scroller() {
+        return tarik = new Tarik(a, () -> {
+            asked = true;
+            began = false;
+            a.pull();
+            final Tarik t = tarik;
+            App.main.postDelayed(() -> { if (asked && t == tarik) finish(false); }, 60000);     // jaga-jaga, jangan berputar selamanya
+        });
+    }
+    @Override android.view.View wrap(android.widget.ScrollView s) { return tarik.wrap(); }
+    private void finish(boolean ok) {
+        asked = false;
+        tarik.done(ok);
+        if (!ok && a.shows(this)) a.toast(Store.syncError.length() > 0 ? Store.syncError : "Belum berhasil, coba lagi", true);
+    }
 
     /** Baris kecil di bawah tanggal, hanya muncul kalau data belum bisa terkirim. */
     private void problem() {
@@ -22,7 +40,9 @@ final class Home extends Screen.Page {
     @Override void sync() {
         if (state == null) return;
         problem();
-        if (!Store.syncing) refresh();
+        if (Store.syncing) { if (asked) began = true; return; }
+        refresh();
+        if (asked && began) finish(Store.syncError.length() == 0);
     }
 
     @Override void fill() {

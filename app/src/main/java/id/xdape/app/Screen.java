@@ -15,6 +15,8 @@ abstract class Screen {
     abstract void refresh();
     void sync() { }
     boolean sub() { return false; }
+    /** Tab yang sedang terbuka ditekan lagi: kembali ke paling atas. */
+    void top() { }
     /** Ruang kosong di bawah isi, supaya baris terakhir tidak tertutup menu melayang. */
     void room(int bottom) { }
 
@@ -39,11 +41,12 @@ abstract class Screen {
     /** Halaman gulir biasa: isi dibangun ulang setiap data berubah, posisi gulir tetap. */
     abstract static class Page extends Screen {
         LinearLayout body;
+        ScrollView scroll;
         boolean first = true;
         Page(MainActivity a, int tab) { super(a, tab); }
         abstract void fill();
         @Override View build() {
-            ScrollView s = new ScrollView(a);
+            ScrollView s = scroll = scroller();
             s.setVerticalScrollBarEnabled(false);
             s.setOnScrollChangeListener((v, x, y, ox, oy) -> { if (a.shows(this)) a.scrolled(y - oy, y <= 0); });
             s.setClipToPadding(false);
@@ -51,8 +54,11 @@ abstract class Screen {
             Ui.pad(body, 18, 10, 18, 116);
             s.addView(body);
             refresh();
-            return s;
+            return wrap(s);
         }
+        ScrollView scroller() { return new ScrollView(a); }
+        View wrap(ScrollView s) { return s; }
+        @Override void top() { if (scroll != null) scroll.smoothScrollTo(0, 0); }
         @Override void room(int bottom) { if (body != null) body.setPadding(Ui.dp(18), Ui.dp(10), Ui.dp(18), Ui.dp(104) + bottom); }
         @Override void refresh() {
             if (body == null) return;

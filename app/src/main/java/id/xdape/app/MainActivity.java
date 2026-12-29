@@ -182,7 +182,7 @@ public class MainActivity extends Activity implements Store.Listener {
     }
     void openSub(Screen s) { Form.hide(root); subs.add(s); show(s, 1); }
     private void show(final Screen s, int dir) {
-        if (s == cur) { if (s.view instanceof android.widget.ScrollView) ((android.widget.ScrollView) s.view).smoothScrollTo(0, 0); return; }
+        if (s == cur) { s.top(); return; }
         final View old = cur == null ? null : cur.view;
         nav.mini(false);
         pull = 0;
