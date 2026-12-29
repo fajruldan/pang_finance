@@ -59,9 +59,6 @@ final class Home extends Screen.Page {
             App.prefs().edit().putInt("theme", next).apply();
             a.recreate();
         }), 40, 44, 0, 6, 0, 0, 0);
-        final ImageView rf = Ui.iconBtn(a, "refresh-cw", Ui.sub, "Sinkronkan", () -> { });
-        Ui.press(rf, () -> { rf.animate().rotationBy(360).setDuration(700).start(); a.pullNow(); });
-        Ui.add(h, rf, 40, 44, 0, 0, 0, 0, 0);
         body.addView(h);
 
         Hero.alerts(a, body);                           // peringatan budget selalu paling atas, seperti di situs

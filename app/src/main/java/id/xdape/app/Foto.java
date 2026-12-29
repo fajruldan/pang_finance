@@ -101,7 +101,7 @@ final class Foto {
     /** Keadaan foto untuk kartu profil: "" kalau tidak ada yang perlu dikatakan. */
     static String state() {
         if (Store.flag("foto_kirim")) return "Foto belum tersimpan di database, dicoba lagi otomatis";
-        return get() != null && App.prefs().getLong(Store.pref("foto_rev"), 0) > 0 ? "Foto tersimpan di database" : "";
+        return "";
     }
 
     // ── tampilan ──

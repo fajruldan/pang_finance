@@ -17,7 +17,7 @@ android {
         targetSdk 36
         // naik sendiri di setiap build GitHub, supaya APK baru selalu bisa dipasang di atas yang lama
         versionCode 10 + (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
-        versionName '1.21'
+        versionName '1.22'
     }
 
     signingConfigs {

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Dompet: uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan sendiri di Pengaturan.
+ * Dompet: uang dipisah menurut tempatnya (tunai, ATM, dan lainnya). Dinyalakan dan diatur di Menu, halaman ini saja.
  * Daftarnya disimpan di Store.wallets dan sama dengan situs: [{id, name, emoji, on}], yang pertama selalu dompet utama
  * dan membawa tanda nyala. Transaksi tanpa dompet, atau yang dompetnya sudah dihapus, dihitung di dompet utama,
  * jadi tidak ada uang yang hilang. Dompet bisa diaktifkan satu atau beberapa (active, di dompet pertama): dompet
@@ -141,6 +141,15 @@ final class Dompet extends Screen.Page {
 
     // ── halaman ──
     @Override void fill() {
+        final boolean use = on();
+        final Charts.Toggle all = new Charts.Toggle(a, use);
+        all.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(50), Ui.dp(30)));
+        all.setContentDescription("Fitur dompet");
+        if (!use) {
+            body.addView(header("Dompet", null));
+            item(body, "wallet", "Fitur dompet", "Pisahkan uang di ATM, tunai, dan lainnya", all, () -> { all.flip(); App.main.postDelayed(() -> turn(true), 220); });
+            return;
+        }
         body.addView(header("Dompet", plus("Tambah dompet", () -> { if (count() >= MAX) a.toast("Paling banyak " + MAX + " dompet", true); else edit(null); })));
         final boolean hide = Store.flag("hide");
         HashMap<String, Long> b = balances(null);
@@ -182,6 +191,8 @@ final class Dompet extends Screen.Page {
             }
             if (!two) Ui.add(body, Ui.lines(Ui.text(a, "Untuk memindah uang atau transaksi, nyalakan dulu kedua dompetnya.", 13, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
         }
+        section("Pengaturan");
+        item(body, "wallet", "Fitur dompet", "Kalau dimatikan, semua uang dihitung jadi satu", all, () -> { all.flip(); App.main.postDelayed(() -> turn(false), 220); });
         int shown = 0;
         for (final Tx m : Store.moves) {
             if (!act.contains(real(m.wallet)) && !act.contains(real(m.to))) continue;

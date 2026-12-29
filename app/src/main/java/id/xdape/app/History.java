@@ -26,7 +26,7 @@ final class History extends Screen {
 
     private final ArrayList<Object> rows = new ArrayList<>();
     private LinearLayout top, chips;
-    private android.widget.ImageView next;
+    private android.widget.ImageView next, prev;
     private TextView month, sum, sumIn, sumOut;
     private EditText search;
     private FrameLayout holder;
@@ -58,7 +58,8 @@ final class History extends Screen {
         top.addView(h);
         LinearLayout m = Ui.row(a);
         m.setBackground(Ui.box(Ui.surface, 17));
-        Ui.add(m, Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> step(-1)), 48, 48, 0, 0, 0, 0, 0);
+        prev = Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> step(-1));
+        Ui.add(m, prev, 48, 48, 0, 0, 0, 0, 0);
         month = Ui.center(Ui.text(a, "", 15.5f, Ui.text, 7));
         month.setMinHeight(Ui.dp(48));
         Ui.press(month, this::pick);
@@ -117,12 +118,17 @@ final class History extends Screen {
         return p;
     }
     /** Bulan (atau tanggal) di depan yang belum punya transaksi tidak dibuka. */
+    /** Sebelum bulan paling awal (Januari 2026) tidak ada apa-apa. */
+    private boolean start() {
+        if (ym.length() == 0) return false;
+        return (day.length() > 0 && !cal ? Fmt.plus(day, -1).substring(0, 7) : Fmt.ymPlus(ym, -1)).compareTo(Kalender.low()) < 0;
+    }
     private boolean end() {
         if (ym.length() == 0) return false;
         return (day.length() > 0 && !cal ? Fmt.plus(day, 1).substring(0, 7) : Fmt.ymPlus(ym, 1)).compareTo(Kalender.last()) > 0;
     }
     void step(int n) {
-        if (n > 0 && end()) return;
+        if (n > 0 ? end() : start()) return;
         if (day.length() > 0 && !cal) { show(Fmt.plus(day, n)); return; }       // satu tanggal sedang dibuka: geser per hari
         ym = ym.length() == 0 ? Fmt.today().substring(0, 7) : Fmt.ymPlus(ym, n);
         day = "";
@@ -138,7 +144,8 @@ final class History extends Screen {
     }
     /** Tampilan Kalender: tekan nama bulan, daftar bulan muncul dari bawah. */
     private void months() {
-        String hi = Fmt.today().substring(0, 7), lo = Fmt.ymPlus(hi, -11);
+        String hi = Fmt.today().substring(0, 7), lo = Fmt.ymPlus(hi, -11), min = Kalender.low();
+        if (lo.compareTo(min) < 0) lo = min;
         for (Tx x : Dompet.txs()) { String m = x.date.substring(0, 7); if (m.compareTo(lo) < 0) lo = m; if (m.compareTo(hi) > 0) hi = m; }
         if (ym.compareTo(hi) > 0) hi = ym;
         if (ym.compareTo(lo) < 0) lo = ym;
@@ -175,6 +182,7 @@ final class History extends Screen {
         find.setVisibility(cal ? View.GONE : View.VISIBLE);
         month.setText(ym.length() == 0 ? "Semua waktu" : day.length() > 0 && !cal ? Fmt.HARI[Fmt.dow(day)] + ", " + Fmt.tgl(day) : Fmt.ymLabel(ym));
         next.setAlpha(end() ? .25f : 1f);
+        prev.setAlpha(start() ? .25f : 1f);
         boolean stuck = Store.pending() > 0 && Store.syncError.length() > 0;
         if (!stuck && kind == 3) kind = 0;
         chips.removeAllViews();
@@ -254,6 +262,7 @@ final class History extends Screen {
                     Ui.pad(k, 8, 10, 8, 8);
                 }
                 k.max = Kalender.last();
+                k.min = Kalender.low();
                 k.set(ym, day, ((Month) o).in, ((Month) o).out, Store.flag("hide"));
                 return k;
             }

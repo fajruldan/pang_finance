@@ -48,7 +48,16 @@ final class Kalender extends View {
         for (Tx x : Dompet.txs()) if (x.date.compareTo(m + "-99") > 0) m = x.date.substring(0, 7);
         return m;
     }
-    private boolean stuck(float dx) { return dx < 0 && max.length() > 0 && ym.compareTo(max) >= 0; }
+    static final String START = "2026-01";       // catatan dimulai tahun 2026
+    /** Bulan paling awal yang bisa dibuka. Hanya lebih awal dari START kalau memang ada transaksinya. */
+    static String low() {
+        String m = START, now = Fmt.today().substring(0, 7);
+        if (now.compareTo(m) < 0) m = now;                                  // jam HP salah: jangan sampai buntu
+        for (Tx x : Dompet.txs()) if (x.date.compareTo(m) < 0 && Fmt.valid(x.date)) m = x.date.substring(0, 7);
+        return m;
+    }
+    String min = "";                             // bulan paling awal yang boleh dibuka, "" = bebas
+    private boolean stuck(float dx) { return dx < 0 ? max.length() > 0 && ym.compareTo(max) >= 0 : min.length() > 0 && ym.compareTo(min) <= 0; }
     private float downX, downY, shift;           // shift = geseran tanggal di layar
     private boolean drag;
     private int move;                            // nomor animasi terakhir; yang lama berhenti sendiri
@@ -165,13 +174,16 @@ final class Kalender extends View {
     private static void open(final MainActivity a, final String ym, final String cur, final boolean money, final Got g, final More whole) {
         final Sheet s = new Sheet(a, "Pilih tanggal", false);
         final String max = money ? last() : "";                               // pemilih tanggal di form tetap bebas
+        final String min = low();
         final String[] m = {max.length() > 0 && ym.compareTo(max) > 0 ? max : ym};
-        final android.widget.ImageView[] nx = new android.widget.ImageView[1];
+        final android.widget.ImageView[] nx = new android.widget.ImageView[2];
         final Kalender[] k = new Kalender[1];
         final TextView label = Ui.center(Ui.text(a, "", 16, Ui.text, 7));
         final Runnable show = () -> {
             if (max.length() > 0 && m[0].compareTo(max) > 0) m[0] = max;
+            if (m[0].compareTo(min) < 0) m[0] = min;
             nx[0].setAlpha(m[0].equals(max) ? .25f : 1f);
+            nx[1].setAlpha(m[0].equals(min) ? .25f : 1f);
             label.setText(Fmt.ymLabel(m[0]));
             long[] in = new long[32], out = new long[32];
             if (money) for (Tx t : Store.range(m[0] + "-01", Fmt.ymLast(m[0]))) { if (t.income) in[Fmt.day(t.date)] += t.amount; else out[Fmt.day(t.date)] += t.amount; }
@@ -179,15 +191,17 @@ final class Kalender extends View {
         };
         k[0] = new Kalender(a, money, d -> { a.close(s); g.on(d); });
         k[0].max = max;
+        k[0].min = min;
         k[0].swipe = n -> { m[0] = Fmt.ymPlus(m[0], n); show.run(); };
         LinearLayout r = Ui.row(a);
         r.setBackground(Ui.box(Ui.surface, 17));
-        Ui.add(r, Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); }), 48, 48, 0, 0, 0, 0, 0);
+        nx[1] = Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); });
+        Ui.add(r, nx[1], 48, 48, 0, 0, 0, 0, 0);
         label.setMinHeight(Ui.dp(48));
-        final int y0 = Fmt.year(Fmt.today());
-        final String[] ys = new String[money ? 11 + Math.max(0, Fmt.year(max + "-01") - y0) : 21];
-        for (int i = 0; i < ys.length; i++) ys[i] = "" + (y0 - 10 + i);
-        Ui.press(label, () -> Sheet.choose(a, "Pilih tahun", ys, Fmt.year(m[0] + "-01") - y0 + 10, i -> { m[0] = ys[i] + m[0].substring(4); show.run(); }));
+        final int y0 = Fmt.year(min + "-01"), y1 = money ? Fmt.year(max + "-01") : Fmt.year(Fmt.today()) + 10;
+        final String[] ys = new String[Math.max(1, y1 - y0 + 1)];
+        for (int i = 0; i < ys.length; i++) ys[i] = "" + (y0 + i);
+        Ui.press(label, () -> Sheet.choose(a, "Pilih tahun", ys, Fmt.year(m[0] + "-01") - y0, i -> { m[0] = ys[i] + m[0].substring(4); show.run(); }));
         Ui.grow(r, label, 0);
         nx[0] = Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> { m[0] = Fmt.ymPlus(m[0], 1); show.run(); });
         Ui.add(r, nx[0], 48, 48, 0, 0, 0, 0, 0);

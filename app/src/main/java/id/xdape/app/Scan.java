@@ -143,7 +143,7 @@ final class Scan {
         for (Cats.Cat k : in ? Cats.IN : Cats.OUT) if (k.val.equals(want) || want.length() > 3 && want.contains(k.name)) cat = k.val;
         if (cat.length() == 0) cat = in ? "💵 Pendapatan Lainnya" : "💸 Lainnya";
         String d = r.optString("date");
-        return new Tx("", in, r.optString("desc"), cat, Cats.icon(cat), Math.max(0, Math.round(r.optDouble("amount", 0))), Fmt.valid(d) ? d : Fmt.today(), "", 0, "");
+        return new Tx("", in, r.optString("desc"), cat, Cats.icon(cat), Math.max(0, Math.round(r.optDouble("amount", 0))), Fmt.valid(d) && d.compareTo(Kalender.low()) >= 0 ? d : Fmt.today(), "", 0, "");
     }
     private Scan() {}
 }

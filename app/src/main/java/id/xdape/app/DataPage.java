@@ -65,7 +65,8 @@ final class DataPage extends Screen.Page {
             return Dompet.txs().isEmpty() ? new String[]{t, t} : new String[]{lo, hi};
         }
         String m = Fmt.ymPlus(ym, i == 3 ? -3 : -12);
-        return new String[]{Fmt.plus(m + "-" + Fmt.two(Math.min(Fmt.day(t), Fmt.day(Fmt.ymLast(m)))), 1), t};
+        String from = Fmt.plus(m + "-" + Fmt.two(Math.min(Fmt.day(t), Fmt.day(Fmt.ymLast(m)))), 1), min = Kalender.low() + "-01";
+        return new String[]{from.compareTo(min) < 0 ? min : from, t};
     }
 
     private static final String[] SHORT = {"Bulan-Ini", "Bulan-Lalu", "2-Minggu", "3-Bulan", "1-Tahun", "Semua"};

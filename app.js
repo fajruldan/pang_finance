@@ -207,6 +207,21 @@ function localDateStr(d) {
   }
 }
 function todayStr() { return localDateStr(new Date()); }
+// Catatan dimulai tahun 2026: tanggal sebelum itu tidak bisa dipilih di mana pun.
+// Hanya lebih awal kalau memang sudah ada transaksinya, supaya tetap bisa dibuka dan diperbaiki.
+function dateMin() {
+  let m = '2026-01-01';
+  (state.transactions || []).forEach(t => { if(t && /^\d{4}-\d\d-\d\d/.test(t.date || '') && t.date < m) m = t.date.slice(0, 8) + '01'; });
+  return m;
+}
+function dateTooOld(d) {
+  if(!d || d >= dateMin()) return false;
+  showToast('Tanggal paling awal ' + fmtTanggal(dateMin()));
+  return true;
+}
+['pointerdown', 'focusin'].forEach(ev => document.addEventListener(ev, e => {
+  if(e.target && e.target.type === 'date') e.target.min = dateMin();
+}, true));
 
 const BULAN_PENDEK  = ['','Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const BULAN_PANJANG = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
@@ -1624,7 +1639,8 @@ function getDateRange(period) {
     const d = new Date(now.getFullYear(), now.getMonth()-nm, 1);
     const last = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
     d.setDate(Math.min(now.getDate(), last) + 1);
-    return {from:localDateStr(d), to:localDateStr(now)};
+    const from = localDateStr(d), min = dateMin();
+    return {from: from < min ? min : from, to:localDateStr(now)};
   }
   if(period.startsWith('ym:')) { const [y,m]=period.slice(3).split('-'); return {from:y+'-'+m+'-01', to:y+'-'+m+'-'+new Date(parseInt(y),parseInt(m),0).getDate()}; }
   if(period.startsWith('yr:')) { const y=period.slice(3); return {from:y+'-01-01', to:y+'-12-31'}; }
@@ -2461,6 +2477,7 @@ function saveGoal() {
   if(!name){showToast('Masukkan nama tabungan');return;}
   if(!target||target<=0){showToast('Masukkan target yang valid');return;}
   if(!deadlineRaw){showToast('Pilih deadline');return;}
+  if(dateTooOld(deadlineRaw)) return;
   const parts = deadlineRaw.split('-');
   const deadlineDisplay = parts.length === 3
     ? (BULAN_PENDEK[parseInt(parts[1])] + ' ' + parts[0])
@@ -2783,6 +2800,7 @@ function saveMove() {
   if (!n) { showToast('Isi jumlah uangnya'); return; }
   if (from === to) { showToast('Pilih dua dompet yang berbeda'); return; }
   if (!date) { showToast('Pilih tanggal'); return; }
+  if (dateTooOld(date)) return;
   if (n > walFree(from)) { showToast(walName(from) + ' hanya berisi ' + rpSigned(walFree(from))); return; }
   walPutMove(moveEditing, from, to, n, date);
   save(); renderAll();
@@ -2837,6 +2855,7 @@ function addDraftTx() {
   if(!amount||amount<=0){showToast('Masukkan jumlah yang valid');return;}
   if(!desc){showToast('Masukkan keterangan');return;}
   if(!date){showToast('Pilih tanggal transaksi');return;}
+  if(dateTooOld(date)) return;
   txDrafts.push({type:txType,desc,cat,icon,amount,date,...getVehicleFields(cat),...walGet('tx-wallet')});
   const inp=document.getElementById('tx-amount-input');
   if(inp){inp.value='';inp.dataset.raw=0;}
@@ -2930,6 +2949,7 @@ async function saveTx() {
   if(!amount||amount<=0){showToast('Masukkan jumlah yang valid');return;}
   if(!desc){showToast('Masukkan keterangan');return;}
   if(!txDateVal){showToast('Pilih tanggal transaksi');return;}
+  if(dateTooOld(txDateVal)) return;
   const now=new Date();
 
   if(editingTxId) {
@@ -4549,7 +4569,7 @@ Kalau bukan struk/nota: {"error": "bukan struk"}`;
     document.getElementById('scan-result-desc').value = result.desc || '';
     document.getElementById('scan-result-amount').value = result.amount ? Number(result.amount).toLocaleString('id-ID') : '';
     document.getElementById('scan-result-amount').dataset.raw = result.amount || 0;
-    document.getElementById('scan-result-date').value = result.date || todayStr();
+    document.getElementById('scan-result-date').value = result.date >= dateMin() ? result.date : todayStr();
     document.getElementById('scan-result-notes').value = result.notes || '';
 
     const catSel = document.getElementById('scan-result-cat');
@@ -4595,6 +4615,7 @@ async function saveScanTx() {
   if (!desc) { showToast('Isi keterangan transaksi'); return; }
   if (!amount || amount <= 0) { showToast('Isi jumlah yang valid'); return; }
   if (!date) { showToast('Pilih tanggal'); return; }
+  if (dateTooOld(date)) return;
 
   const tx = {
     id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),

@@ -35,9 +35,11 @@ final class Recap extends Screen.Page {
         Collections.sort(l, Collections.reverseOrder());
         return l;
     }
+    /** Seluruh periode itu ada sebelum catatan dimulai. */
+    private static boolean early(int off) { return span(off)[1].compareTo(Kalender.low()) < 0; }
     /** Geseran setelah tombol panah ditekan; di mode Tahun, tahun kosong dilompati. off = tidak bisa digeser lagi. */
     private static int move(int dir) {
-        if (mode != 2) return dir > 0 && off == 0 ? 0 : off + dir;
+        if (mode != 2) return dir > 0 && off == 0 || dir < 0 && early(off - 1) ? off : off + dir;
         int now = Fmt.year(Fmt.today()), at = now + off, best = at;
         for (int y : years()) if (dir > 0 ? y > at && (best == at || y < best) : y < at && (best == at || y > best)) best = y;
         return best == at && dir > 0 ? 0 : best - now;                       // ke depan selalu bisa sampai tahun ini
@@ -54,7 +56,8 @@ final class Recap extends Screen.Page {
         else {
             int n = mode == 1 ? (now - Fmt.year(old)) * 12 + Fmt.month(t) - Fmt.month(old) : (int) (Fmt.epoch(t) - Fmt.epoch(old)) / 7;
             n = Math.max(-off, Math.min(mode == 0 ? 52 : 240, Math.max(11, n)));
-            for (int i = 0; i <= n; i++) l.add(-i);
+            String min = Kalender.low();
+            for (int i = 0; i <= n && (i <= -off || span(-i)[1].compareTo(min) >= 0); i++) l.add(-i);
         }
         String[] o = new String[l.size()];
         for (int i = 0; i < o.length; i++) o[i] = name(span(l.get(i)));

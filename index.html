@@ -1903,9 +1903,9 @@ div[data-more] { border-top: 1px solid var(--border); }
         </div>
         <div class="hist-date-row">
           <label>Dari</label>
-          <input type="date" id="hist-date-from" onchange="applyHistoryDateFilter()"/>
+          <input type="date" min="2026-01-01" id="hist-date-from" onchange="applyHistoryDateFilter()"/>
           <label>s/d</label>
-          <input type="date" id="hist-date-to" onchange="applyHistoryDateFilter()"/>
+          <input type="date" min="2026-01-01" id="hist-date-to" onchange="applyHistoryDateFilter()"/>
           <button class="hist-date-clear" onclick="clearHistoryDateFilter()" title="Reset tanggal" aria-label="Reset tanggal"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
         </div>
         <div class="filter-row">
@@ -1962,7 +1962,7 @@ div[data-more] { border-top: 1px solid var(--border); }
         </div>
         <div class="form-group">
           <label class="form-label">Deadline</label>
-          <input class="form-input" id="goal-deadline" type="date" onclick="this.showPicker && this.showPicker()"/>
+          <input class="form-input" id="goal-deadline" type="date" min="2026-01-01" onclick="this.showPicker && this.showPicker()"/>
         </div>
         <button class="submit-btn" onclick="saveGoal()">Simpan Tabungan</button>
       </div>
@@ -2228,7 +2228,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     <div class="tx-pair">
       <div class="form-group">
         <label class="form-label">Tanggal</label>
-        <input class="form-input" id="tx-date" type="date" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
+        <input class="form-input" id="tx-date" type="date" min="2026-01-01" onclick="this.showPicker()" placeholder="Pilih tanggal"/>
       </div>
       <div class="form-group wal-field" hidden>
         <label class="form-label" id="tx-wallet-label">Pakai dompet</label>
@@ -2312,7 +2312,7 @@ div[data-more] { border-top: 1px solid var(--border); }
     </div>
     <div class="form-group">
       <label class="form-label" for="move-date">Tanggal</label>
-      <input class="form-input" id="move-date" type="date"/>
+      <input class="form-input" id="move-date" type="date" min="2026-01-01"/>
     </div>
     <div class="photo-row modal-foot">
       <button type="button" class="submit-btn del" id="move-del" onclick="deleteMove()" hidden>Hapus</button>
@@ -2561,7 +2561,7 @@ div[data-more] { border-top: 1px solid var(--border); }
       </div>
       <div style="margin-bottom:10px;">
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Tanggal</label>
-        <input id="scan-result-date" type="date" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);">
+        <input id="scan-result-date" type="date" min="2026-01-01" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:12px;font-size:15px;color:var(--text);">
       </div>
       <div style="margin-bottom:10px;">
         <label style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Catatan (opsional)</label>
