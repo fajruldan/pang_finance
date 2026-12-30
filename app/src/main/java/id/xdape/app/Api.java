@@ -16,8 +16,10 @@ import java.util.Map;
 
 /** Jembatan ke server x-dape di Vercel. Semua panggilan harus dari thread latar. */
 final class Api {
-    static final String SITE = "https://xdape-track.vercel.app/";
-    static String BASE = "https://xdape-track.vercel.app/api/";
+    static final String SITE = "https://www.xdape.site/";
+    /** Alamat utama, dan alamat lama Vercel sebagai cadangan kalau yang utama tidak bisa disambung. Jangan hapus alamat lama di Vercel. */
+    static String BASE = SITE + "api/", CADANGAN = "https://xdape-track.vercel.app/api/";
+    private static volatile boolean lama;
     private static final String COOKIE = "xdape_sess";
 
     static final class Err extends Exception {
@@ -31,21 +33,9 @@ final class Api {
         int status;
         String text;
         try {
-            c = (HttpURLConnection) new URL(BASE + path).openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(25000);
-            c.setInstanceFollowRedirects(false);
-            c.setUseCaches(false);
-            c.setRequestMethod(method);
-            c.setRequestProperty("Accept", "application/json");
-            c.setRequestProperty("User-Agent", "XDapeApp/" + BuildInfo.VERSION + " (Linux; Android " + Build.VERSION.RELEASE + "; " + Build.MODEL + ")");
-            String s = Secret.session();
-            if (s.length() > 0) c.setRequestProperty("Cookie", COOKIE + "=" + s);
-            if (body != null) {
-                byte[] b = body.toString().getBytes("UTF-8");
-                c.setDoOutput(true);
-                c.setRequestProperty("Content-Type", "application/json");
-                c.setFixedLengthStreamingMode(b.length);
+            byte[] b = body == null ? null : body.toString().getBytes("UTF-8");
+            c = sambung(path, method, b);
+            if (b != null) {
                 OutputStream o = c.getOutputStream();
                 o.write(b);
                 o.close();
@@ -67,11 +57,38 @@ final class Api {
         return d;
     }
 
+    /** Pindah alamat hanya kalau sambungannya sendiri gagal, jadi tidak ada permintaan yang terkirim dua kali. */
+    private static HttpURLConnection sambung(String path, String method, byte[] body) throws IOException {
+        for (int coba = 0; ; coba++) {
+            HttpURLConnection c = (HttpURLConnection) new URL((lama ? CADANGAN : BASE) + path).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(25000);
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setRequestMethod(method);
+            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("User-Agent", "XDapeApp/" + BuildInfo.VERSION + " (Linux; Android " + Build.VERSION.RELEASE + "; " + Build.MODEL + ")");
+            String s = Secret.session();
+            if (s.length() > 0) c.setRequestProperty("Cookie", COOKIE + "=" + s);
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setFixedLengthStreamingMode(body.length);
+            }
+            try { c.connect(); return c; }
+            catch (IOException e) {
+                c.disconnect();
+                lama = !lama;
+                if (coba > 0) throw e;
+            }
+        }
+    }
+
     /** Sapa server tanpa membawa atau menerima sesi, hanya supaya ia bangun. */
     static void ping(String path) {
         HttpURLConnection c = null;
         try {
-            c = (HttpURLConnection) new URL(BASE + path).openConnection();
+            c = (HttpURLConnection) new URL((lama ? CADANGAN : BASE) + path).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(12000);
             c.setUseCaches(false);
