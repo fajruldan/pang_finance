@@ -88,7 +88,7 @@ Widget tanda(String n, double size) {
 // ── sentuhan: mengecil sedikit saat ditekan ──
 class Tap extends StatefulWidget {
   final Widget child; final VoidCallback? on, lama; final String? label; final bool pilih;
-  const Tap({required this.child, this.on, this.lama, this.label, this.pilih = false});
+  const Tap({super.key, required this.child, this.on, this.lama, this.label, this.pilih = false});
   @override State<Tap> createState() => _TapState();
 }
 class _TapState extends State<Tap> {

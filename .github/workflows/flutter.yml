@@ -11,8 +11,9 @@ on:
 permissions:
   contents: write
 
-env:
-  FLUTTER: stable
+concurrency:
+  group: flutter-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   uji:
@@ -26,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - run: bash flutter/siapkan.sh
       - name: Periksa kode
         run: cd flutter && flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -46,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - run: bash flutter/siapkan.sh
       - name: Bangun untuk iPhone (belum ditandatangani)
         run: |
@@ -62,7 +63,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
       - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with: { channel: stable, flutter-version: '3.50.4', cache: true }
       - run: bash flutter/siapkan.sh
       - name: Bangun APK percobaan
         env:
