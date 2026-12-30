@@ -98,6 +98,7 @@ class Store {
   static Future<void> _io = Future.value();
   static Future<void> _antreIo(Future<void> Function() f) => _io = _io.then((_) => f()).catchError((Object e) { debugPrint('io: $e'); });
   static Future<void> get ioSelesai => _io;
+  @visibleForTesting static void lupaIo() => _io = Future.value();
 
   static Future<bool> load() async {
     final g = ++gen;

@@ -30,9 +30,18 @@ class Sesi {
 
 /// Jembatan ke server x-dape di Vercel.
 class Api {
-  static const SITE = 'https://xdape-track.vercel.app/';
-  static String base = '${SITE}api/';
+  static const SITE = 'https://www.xdape.site/';
+  /// Alamat utama, dan alamat lama Vercel sebagai cadangan kalau yang utama tidak bisa disambung. Jangan hapus alamat lama di Vercel.
+  static String base = '${SITE}api/', cadangan = 'https://xdape-track.vercel.app/api/';
+  static bool _lama = false;
   static final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+  /// Pindah alamat hanya kalau sambungannya sendiri gagal, jadi tidak ada permintaan yang terkirim dua kali.
+  static Future<HttpClientRequest> _sambung(String method, String path) async {
+    for (var coba = 0; ; coba++) {
+      try { return await _http.openUrl(method, Uri.parse((_lama ? cadangan : base) + path)); }
+      on Exception { _lama = !_lama; if (coba > 0) rethrow; }
+    }
+  }
   static String get _ua => 'XDapeApp/$versi (${Platform.isIOS ? 'iPhone; iOS' : 'Linux; Android'} ${Platform.operatingSystemVersion.replaceAll(RegExp(r'[^\x20-\x7e]|[()]'), '')})';
 
   /// Pengganti server saat pengujian.
@@ -42,7 +51,7 @@ class Api {
     if (palsu != null) return palsu!(path, method, body);
     int status; String text;
     try {
-      final r = await _http.openUrl(method, Uri.parse(base + path));
+      final r = await _sambung(method, path);
       r.followRedirects = false;
       r.headers.set('Accept', 'application/json');
       r.headers.set('User-Agent', _ua);
@@ -68,5 +77,5 @@ class Api {
     return d;
   }
   /// Sapa server tanpa membawa sesi, hanya supaya ia bangun selagi pengguna mengetik.
-  static Future<void> ping(String path) async { if (palsu != null) return; try { final r = await _http.getUrl(Uri.parse(base + path)); await (await r.close()).drain<void>(); } catch (e) { /* tidak apa-apa */ } }
+  static Future<void> ping(String path) async { if (palsu != null) return; try { final r = await _http.getUrl(Uri.parse((_lama ? cadangan : base) + path)); await (await r.close()).drain<void>(); } catch (e) { /* tidak apa-apa */ } }
 }

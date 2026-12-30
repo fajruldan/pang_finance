@@ -29,7 +29,7 @@ class LaporanPdf {
     }
     return b.toString().replaceAll(RegExp(r'\s+'), ' ').trim();
   }
-  static String _pendek(int n) => n >= 1000000 ? 'Rp ${(n / 1e6).toStringAsFixed(1)}${L.en ? 'M' : 'jt'}' : n >= 1000 ? 'Rp ${(n / 1e3).round()}${L.en ? 'K' : 'rb'}' : 'Rp $n';
+  static String _pendek(int n) => n >= 1000000 ? 'Rp ${((n / 1e5).round() / 10).toStringAsFixed(1)}${L.en ? 'M' : 'jt'}' : n >= 1000 ? 'Rp ${(n / 1e3).round()}${L.en ? 'K' : 'rb'}' : 'Rp $n';
   static String _atau(String s, String d) => s.isEmpty ? L.t(d) : s;
 
   void _font(double s, int c, bool b) => doc.font(s, c, b);

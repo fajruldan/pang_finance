@@ -38,9 +38,12 @@ jobs:
           for i in $(seq 20); do sleep 1; grep -q siap server.log && break; done; cat server.log
       - name: Uji hitungan, sinkron, dan semua layar
         run: cd flutter && SERVER=http://127.0.0.1:8123 flutter test --update-goldens --reporter expanded
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: layar, path: flutter/test/s, if-no-files-found: ignore }
+      - name: Simpan gambar layar di cabang sementara
+        if: always() && github.ref == 'refs/heads/flutter'
+        run: |
+          mkdir -p flutter/test/s /tmp/g && cp -r flutter/test/s /tmp/g/ && cp -r flutter/test/failures /tmp/g/ 2>/dev/null || true
+          cd /tmp/g && git init -q -b flutter-layar && git add -A && git -c user.name=uji -c user.email=uji@example.invalid commit -qm "Gambar layar" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" flutter-layar
 
   ios:
     runs-on: macos-latest

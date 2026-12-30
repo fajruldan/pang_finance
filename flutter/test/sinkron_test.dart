@@ -20,7 +20,7 @@ void main() {
   test('sinkron lengkap', () async {
     SharedPreferences.setMockInitialValues({});
     Store.prefs = await SharedPreferences.getInstance();
-    Store.dir = a; Sesi.gudang = null; Api.base = '$server/api/'; L.set(false);
+    Store.dir = a; Sesi.gudang = null; Api.base = 'http://tidak-ada.invalid/api/'; Api.cadangan = '$server/api/'; L.set(false);   // alamat utama mati: harus pindah ke cadangan
     Store.onNote = kabar.add; Store.onKicked = (s) => ditendang = s;
 
     await expectLater(Api.call('login', 'POST', {'username': 'budi', 'password': 'salah'}), throwsA(isA<Err>().having((e) => e.status, 'status', 401)));
@@ -89,11 +89,11 @@ void main() {
     expect(Store.txs.length, n); expect(Store.pending(), 0);
 
     // offline: tetap tersimpan, lalu terkirim setelah online
-    final asli = Api.base; Api.base = 'http://127.0.0.1:9/api/';
+    final asli = Api.cadangan; Api.base = Api.cadangan = 'http://127.0.0.1:9/api/';
     final off = tx('saat offline', 9000); Store.add(off, null);
     await Store.sync(true);
     expect(Store.syncError, 'Tidak ada koneksi'); expect(Store.pending(), 1);
-    Api.base = asli;
+    Api.base = asli;                                  // alamat utama hidup lagi
     await Store.sync(true);
     expect(Store.syncError, ''); expect(Store.pending(), 0);
 

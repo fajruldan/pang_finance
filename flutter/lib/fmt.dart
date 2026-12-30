@@ -32,7 +32,7 @@ class Fmt {
     return '$s${a.round()}';
   }
   static String _dec(double v) {
-    var s = v.toStringAsFixed(1);
+    var s = ((v * 10).round() / 10).toStringAsFixed(1);
     if (s.endsWith('.0')) s = s.substring(0, s.length - 2);
     return L.en ? s : s.replaceAll('.', ',');
   }

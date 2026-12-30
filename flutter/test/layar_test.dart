@@ -62,7 +62,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'theme': mode, 'bar': bar, 'warna': warna, 'notif_tanya_u1': true});
       Store.prefs = await SharedPreferences.getInstance();
       Store.dir = Directory.systemTemp.createTempSync('xl');
-      Sesi.gudang = null;
+      Sesi.gudang = null; Store.lupaIo();
       t.view.physicalSize = Size(lebar * 2, tinggi * 2); t.view.devicePixelRatio = 2;
       t.view.padding = const FakeViewPadding(top: 94, bottom: 68);
       t.platformDispatcher.textScaleFactorTestValue = besar;
@@ -77,14 +77,15 @@ void main() {
       }
       Future<void> tutupSemua() async { while (akar.currentState!.canPop()) { akar.currentState!.pop(); await t.pump(const Duration(milliseconds: 400)); } }
       String l(String s) => L.t(s);
+      Future<void> tekan(Finder f) async { await t.ensureVisible(f); await t.pump(const Duration(milliseconds: 300)); await t.tap(f); }
 
       await t.pumpWidget(const Aplikasi());
       await foto('masuk');
-      await t.tap(find.text(l('Punya kode undangan? Daftar'))); await foto('daftar');
-      await t.tap(find.text(L.c('Login', 'Daftar'))); await t.pump(const Duration(milliseconds: 400)); expect(find.text(l('Isi kode undangan')), findsOneWidget);
-      await t.tap(find.text(l('Sudah punya akun? Masuk'))); await t.pump(const Duration(milliseconds: 300));
+      await tekan(find.text(l('Punya kode undangan? Daftar'))); await foto('daftar');
+      await tekan(find.text(L.c('Login', 'Daftar'))); await t.pump(const Duration(milliseconds: 400)); expect(find.text(l('Isi kode undangan')), findsOneWidget);
+      await tekan(find.text(l('Sudah punya akun? Masuk'))); await t.pump(const Duration(milliseconds: 300));
       await t.enterText(find.byType(TextField).at(0), 'budi'); await t.enterText(find.byType(TextField).at(1), 'rahasia-123');
-      await t.tap(find.text(L.c('Login', 'Masuk')));
+      await tekan(find.text(L.c('Login', 'Masuk')));
       await t.pump(); await t.pump(const Duration(milliseconds: 300)); await expectLater(find.byType(Aplikasi), matchesGoldenFile('s/$nama-tirai.png'));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 300)); await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30))); }
