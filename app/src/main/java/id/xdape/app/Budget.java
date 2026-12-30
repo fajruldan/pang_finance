@@ -64,6 +64,10 @@ final class Budget extends Screen.Page {
         c.addView(h);
         Ui.add(c, Ui.fit(a, hide ? "Rp ••••" : (left < 0 ? "-" : "") + Fmt.rp(Math.abs(left)), 21, left < 0 ? Ui.red : Ui.text, 9), 8);
         Ui.add(c, Ui.fit(a, hide ? Math.round(part * 100) + L.t("% tersisa") : (left < 0 ? L.t("lewat dari ") : L.t("sisa dari ")) + Fmt.rp(lim), 14, Ui.text, 5), 1);
+        if (low) for (int k = 0; k < 3; k++) {          // air yang menipis berwarna tua
+            android.widget.TextView t = (android.widget.TextView) (k == 0 ? h.getChildAt(1) : c.getChildAt(k));
+            air.ink(t, t.getCurrentTextColor(), 0xffffffff);
+        }
         f.addView(c, Ui.fl(Ui.M, Ui.W, 0));
         f.setContentDescription(L.t("Budget ") + Cats.say(b.optString("name")));
         Ui.press(f, () -> edit(i));

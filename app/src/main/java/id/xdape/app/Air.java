@@ -15,6 +15,7 @@ import android.hardware.SensorManager;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.View;
+import android.widget.TextView;
 
 import java.util.ArrayList;
 
@@ -32,7 +33,6 @@ final class Air extends View {
     int back, front, front2, rear, rear2;               // rear = 0: satu lapis saja
     float level;                                          // jarak permukaan dari atas (px)
     float amp = Ui.dp(7), gap = Ui.dp(14), len = Ui.dp(206);
-    float lean = Ui.dp(34), deep = Ui.dp(34);             // paling jauh permukaan depan dan belakang naik di tepi saat HP dimiringkan
     float top, bottom;                                    // lengkung sudut atas dan bawah (px)
 
     Air(Context c) {
@@ -109,15 +109,24 @@ final class Air extends View {
         sensing = yes;
         if (yes) sm.registerListener(EAR, s, SensorManager.SENSOR_DELAY_UI); else sm.unregisterListener(EAR);      // sekitar 16 kali per detik, sisanya dihaluskan sendiri
     }
-    /** Permukaan air selalu tegak lurus gravitasi. HP yang tergeletak datar tidak punya arah, jadi airnya rata. */
+    /** Permukaan air selalu tegak lurus gravitasi, sampai HP terbalik sekalipun. HP yang hampir datar tidak punya arah, jadi airnya rata. */
     static void gravity(float x, float y) {
-        float to = x * x + y * y < 4 ? 0 : Math.max(-1.2f, Math.min(1.2f, (float) Math.atan2(x, Math.max(.1f, Math.abs(y)))));
-        goal += (to - goal) * .5f;
+        float to = x * x + y * y < 12 ? 0 : follow((float) Math.atan2(x, y));
+        goal += turn(to - goal) * .5f;
     }
+    /** Miring sedikit ditahan supaya tenang selama HP dipegang biasa, dari sekitar 50 derajat mengikuti sepenuhnya. */
+    private static float follow(float v) {
+        float s = Math.max(0, Math.min(1, (Math.abs(v) - .17f) / .7f));
+        return v * (.3f + .7f * s * s * (3 - 2 * s));
+    }
+    /** Selisih sudut lewat jalan terdekat, supaya air tidak berputar balik saat melewati 180 derajat. */
+    private static float turn(float v) { return (float) (v - 2 * Math.PI * Math.round(v / (2 * Math.PI))); }
     /** Pegas teredam: air berayun sedikit sebelum tenang. false = sudah diam. */
     private static boolean swing(float dt) {
-        speed += ((goal - tilt) * 60 - speed * 7) * dt;
+        speed += ((goal - tilt) * 60 - speed * 9) * dt;
         tilt += speed * dt;
+        float full = tilt - turn(tilt);
+        if (full != 0) { tilt -= full; goal -= full; }
         return Math.abs(goal - tilt) > .002f || Math.abs(speed) > .004f;
     }
 
@@ -125,15 +134,17 @@ final class Air extends View {
     @Override protected void onDetachedFromWindow() { LIVE.remove(this); super.onDetachedFromWindow(); }
 
     // ── gambar ──
+    private float wide;                                  // garis tengah kotaknya: cukup lebar untuk segala arah
     private void make(float w, float h) {
         madeW = w; madeH = h;
+        wide = (float) Math.hypot(w, h);
         clip.reset();
         clip.addRoundRect(new RectF(0, 0, w, h), new float[]{top, top, top, top, bottom, bottom, bottom, bottom}, Path.Direction.CW);
         for (int i = 0; i < 2; i++) {
             Path q = wave[i] = new Path();
             float x = -len, half = len / 2;
             q.moveTo(x, 0);
-            for (int d = i == 0 ? 1 : -1; x < w + len; x += half, d = -d) q.quadTo(x + half / 2, amp * d, x + half, 0);
+            for (int d = i == 0 ? 1 : -1; x < wide + len; x += half, d = -d) q.quadTo(x + half / 2, amp * d, x + half, 0);
             q.lineTo(x, amp + 2);
             q.lineTo(-len, amp + 2);
             q.close();
@@ -151,32 +162,80 @@ final class Air extends View {
         c.save();
         c.clipPath(clip);
         long t = moves() ? SystemClock.uptimeMillis() : 0;
+        c.rotate((float) Math.toDegrees(tilt), w / 2, h / 2);
         // permukaannya ikut naik turun sedikit, dan dua lapisnya bergerak berlawanan arah
-        if (rear != 0) layer(c, w, h, level + bob(t, 5200, .3f), 1 - t % 9000 / 9000f, 1, rear, slope(w, deep));
-        layer(c, w, h, (rear != 0 ? level + gap : level) + bob(t, 4100, .42f), t % 6000 / 6000f, 0, front, slope(w, lean));
+        if (rear != 0) layer(c, w, h, surface(w, h, level) + bob(t, 5200, .3f), 1 - t % 9000 / 9000f, 1, rear);
+        layer(c, w, h, line(w, h) + bob(t, 4100, .42f), t % 6000 / 6000f, 0, front);
         c.restore();
     }
-    /** Kemiringan garis permukaan, dibatasi supaya tepinya tidak naik lebih dari `max`. */
-    private static float slope(float w, float max) {
-        if (tilt == 0) return 0;
-        float m = max * 2 / w;
-        return m * (float) Math.tanh(Math.tan(tilt) / m);        // makin miring makin tertahan, tidak berhenti mendadak
+    private float line(float w, float h) { return surface(w, h, rear != 0 ? level + gap : level); }
+    /**
+     * Letak permukaan di kanvas yang sudah diputar, dengan banyaknya air tetap sama ke mana pun HP dimiringkan.
+     * Lebar kotak menurut arah gravitasi berbentuk trapesium; yang dicari adalah titik yang bagian atasnya seluas ruang kosong.
+     */
+    static float surface(float w, float h, float level, float tilt) {
+        if (tilt == 0 || h <= 0) return level;
+        float a = Math.abs(w * (float) Math.sin(tilt)), b = Math.abs(h * (float) Math.cos(tilt)), lo = Math.max(.01f, Math.min(a, b)), hi = Math.max(a, b);
+        float empty = Math.max(0, Math.min(h, level)), e = empty / h, edge = lo / hi / 2, u;
+        if (e < edge) u = (float) Math.sqrt(2 * e * lo * hi);
+        else if (e <= 1 - edge) u = e * hi + lo / 2;
+        else u = a + b - (float) Math.sqrt(2 * (1 - e) * lo * hi);
+        return h / 2 - (a + b) / 2 + u + level - empty;
     }
+    private float surface(float w, float h, float level) { return surface(w, h, level, tilt); }
     private float bob(long t, int ms, float part) { return t == 0 ? 0 : (float) Math.sin(t % ms * 2 * Math.PI / ms) * amp * part; }
-    private void layer(Canvas c, float w, float h, float y, float shift, int i, int color, float k) {
-        float rise = Math.abs(k) * w / 2;
-        if (y - rise >= h + amp) return;
-        float x = -shift * len;
+    private void layer(Canvas c, float w, float h, float y, float shift, int i, int color) {
+        float side = (w - wide) / 2, x = side - shift * len, end = (h + wide) / 2 + amp;
+        if (y >= end) return;
         p.setColor(color);
-        if (mix[i] != null) { still.setTranslate(-x, 0); mix[i].setLocalMatrix(still); p.setShader(mix[i]); }       // campuran warnanya diam, hanya bentuknya yang bergeser
-        if (k != 0) { c.save(); c.translate(w / 2, 0); c.skew(0, k); c.translate(-w / 2, 0); }
+        if (mix[i] != null) { fixed(-x, -y); mix[i].setLocalMatrix(still); p.setShader(mix[i]); }       // campuran warnanya diam terhadap layar, hanya airnya yang bergerak
         c.save();
         c.translate(x, y);
         c.drawPath(wave[i], p);
         c.restore();
-        if (mix[i] != null) { still.reset(); mix[i].setLocalMatrix(still); }
-        c.drawRect(0, y + amp, w, h + rise, p);
-        if (k != 0) c.restore();
+        if (mix[i] != null) { fixed(0, 0); mix[i].setLocalMatrix(still); }
+        c.drawRect(side, y + amp, side + wide, end, p);
         p.setShader(null);
     }
+    private void fixed(float x, float y) { still.setRotate(-(float) Math.toDegrees(tilt), getWidth() / 2f, getHeight() / 2f); still.postTranslate(x, y); }
+
+    // ── tulisan di atas air: bagian yang terendam berganti warna supaya tetap terbaca saat airnya berpindah ──
+    private static final class Ink { TextView t; Shader s; Matrix m; }
+    private final ArrayList<Ink> inks = new ArrayList<>();
+    private boolean inked;
+    void ink(TextView t, int dry, int wet) {
+        Ink k = new Ink();
+        k.t = t; k.m = new Matrix();
+        k.s = new LinearGradient(0, -.5f, 0, .5f, dry, wet, Shader.TileMode.CLAMP);
+        inks.add(k);
+    }
+    private android.widget.ImageView mark;
+    private android.graphics.drawable.Drawable markDry, markWet;
+    /** Gambar kecil di atas air, misalnya panah: warnanya mengikuti letak titik tengahnya. */
+    void ink(android.widget.ImageView v, android.graphics.drawable.Drawable dry, android.graphics.drawable.Drawable wet) { mark = v; markDry = dry; markWet = wet; v.setImageDrawable(wet); }
+    private boolean under(View v) {
+        float x = v.getWidth() / 2f - madeW / 2, y = v.getHeight() / 2f - madeH / 2;
+        for (View q = v; q != null && q != getParent(); q = q.getParent() instanceof View ? (View) q.getParent() : null) { x += q.getLeft(); y += q.getTop(); }
+        return y * Math.cos(tilt) - x * Math.sin(tilt) + madeH / 2 > line(madeW, madeH);
+    }
+    private void ink() {
+        boolean yes = Math.abs(tilt) > .01f && madeW > 0;
+        if (!yes && !inked) return;
+        inked = yes;
+        if (mark != null) mark.setImageDrawable(!yes || under(mark) ? markWet : markDry);
+        for (Ink k : inks) {
+            if (yes) {
+                float x = k.t.getTotalPaddingLeft(), y = k.t.getTotalPaddingTop();
+                View v = k.t;
+                while (v != null && v != getParent()) { x += v.getLeft(); y += v.getTop(); v = v.getParent() instanceof View ? (View) v.getParent() : null; }
+                k.m.setTranslate(0, line(madeW, madeH));
+                k.m.postRotate((float) Math.toDegrees(tilt), madeW / 2, madeH / 2);
+                k.m.postTranslate(getLeft() - x, getTop() - y);
+                k.s.setLocalMatrix(k.m);
+            }
+            k.t.getPaint().setShader(yes ? k.s : null);
+            k.t.invalidate();
+        }
+    }
+    @Override public void invalidate() { super.invalidate(); if (inks != null) ink(); }
 }

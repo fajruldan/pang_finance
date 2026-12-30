@@ -80,7 +80,7 @@ final class Tampil extends Screen.Page {
         FrameLayout h = new FrameLayout(a);
         Air air = new Air(a);
         air.back = Ui.tema.hero; air.rear = Ui.tema.a2; air.rear2 = Ui.tema.b2; air.front = Ui.tema.a; air.front2 = Ui.tema.b;
-        air.bottom = Ui.dp(26); air.top = Ui.dp(29); air.level = Ui.dp(84); air.gap = Ui.dp(10); air.amp = Ui.dp(5.5f); air.lean = Ui.dp(6); air.deep = Ui.dp(26);
+        air.bottom = Ui.dp(26); air.top = Ui.dp(29); air.level = Ui.dp(84); air.gap = Ui.dp(10); air.amp = Ui.dp(5.5f);
         h.addView(air, Ui.fl(Ui.M, Ui.M, 0));
         LinearLayout c = Ui.col(a);
         Ui.pad(c, 14, 13, 14, 12);
@@ -89,8 +89,10 @@ final class Tampil extends Screen.Page {
         for (Tx x : Dompet.txs()) bal += x.signed();
         long[] v = Store.sum(Store.range(Fmt.today().substring(0, 7) + "-01", Fmt.today()));
         if (Dompet.on()) for (Tx x : Store.moves) bal += Dompet.flow(x, Dompet.actives());
-        c.addView(Ui.center(Ui.text(a, L.t("Total saldo"), 14, Ui.text, 7)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
-        Ui.add(c, Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 31, Ui.text, 9)), 1);
+        TextView title = Ui.center(Ui.text(a, L.t("Total saldo"), 14, Ui.text, 7)), sum = Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 31, Ui.text, 9));
+        c.addView(title, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        Ui.add(c, sum, 1);
+        air.ink(title, Ui.text, 0xffffffff); air.ink(sum, Ui.text, 0xffffffff);
         Ui.add(c, new View(a), Ui.M, 0, 1, 0, 0, 0, 0);
         LinearLayout r = Ui.row(a);
         for (int i = 0; i < 2; i++) {

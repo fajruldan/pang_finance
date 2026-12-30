@@ -81,17 +81,21 @@ final class Hero {
         air.back = Ui.tema.hero;
         air.rear = Ui.tema.a2; air.rear2 = Ui.tema.b2;
         air.front = Ui.tema.a; air.front2 = Ui.tema.b;
-        air.bottom = Ui.dp(40); air.lean = Ui.dp(9); air.deep = Ui.dp(40);       // lapisan depan ditahan supaya tulisannya tetap terbaca
+        air.bottom = Ui.dp(40);
         f.addView(air, Ui.fl(Ui.M, Ui.M, 0));
         final LinearLayout c = in = Ui.col(a);
         Ui.pad(c, 20, 16, 20, 22);
         c.addView(greet);
+        ink(air, greet);
         alert(c);
-        Ui.add(c, Ui.center(Ui.text(a, period == 2 ? L.t("Saldo akhir bulan lalu") : L.t("Total saldo"), 16, Ui.sub, 7)), 14);
+        TextView title = Ui.center(Ui.text(a, period == 2 ? L.t("Saldo akhir bulan lalu") : L.t("Total saldo"), 16, Ui.sub, 7));
+        Ui.add(c, title, 14);
         TextView amount = Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 42, !hide && bal < 0 ? Ui.red : Ui.text, 9));
         amount.setLetterSpacing(-.02f);
         if (hide) amount.setContentDescription(L.t("Saldo disembunyikan"));
         Ui.add(c, amount, 1);
+        ink(air, title);
+        ink(air, amount);
 
         LinearLayout w = Ui.row(a);
         w.setGravity(Gravity.CENTER);
@@ -99,8 +103,9 @@ final class Hero {
         TextView say = Ui.fit(a, sisa(v, hide), 15, 0xffffffff, 7);
         ((Fit) say).cap = a.getResources().getDisplayMetrics().widthPixels - a.left - a.right - Ui.dp(40 + 21);
         w.addView(say);
+        air.ink(say, Ui.text, 0xffffffff);
         ImageView dn = new ImageView(a);
-        dn.setImageDrawable(new Icon("chevron-down", 0xffffffff, Ui.dp(17), 2.6f));
+        air.ink(dn, new Icon("chevron-down", Ui.text, Ui.dp(17), 2.6f), new Icon("chevron-down", 0xffffffff, Ui.dp(17), 2.6f));
         Ui.add(w, dn, 17, 17, 0, 4, 0, 0, 0);
         w.setContentDescription(L.t("Periode: ") + L.t(PERIOD[period]));
         Ui.press(w, () -> Sheet.choose(a, L.t("Periode masuk dan keluar"), L.all(PERIOD), period, k -> { period = k; changed.run(); }));
@@ -113,6 +118,11 @@ final class Hero {
         // permukaan air tepat di bawah angka saldo, setinggi apa pun isi di atasnya
         c.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> { air.level = w.getTop() - Ui.dp(29); air.invalidate(); });
         return new View[]{f, c};
+    }
+    /** Semua tulisan yang langsung di atas air: putih selama terendam. */
+    private static void ink(Air air, View v) {
+        if (v instanceof TextView) { int c = ((TextView) v).getCurrentTextColor(); air.ink((TextView) v, c, 0xffffffff); }
+        else if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) ink(air, ((android.view.ViewGroup) v).getChildAt(i));
     }
     /** Kalimat di permukaan air: berapa bagian uang masuk yang masih tersisa. */
     static String sisa(long[] v, boolean hide) {
