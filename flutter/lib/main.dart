@@ -32,8 +32,19 @@ class Aplikasi extends StatelessWidget {
         title: 'x-dape', debugShowCheckedModeBanner: false, navigatorKey: akar,
         theme: ThemeData(fontFamily: 'J5', splashFactory: NoSplash.splashFactory, colorSchemeSeed: const Color(0xff1f66e0)),
         localizationsDelegates: GlobalMaterialLocalizations.delegates, supportedLocales: const [Locale('id'), Locale('en')],
-        // ikut ukuran huruf HP, dibatasi supaya tata letak tetap utuh
-        builder: (c, isi) => MediaQuery.withClampedTextScaling(minScaleFactor: .9, maxScaleFactor: 1.2, child: isi!),
+        builder: (c, isi) => _Ukuran(isi!),
         home: const Inti(),
       ));
+}
+
+/// Layar yang lebih sempit dari 360 digambar selebar 360 lalu dikecilkan utuh, jadi susunannya sama dengan HP biasa.
+/// Huruf ikut pengaturan HP, dibatasi menurut lebar layar supaya angka uang tidak terdesak.
+class _Ukuran extends StatelessWidget {
+  final Widget isi; const _Ukuran(this.isi);
+  static const _lebar = 360.0;
+  @override Widget build(BuildContext c) {
+    final m = MediaQuery.of(c), s = m.size.width > 0 && m.size.width < _lebar ? m.size.width / _lebar : 1.0, l = m.size.width / s;
+    final d = m.copyWith(size: m.size / s, padding: m.padding / s, viewPadding: m.viewPadding / s, viewInsets: m.viewInsets / s, textScaler: m.textScaler.clamp(minScaleFactor: .9, maxScaleFactor: (l / 330).clamp(1.0, 1.2)));
+    return FittedBox(fit: BoxFit.fill, child: SizedBox(width: d.size.width, height: d.size.height, child: MediaQuery(data: d, child: isi)));
+  }
 }

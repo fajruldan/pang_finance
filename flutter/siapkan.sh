@@ -40,6 +40,9 @@ if 'coreLibraryDesugaring' not in s:
 
     buildTypes {''',1).replace('signingConfig = signingConfigs.getByName("debug")','signingConfig = signingConfigs.getByName(if (System.getenv("XDAPE_P12") != null) "rilis" else "debug")')
     open(p,'w').write(s)
+p='android/build.gradle.kts'; s=open(p).read()
+if 'lintVital' not in s:   # pemeriksa lint bawaan Google macet pada image_picker; kode sudah diperiksa flutter analyze
+    open(p,'w').write(s+'\nsubprojects { tasks.configureEach { if (name.startsWith("lintVital")) enabled = false } }\n')
 P
 mkdir -p android/app/src/main/res/drawable-xxxhdpi && cp assets/img/ic_note.png android/app/src/main/res/drawable-xxxhdpi/ic_note.png
 mkdir -p android/app/src/main/res/raw && printf '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_note"/>\n' > android/app/src/main/res/raw/keep.xml

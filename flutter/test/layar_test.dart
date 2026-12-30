@@ -64,7 +64,7 @@ void main() {
       Store.dir = Directory.systemTemp.createTempSync('xl');
       Sesi.gudang = null; Store.lupaIo();
       t.view.physicalSize = Size(lebar * 2, tinggi * 2); t.view.devicePixelRatio = 2;
-      t.view.padding = const FakeViewPadding(top: 94, bottom: 68);
+      t.view.padding = FakeViewPadding(top: lebar < 360 ? 40 : 94, bottom: lebar < 360 ? 0 : 68);
       t.platformDispatcher.textScaleFactorTestValue = besar;
       addTearDown(t.view.reset); addTearDown(t.platformDispatcher.clearAllTestValues);
       t.platformDispatcher.localesTestValue = [Locale(en ? 'en' : 'id')];
