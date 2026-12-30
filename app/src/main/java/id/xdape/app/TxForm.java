@@ -340,6 +340,7 @@ final class TxForm {
             return;
         }
         Store.add(x, note);
+        Reminder.catat(a, x);
         a.toast((income ? "Masuk " : "Keluar ") + Fmt.rp(n) + " dicatat");
         if (!again) { a.close(s); return; }
         amt.setText(""); desc.setText(""); find.setText("");

@@ -33,7 +33,7 @@ final class Settings extends Screen.Page {
 
         section("Notifikasi");
         final Charts.Toggle t = toggle(Reminder.on(a), "Notifikasi");
-        item(body, "bell", "Notifikasi", "Login, scan nota, pindah uang, budget, tabungan", t, () -> {
+        item(body, "bell", "Notifikasi", "Transaksi, laporan, scan nota, pindah uang, budget, tabungan, login", t, () -> {
             if (!t.on && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                 a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, MainActivity.REQ_NOTIF);
                 return;

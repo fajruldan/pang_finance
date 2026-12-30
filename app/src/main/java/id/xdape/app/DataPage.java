@@ -119,6 +119,7 @@ final class DataPage extends Screen.Page {
         final List<Tx> l = Store.range(s[0], s[1]);
         if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return false; }
         a.busy("Menyiapkan laporan...");
+        final int gen = Store.gen();
         final String user = Store.user, name = (pdf ? "xdape-laporan-" : "xdape-") + part + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
         App.web.execute(() -> {
             boolean ok = true, kept = false;
@@ -129,7 +130,11 @@ final class DataPage extends Screen.Page {
             } catch (Exception e) { ok = false; }
             if (ok) kept = download(f, name);
             final boolean good = ok, saved = kept;
-            App.main.post(() -> { if (a.isFinishing()) return; if (good) ready(name, saved); else a.toast("Laporan gagal dibuat, coba lagi", true); });
+            App.main.post(() -> {
+                if (good && gen == Store.gen()) Reminder.laporan(App.ctx(), name, label, l.size(), saved);   // juga kalau aplikasi sudah ditinggal
+                if (a.isFinishing()) return;
+                if (good) ready(name, saved); else a.toast("Laporan gagal dibuat, coba lagi", true);
+            });
         });
         return true;
     }

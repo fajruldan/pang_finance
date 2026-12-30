@@ -1,5 +1,6 @@
 package id.xdape.app;
 
+import android.animation.ValueAnimator;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -31,7 +32,6 @@ final class History extends Screen {
     private EditText search;
     private FrameLayout holder;
     private ListView list;
-    private View none;
     private final Ad ad = new Ad();
     History(MainActivity a) { super(a, 1); }
 
@@ -51,7 +51,7 @@ final class History extends Screen {
             final boolean k = i == 1;
             mode[i] = Ui.center(Ui.fit(a, nm[i], 15, Ui.text, 7));
             Ui.pad(mode[i], 15, 0, 15, 0);
-            Ui.press(mode[i], () -> { Store.setFlag("kalender", k); day = ""; rebuild(); list.setSelection(0); });
+            Ui.press(mode[i], () -> { Store.setFlag("kalender", k); Store.setFlag("kal_tutup", false); day = ""; rebuild(); list.setSelection(0); });
             Ui.add(sw, mode[i], Ui.W, 42, 0, 0, 0, 0, 0);
         }
         LinearLayout h = header("Riwayat", sw);
@@ -84,11 +84,12 @@ final class History extends Screen {
         f.addView(search, Ui.fl(Ui.M, Ui.W, 0));
         f.addView(Ui.icon(a, "search", Ui.muted, 21), Ui.fl(48, 48, Gravity.START | Gravity.CENTER_VERTICAL));
         Ui.add(top, f, 10);
+        LinearLayout bar = Ui.col(a);                    // ikut tergulung bersama daftar
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         chips = Ui.row(a);
         hs.addView(chips);
-        Ui.add(top, hs, 10);
+        Ui.add(bar, hs, 4);
         LinearLayout sr = Ui.row(a);
         sum = Ui.one(Ui.text(a, "", 15, Ui.sub, 7));
         sumIn = Ui.one(Ui.text(a, "", 15, Ui.green, 7));
@@ -96,7 +97,7 @@ final class History extends Screen {
         sr.addView(sum);
         Ui.add(sr, sumIn, Ui.W, Ui.W, 0, 12, 0, 0, 0);
         Ui.grow(sr, sumOut, 12);
-        Ui.add(top, sr, Ui.M, Ui.W, 0, 4, 12, 4, 2);
+        Ui.add(bar, sr, Ui.M, Ui.W, 0, 4, 12, 4, 4);
         p.addView(top);
         holder = new FrameLayout(a);
         list = new ListView(a);
@@ -105,6 +106,7 @@ final class History extends Screen {
         list.setClipToPadding(false);
         list.setVerticalScrollBarEnabled(false);
         Ui.pad(list, 20, 0, 20, 116);
+        list.addHeaderView(bar, null, false);
         list.setAdapter(ad);
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             private int first, y;
@@ -118,7 +120,7 @@ final class History extends Screen {
                 if (dy != 0) a.scrolled(dy, f == 0 && t >= v.getPaddingTop());
             }
         });
-        list.setOnItemClickListener((x, v, i, id) -> { if (i < rows.size() && rows.get(i) instanceof Tx) { Tx t = (Tx) rows.get(i); a.openForm(t, t.income); } });
+        list.setOnItemClickListener((x, v, at, id) -> { int i = at - list.getHeaderViewsCount(); if (i >= 0 && i < rows.size() && rows.get(i) instanceof Tx) { Tx t = (Tx) rows.get(i); a.openForm(t, t.income); } });
         holder.addView(list, Ui.fl(Ui.M, Ui.M, 0));
         p.addView(holder, new LinearLayout.LayoutParams(Ui.M, 0, 1));
         refresh();
@@ -229,13 +231,9 @@ final class History extends Screen {
         sum.setText(cnt == 0 ? "" : Fmt.num(cnt) + " transaksi");
         sumIn.setText(cnt == 0 || hide ? "" : "+" + Fmt.num(in));
         sumOut.setText(cnt == 0 || hide ? "" : "-" + Fmt.num(out));
+        if (cnt == 0 && !cal) rows.add(q.length() > 0 ? new String[]{"search", "Tidak ditemukan", "Coba kata lain, atau tekan nama bulan lalu pilih Semua waktu."}
+                : new String[]{"m-riwayat", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan " + (day.length() > 0 ? "pada " + Fmt.tgl(day) : "di " + Fmt.ymLabel(ym)) + "."});
         ad.notifyDataSetChanged();
-        if (none != null) { holder.removeView(none); none = null; }
-        if (cnt == 0 && !cal) {
-            none = q.length() > 0 ? Ui.empty(a, "search", "Tidak ditemukan", "Coba kata lain, atau tekan nama bulan lalu pilih Semua waktu.")
-                    : Ui.empty(a, "m-riwayat", "Belum ada transaksi", ym.length() == 0 ? "Tekan tombol + untuk mencatat." : "Tidak ada catatan " + (day.length() > 0 ? "pada " + Fmt.tgl(day) : "di " + Fmt.ymLabel(ym)) + ".");
-            holder.addView(none, Ui.fl(Ui.M, Ui.W, Gravity.TOP));
-        }
     }
 
     /** Tombol saring per dompet: yang sedang dipilih (sel) atau sisanya. */
@@ -251,28 +249,79 @@ final class History extends Screen {
 
     private static final class Month { final long[] in = new long[32], out = new long[32]; }
 
+    /** Kalender yang bisa ditutup dan dibuka lagi. */
+    private final class Lipat extends LinearLayout {
+        final Kalender k = new Kalender(a, true, d -> { day = d.equals(day) ? "" : d; rebuild(); });
+        private final FrameLayout box = new FrameLayout(a);
+        private final TextView t = Ui.fit(a, "", 15, Ui.link, 7);
+        private final android.widget.ImageView arrow = new android.widget.ImageView(a);
+        private ValueAnimator anim;
+        Lipat() {
+            super(a);
+            setOrientation(VERTICAL);
+            k.swipe = History.this::step;
+            Ui.pad(k, 0, 8, 0, 4);
+            box.addView(k, Ui.fl(Ui.M, Ui.W, 0));
+            addView(box, new LayoutParams(Ui.M, Ui.W));
+            LinearLayout b = Ui.row(a);
+            b.setGravity(Gravity.CENTER);
+            b.setMinimumHeight(Ui.dp(44));
+            b.addView(t);
+            arrow.setImageDrawable(new Icon("chevron-down", Ui.link, Ui.dp(18), 2.3f));
+            Ui.add(b, arrow, 18, 18, 0, 6, 0, 0, 0);
+            Ui.press(b, this::flip);
+            addView(b, new LayoutParams(Ui.M, Ui.W));
+        }
+        void show() {
+            boolean shut = Store.flag("kal_tutup");
+            t.setText(shut ? "Buka kalender" : "Tutup kalender");
+            arrow.setRotation(shut ? 0 : 180);
+            if (anim != null) return;
+            box.setVisibility(shut ? View.GONE : View.VISIBLE);
+            size(Ui.W);
+        }
+        private void size(int h) { ViewGroup.LayoutParams p = box.getLayoutParams(); if (p.height != h) { p.height = h; box.setLayoutParams(p); } }
+        private void flip() {
+            final boolean shut = !Store.flag("kal_tutup");
+            Store.setFlag("kal_tutup", shut);
+            final int now = box.getVisibility() == View.VISIBLE ? box.getHeight() : 0, full = k.tall();
+            if (anim != null) anim.cancel();
+            final ValueAnimator n = ValueAnimator.ofFloat(0, 1);
+            anim = n;
+            show();
+            size(Math.max(1, now));
+            box.setVisibility(View.VISIBLE);
+            n.setDuration(220);
+            n.setInterpolator(Ui.OUT);
+            n.addUpdateListener(v -> {
+                if (anim != n) return;
+                float f = (Float) v.getAnimatedValue();
+                if (f >= 1) { anim = null; show(); } else size(Math.max(1, Math.round(now + ((shut ? 0 : full) - now) * f)));
+            });
+            n.start();
+        }
+    }
+
     private final class Ad extends BaseAdapter {
         @Override public int getCount() { return rows.size(); }
         @Override public Object getItem(int i) { return rows.get(i); }
         @Override public long getItemId(int i) { return i; }
-        @Override public int getViewTypeCount() { return 4; }
-        @Override public int getItemViewType(int i) { Object o = rows.get(i); return o instanceof Day ? 0 : o instanceof Tx ? 1 : o instanceof Month ? 2 : 3; }
+        @Override public int getViewTypeCount() { return 5; }
+        @Override public int getItemViewType(int i) { Object o = rows.get(i); return o instanceof Day ? 0 : o instanceof Tx ? 1 : o instanceof Month ? 2 : o instanceof String ? 3 : 4; }
         @Override public boolean isEnabled(int i) { return rows.get(i) instanceof Tx; }
         @Override public boolean areAllItemsEnabled() { return false; }
         @Override public View getView(int i, View v, ViewGroup p) {
             Object o = rows.get(i);
             if (o instanceof Month) {
-                Kalender k = (Kalender) v;
-                if (k == null) {
-                    k = new Kalender(a, true, d -> { day = d.equals(day) ? "" : d; rebuild(); });
-                    k.swipe = History.this::step;
-                    Ui.pad(k, 0, 8, 0, 4);
-                }
+                Lipat l = v == null ? new Lipat() : (Lipat) v;
+                l.show();
+                Kalender k = l.k;
                 k.max = Kalender.last();
                 k.min = Kalender.low();
                 k.set(ym, day, ((Month) o).in, ((Month) o).out, Store.flag("hide"));
-                return k;
+                return l;
             }
+            if (o instanceof String[]) { String[] s = (String[]) o; return Ui.empty(a, s[0], s[1], s[2]); }
             if (o instanceof String) {
                 TextView t = v == null ? Ui.center(Ui.text(a, "", 16, Ui.muted, 5)) : (TextView) v;
                 Ui.pad(t, 20, 30, 20, 30);

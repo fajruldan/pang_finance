@@ -279,7 +279,7 @@ final class Dompet extends Screen.Page {
             a.close(s);
             if (x <= 0) Store.changed();
             else if (fromMain[0]) { Store.move(null, moveTx(null, MAIN, id, x, Fmt.today())); Reminder.pindah(a, Reminder.uang(x), name(MAIN), name); }
-            else Store.add(new Tx(UUID.randomUUID().toString(), true, (o == null ? "Saldo awal " : "Tambah saldo ") + name, "💵 Pendapatan Lainnya", "💵", x, Fmt.today(), Fmt.nowTime(), 0, "", id, ""), null);
+            else { Tx baru = new Tx(UUID.randomUUID().toString(), true, (o == null ? "Saldo awal " : "Tambah saldo ") + name, "💵 Pendapatan Lainnya", "💵", x, Fmt.today(), Fmt.nowTime(), 0, "", id, ""); Store.add(baru, null); Reminder.catat(a, baru); }
             a.toast(o == null ? "Dompet ditambahkan. Bisa dipilih saat mencatat transaksi" : "Dompet disimpan");
         }), 0);
         s.footer(f);

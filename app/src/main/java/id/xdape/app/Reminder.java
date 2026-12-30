@@ -9,10 +9,12 @@ import android.app.job.JobInfo;
 import android.app.job.JobParameters;
 import android.app.job.JobScheduler;
 import android.app.job.JobService;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.Icon;
 
 import org.json.JSONObject;
 
@@ -163,10 +165,26 @@ public class Reminder extends JobService {
     static void pindah(Context c, String what, String from, String to) {
         if (on(c)) show(c, 600 + nomor++ % 20, "Pindah dompet berhasil", what + " dari " + from + " ke " + to + " pada " + kapan() + ".");
     }
+    /** Transaksi baru dicatat. Hanya yang terakhir yang tampil, supaya mencatat banyak sekaligus tidak memenuhi layar. */
+    static void catat(Context c, Tx t) {
+        if (on(c)) show(c, 900, t.income ? "Pemasukan berhasil dicatat" : "Pengeluaran berhasil dicatat", t.title() + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount)) + ", dicatat pada " + kapan() + ".");
+    }
     /** Nota selesai dibaca; berguna juga kalau aplikasi ditinggal selama menunggu. */
     static void scan(Context c, Tx t) {
         String n = t.title().length() > 0 ? t.title() : "Nota";
         if (on(c)) show(c, 700, "Scan nota berhasil", n + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount) + ",") + " terbaca pada " + kapan() + ". Periksa isinya, lalu tekan Simpan.");
+    }
+    /** Laporan PDF atau Excel selesai dibuat. Diketuk = membuka berkasnya. */
+    static void laporan(Context c, String name, String label, int count, boolean saved) {
+        if (!on(c)) return;
+        int id = 800 + nomor++ % 20;
+        Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(FileProv.uri(name), FileProv.mime(name));
+        v.setClipData(ClipData.newRawUri("", FileProv.uri(name)));
+        v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent i = Intent.createChooser(v, "Buka laporan").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        show(c, id, "Laporan " + (name.endsWith(".pdf") ? "PDF" : "Excel") + " berhasil dibuat",
+                label + ", " + Fmt.num(count) + " transaksi, dibuat pada " + kapan() + "." + (saved ? " Tersimpan di folder Download." : "") + " Ketuk untuk membuka.",
+                PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
     static String uang(long n) { return Store.flag("hide") ? "Uang" : Fmt.rp(n); }
 
@@ -174,14 +192,17 @@ public class Reminder extends JobService {
 
     static String last = "";                            // yang terakhir dikirim
     private static void show(Context c, int id, String title, String text) {
+        show(c, id, title, text, PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+    }
+    private static void show(Context c, int id, String title, String text, PendingIntent tap) {
         last = title + "|" + text;
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel("tabungan", "Pengingat x-dape", NotificationManager.IMPORTANCE_DEFAULT));
         Tema.load();
-        Notification.Builder b = new Notification.Builder(c, "tabungan").setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text).setAutoCancel(true)
+        Notification.Builder b = new Notification.Builder(c, "tabungan").setSmallIcon(R.drawable.ic_note).setLargeIcon(Icon.createWithResource(c, R.drawable.ic_uang)).setContentTitle(title).setContentText(text).setAutoCancel(true)
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setColor(Tema.WARNA[Tema.warna][0])
-                .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+                .setContentIntent(tap);
         nm.notify(id, b.build());
     }
 }

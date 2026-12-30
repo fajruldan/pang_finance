@@ -101,7 +101,7 @@ final class Home extends Screen.Page {
         // ── menu cepat ──
         String[][] menu = {{"file-text", "Rekap PDF"}, {"file-spreadsheet", "Rekap Excel"}, {"m-scan", "Scan struk"}, {"m-riwayat", "Kalender"},
                 {"m-budget", "Budget"}, {"m-tabungan", "Tabungan"}, {"repeat", "Terjadwal"}, {"c-dompet", "Dompet"}};
-        Runnable[] go = {() -> new DataPage(a).quick(true), () -> new DataPage(a).quick(false), () -> Scan.open(a), () -> { Store.setFlag("kalender", true); a.showTab(1); },
+        Runnable[] go = {() -> new DataPage(a).quick(true), () -> new DataPage(a).quick(false), () -> Scan.open(a), () -> { Store.setFlag("kalender", true); Store.setFlag("kal_tutup", false); a.showTab(1); },
                 () -> a.openSub(new Budget(a)), () -> a.openSub(new Goals(a)), () -> a.openSub(new Recurring(a)), () -> a.openSub(new Dompet(a))};
         LinearLayout r = null;
         for (int i = 0; i < menu.length; i++) {
