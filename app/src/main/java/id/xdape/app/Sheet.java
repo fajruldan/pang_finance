@@ -92,7 +92,7 @@ class Sheet extends FrameLayout {
 
     void fitEdges() {
         panel.setPadding(a.left, full && crown == null ? a.top : 0, a.right, a.bottom);
-        if (crown != null) crown.setPadding(Ui.dp(20), a.top + Ui.dp(12), Ui.dp(20), Ui.dp(16));
+        if (crown != null) crown.setPadding(Ui.dp(20), a.top + Ui.dp(8), Ui.dp(20), Ui.dp(12));
         if (edges != null) edges.run();
         if (full) return;
         LayoutParams lp = (LayoutParams) panel.getLayoutParams();
@@ -137,8 +137,35 @@ class Sheet extends FrameLayout {
     interface Pick { void on(int i); }
     static void choose(final MainActivity a, String title, String[] opt, int sel, final Pick p) {
         final Sheet s = new Sheet(a, title, false);
+        rows(s, s.body, opt, sel, null, "", p);
+        a.open(s);
+    }
+    /** Pilihan panjang dengan kolom pencarian di atasnya. find = kata yang ikut dicari untuk tiap pilihan. */
+    static void choose(final MainActivity a, String title, String hint, final String[] opt, final String[] find, final int sel, final Pick p) {
+        final Sheet s = new Sheet(a, title, false);
+        LinearLayout f = Ui.row(a);
+        f.setBackground(Ui.box(Ui.surface, 18));
+        Ui.pad(f, 16, 0, 8, 0);
+        Ui.add(f, Ui.icon(a, "search", Ui.sub, 20), 21, 21, 0, 0, 0, 10, 0);
+        final android.widget.EditText e = Form.input(a, hint, android.text.InputType.TYPE_CLASS_TEXT, 40);
+        e.setBackground(null);
+        e.setMinHeight(Ui.dp(50));
+        Ui.pad(e, 0, 0, 8, 0);
+        Ui.grow(f, e, 0);
+        LinearLayout.LayoutParams m = new LinearLayout.LayoutParams(Ui.M, Ui.W);
+        m.setMargins(Ui.dp(20), Ui.dp(4), Ui.dp(20), Ui.dp(4));
+        s.panel.addView(f, 1, m);                                // di luar bagian yang digulir: selalu terlihat
+        s.panel.getLayoutParams().height = Ui.M;                 // tinggi tetap, supaya kolomnya tidak melompat saat hasilnya sedikit
+        rows(s, s.body, opt, sel, find, "", p);
+        Form.watch(e, () -> { rows(s, s.body, opt, sel, find, e.getText().toString().trim().toLowerCase(), p); s.scroll.scrollTo(0, 0); });
+        a.open(s);
+    }
+    private static void rows(final Sheet s, LinearLayout body, String[] opt, int sel, String[] find, String q, final Pick p) {
+        final MainActivity a = s.a;
+        body.removeAllViews();
         for (int i = 0; i < opt.length; i++) {
             final int k = i;
+            if (q.length() > 0 && !find[i].contains(q)) continue;
             LinearLayout r = Ui.row(a);
             r.setBackground(Ui.tap(i == sel ? Ui.raised : 0, 18));
             r.setMinimumHeight(Ui.dp(52));
@@ -146,8 +173,8 @@ class Sheet extends FrameLayout {
             Ui.grow(r, Ui.text(a, opt[i], 16, i == sel ? Ui.link : Ui.text, i == sel ? 7 : 5), 0);
             if (i == sel) Ui.add(r, Ui.icon(a, "check", Ui.link, 20), 22, 22, 0, 0, 0, 0, 0);
             Ui.press(r, () -> { a.close(s); p.on(k); });
-            Ui.add(s.body, r, 2);
+            Ui.add(body, r, 2);
         }
-        a.open(s);
+        if (body.getChildCount() == 0) Ui.add(body, Ui.center(Ui.text(a, L.t("Tidak ada layanan yang cocok"), 15, Ui.muted, 5)), 28);
     }
 }

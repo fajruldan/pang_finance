@@ -55,7 +55,7 @@ final class Budget extends Screen.Page {
         air.back = Ui.raised;
         air.front = low ? Ui.tema.a : Ui.tema.a2; air.front2 = low ? Ui.tema.b : Ui.tema.b2;
         air.top = Ui.dp(16); air.bottom = Ui.dp(34); air.amp = Ui.dp(3.5f);
-        air.level = part <= 0 ? Ui.dp(200) : Ui.dp(184) * (1 - part);
+        air.level = part <= 0 ? Ui.dp(400) : Ui.dp(184) * (1 - part);
         f.addView(air, Ui.fl(Ui.M, Ui.M, 0));
         LinearLayout c = Ui.col(a), h = Ui.row(a);
         Ui.pad(c, 14, 12, 10, 0);

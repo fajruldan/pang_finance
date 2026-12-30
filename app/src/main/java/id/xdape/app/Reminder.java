@@ -134,12 +134,42 @@ public class Reminder extends JobService {
                     cur >= tar ? L.t("Target sudah tercapai.") : L.t("Terkumpul ") + (tar > 0 ? cur * 100 / tar : 0) + "%" + (hide ? "." : L.t(", kurang ") + Fmt.rp(tar - cur) + ".")});
         }
 
+        String[] oli = oli(t);
+        if (oli != null) l.add(oli);
+
         if (hour >= MALAM - 1 && !Store.flag("tanpa_malam")) {
             boolean any = false;
             for (Tx x : Store.txs) if (x.date.equals(t)) { any = true; break; }
             if (!any && !sent("malam", t)) l.add(new String[]{"400", L.t("Belum ada catatan hari ini"), L.t("Catat uang masuk dan keluar hari ini sebelum lupa.")});
         }
         return l;
+    }
+
+    // ── ganti oli ──
+    /** Jarak pengingat dalam bulan, 0 = mati. */
+    static int bulanOli() { return App.prefs().getInt(Store.pref("oli"), 2); }
+    static void bulanOli(int n) { App.prefs().edit().putInt(Store.pref("oli"), n).apply(); }
+    /** Catatan ganti oli yang terakhir, null kalau belum pernah dicatat. */
+    static Tx oliAkhir() {
+        Tx last = null;
+        for (Tx x : Dompet.txs()) {
+            if (x.income || !Cats.isVehicle(x.cat)) continue;
+            String d = x.desc.toLowerCase();
+            if ((x.svc.equals("Ganti Oli") || d.contains("ganti oli") || d.contains("oil change")) && (last == null || x.date.compareTo(last.date) > 0)) last = x;
+        }
+        return last;
+    }
+    static String jatuhOli(String d, int n) { String m = Fmt.ymPlus(d.substring(0, 7), n); return m + "-" + Fmt.two(Math.min(Fmt.day(d), Fmt.day(Fmt.ymLast(m)))); }
+    /** Diingatkan pada harinya, lalu seminggu sekali (paling lama tiga bulan) sampai ganti oli berikutnya dicatat. */
+    private static String[] oli(String t) {
+        int n = bulanOli();
+        Tx x = n > 0 ? oliAkhir() : null;
+        if (x == null) return null;
+        long late = Fmt.epoch(t) - Fmt.epoch(jatuhOli(x.date, n)), ago = Fmt.epoch(t) - Fmt.epoch(x.date);
+        if (late < 0 || late > 90 || sent("oli", x.date + "/" + n + "/" + late / 7)) return null;
+        String km = x.km > 0 ? Fmt.num(x.km) + " km" : "";
+        return new String[]{"410", L.t("Waktunya ganti oli"), L.en ? "Last oil change: " + Fmt.tgl(x.date) + (km.length() > 0 ? " at " + km : "") + ", " + ago + " days ago."
+                : "Terakhir ganti oli " + Fmt.tgl(x.date) + (km.length() > 0 ? " di " + km : "") + ", sudah " + ago + " hari."};
     }
 
     // ── login dan logout: langsung dikirim, juga saat aplikasi terbuka ──
@@ -168,7 +198,7 @@ public class Reminder extends JobService {
     }
     /** Transaksi baru dicatat. Hanya yang terakhir yang tampil, supaya mencatat banyak sekaligus tidak memenuhi layar. */
     static void catat(Context c, Tx t) {
-        if (on(c)) show(c, 900, t.income ? L.t("Pemasukan berhasil dicatat") : L.t("Pengeluaran berhasil dicatat"), L.title(t.title()) + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount)) + L.t(", dicatat pada ") + kapan() + ".");
+        if (on(c)) show(c, 900, t.income ? L.t("Pemasukan berhasil dicatat") : L.t("Pengeluaran berhasil dicatat"), L.title(t.title()) + (t.svc.length() == 0 || t.svc.equalsIgnoreCase(t.title()) ? "" : ", " + L.t(t.svc)) + (t.km > 0 ? ", " + Fmt.num(t.km) + " km" : "") + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount)) + L.t(", dicatat pada ") + kapan() + ".");
     }
     /** Nota selesai dibaca; berguna juga kalau aplikasi ditinggal selama menunggu. */
     static void scan(Context c, Tx t) {

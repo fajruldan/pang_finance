@@ -60,7 +60,7 @@ final class TxForm {
         LinearLayout top = s.crown(scan);
         Form.Two two = new Form.Two(a, L.t("Uang keluar"), L.t("Uang masuk"), income, () -> { income = !income; cat = ""; svc = ""; picked = false; guess(); chips(); extra(); tint(); });
         two.setBackground(Ui.box(Ui.tema.card, 26));
-        Ui.add(top, two, 14);
+        Ui.add(top, two, 10);
 
         LinearLayout big = Ui.row(a);
         big.setGravity(Gravity.CENTER);
@@ -77,9 +77,9 @@ final class TxForm {
         Form.thousands(amt, this::fit);
         if (v != null && v.amount > 0) amt.setText(Fmt.num(v.amount));
         big.addView(amt, new LinearLayout.LayoutParams(Ui.W, Ui.W));
-        big.setMinimumHeight(Ui.dp(56));
+        big.setMinimumHeight(Ui.dp(50));
         big.setOnClickListener(x -> pad(true));
-        Ui.add(top, big, 12);
+        Ui.add(top, big, 6);
 
         // ── kategori: ketik untuk mencari, atau pilih yang sering dipakai ──
         LinearLayout f = Ui.row(a);
@@ -105,6 +105,8 @@ final class TxForm {
         s.body.addView(f, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         chips = Ui.col(a);
         Ui.add(s.body, chips, 10);
+        extra = Ui.col(a);                               // tepat di bawah kategori: langsung terlihat begitu kategorinya dipilih
+        s.body.addView(extra);
 
         desc = Form.input(a, L.t("Untuk apa? Contoh: makan siang"), android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, Tx.DESC);
         Ui.pad(desc, 16, 13, 16, 13);
@@ -114,8 +116,6 @@ final class TxForm {
         Ui.add(s.body, desc, 10);
         Nomor.on(desc);
         Form.watch(desc, () -> { if (guess()) { chips(); extra(); } });
-        extra = Ui.col(a);
-        s.body.addView(extra);
 
         LinearLayout w = Ui.row(a);
         days = small(w, "m-riwayat", 0, () -> date(a, date, d -> { date = d; days(); }));
@@ -146,7 +146,7 @@ final class TxForm {
         for (int i = 0; i < 12; i += 3) {
             LinearLayout r = Ui.row(a);
             for (int j = i; j < i + 3; j++) Ui.add(r, key(k[j]), 0, Ui.M, 1, j == i ? 0 : 4, 0, 0, 0);
-            keys.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.dp(52)));
+            keys.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.dp(42)));
         }
         LinearLayout g = Ui.row(a);
         if (old != null) {
@@ -181,8 +181,8 @@ final class TxForm {
     }
     private View key(final String k) {
         View v;
-        if (k.length() == 0) { android.widget.ImageView i = new android.widget.ImageView(a); i.setImageDrawable(new Icon("backspace", Ui.text, Ui.dp(28), 2.2f)); i.setScaleType(android.widget.ImageView.ScaleType.CENTER); v = i; }
-        else v = Ui.center(Ui.text(a, k, 27, Ui.text, 7));
+        if (k.length() == 0) { android.widget.ImageView i = new android.widget.ImageView(a); i.setImageDrawable(new Icon("backspace", Ui.text, Ui.dp(23), 2.1f)); i.setScaleType(android.widget.ImageView.ScaleType.CENTER); v = i; }
+        else v = Ui.center(Ui.text(a, k, 21, Ui.text, 7));
         v.setContentDescription(k.length() == 0 ? L.t("Hapus satu angka") : k);
         v.setBackground(Ui.tap(0, 18));
         Ui.press(v, () -> {
@@ -201,14 +201,14 @@ final class TxForm {
     private void pad(boolean on) {
         if (on && a.typing()) Form.hide(s);
         keys.setVisibility(on ? View.VISIBLE : View.GONE);
-        float tall = a.getResources().getDisplayMetrics().heightPixels / Ui.density, room = tall - (a.top + a.bottom) / Ui.density - 206 - 246 - 88;
-        int h = Ui.dp(Math.max(40, Math.min(76, room / 4)));
+        float tall = a.getResources().getDisplayMetrics().heightPixels / Ui.density, room = tall - (a.top + a.bottom) / Ui.density - 186 - 306 - 88;
+        int h = Ui.dp(Math.max(36, Math.min(42, room / 4)));
         for (int i = 0; i < keys.getChildCount(); i++) { View r = keys.getChildAt(i); if (r.getLayoutParams().height != h) { r.getLayoutParams().height = h; r.requestLayout(); } }
     }
     /** Angka mengecil supaya tetap satu baris. */
     private void fit() {
         int n = amt.length();
-        float z = n > 13 ? 28 : n > 11 ? 33 : n > 9 ? 38 : 44;
+        float z = n > 13 ? 28 : n > 11 ? 32 : n > 9 ? 36 : 40;
         Ui.size(amt, z); Ui.size(rp, z);
     }
     private void clear() { if (find.length() > 0) find.setText(""); Form.hide(s); }
@@ -285,13 +285,19 @@ final class TxForm {
         km = null; hint = null;
         final boolean car = Cats.isVehicle(cat), dig = Cats.isDigital(cat);
         if (!car && !dig) return;
-        Form.picker(extra, car ? L.t("Servis kendaraan (boleh kosong)") : L.t("Jenis layanan (boleh kosong)"), car ? "wrench" : "phone", svc.length() > 0 ? L.t(svc) : car ? L.t("Bukan servis") : L.t("Pilih layanan"), () -> pickSvc(car));
+        LinearLayout w = Ui.row(a);
+        TextView t = small(w, car ? "wrench" : "phone", 0, () -> pickSvc(car));
+        t.setText(svc.length() > 0 ? L.t(svc) : car ? L.t("Servis kendaraan (boleh kosong)") : L.t("Jenis layanan (boleh kosong)"));
+        if (svc.length() == 0) t.setTextColor(Ui.sub);
+        ((View) t.getParent()).setContentDescription(car ? L.t("Pilih servis") : L.t("Pilih layanan"));
+        Ui.add((LinearLayout) t.getParent(), Ui.icon(a, "search", Ui.link, 18), 18, 18, 0, 6, 0, 2, 0);
+        Ui.add(extra, w, 10);
         if (svc.length() == 0) return;
         if (car) {
-            Form.label(extra, L.t("Kilometer saat ini"));
-            km = Form.input(a, L.t("Contoh: 24.500"), android.text.InputType.TYPE_CLASS_NUMBER, 10);
+            km = Form.input(a, L.t("KM saat ini"), android.text.InputType.TYPE_CLASS_NUMBER, 10);
             Form.thousands(km, this::hint);
-            extra.addView(km, new LinearLayout.LayoutParams(Ui.M, Ui.W));
+            km.setMinHeight(Ui.dp(50));
+            Ui.add(w, km, 0, 50, .8f, 10, 0, 0, 0);
         }
         hint = Ui.lines(Ui.text(a, "", 13, Ui.muted, 5));
         Ui.add(extra, hint, Ui.M, Ui.W, 0, 2, 8, 0, 0);
@@ -313,11 +319,15 @@ final class TxForm {
     }
     private void pickSvc(boolean car) {
         final ArrayList<String> o = new ArrayList<>();
-        o.add(car ? L.t("Bukan servis") : L.t("Tidak diisi"));
-        if (car) Collections.addAll(o, Cats.SERVIS);
-        else for (String[] g : Cats.DIGITAL) for (int i = 1; i < g.length; i++) o.add(g[i]);
-        if (svc.length() > 0 && !o.contains(svc)) o.add(1, svc);
-        Sheet.choose(a, car ? L.t("Servis kendaraan") : L.t("Jenis layanan"), L.all(o.toArray(new String[0])), svc.length() == 0 ? 0 : o.indexOf(svc), i -> { svc = i == 0 ? "" : o.get(i); picked = true; extra(); });
+        final ArrayList<String> kind = new ArrayList<>();          // kelompoknya ikut dicari: "musik" menampilkan Spotify, Joox, ...
+        o.add(car ? "Bukan servis" : "Tidak diisi"); kind.add("");
+        if (car) for (String x : Cats.SERVIS) { o.add(x); kind.add(""); }
+        else for (String[] g : Cats.DIGITAL) for (int i = 1; i < g.length; i++) { o.add(g[i]); kind.add(g[0]); }
+        if (svc.length() > 0 && !o.contains(svc)) { o.add(1, svc); kind.add(1, ""); }
+        String[] opt = L.all(o.toArray(new String[0])), find = new String[opt.length];
+        for (int i = 0; i < find.length; i++) find[i] = i == 0 ? "" : (opt[i] + " " + o.get(i) + " " + kind.get(i) + " " + L.t(kind.get(i))).toLowerCase();
+        Sheet.choose(a, car ? L.t("Servis kendaraan") : L.t("Jenis layanan"), car ? L.t("Cari servis, misalnya oli") : L.t("Cari layanan, misalnya Netflix"), opt, find,
+                svc.length() == 0 ? 0 : o.indexOf(svc), i -> { svc = i == 0 ? "" : o.get(i); picked = true; extra(); });
     }
 
     /** Isi form saat ini; dibandingkan dengan awalnya untuk tahu apakah ada yang diubah. */

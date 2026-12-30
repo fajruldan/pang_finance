@@ -80,7 +80,7 @@ final class Tampil extends Screen.Page {
         FrameLayout h = new FrameLayout(a);
         Air air = new Air(a);
         air.back = Ui.tema.hero; air.rear = Ui.tema.a2; air.rear2 = Ui.tema.b2; air.front = Ui.tema.a; air.front2 = Ui.tema.b;
-        air.bottom = Ui.dp(26); air.top = Ui.dp(29); air.level = Ui.dp(84); air.gap = Ui.dp(10); air.amp = Ui.dp(5.5f);
+        air.bottom = Ui.dp(26); air.top = Ui.dp(29); air.level = Ui.dp(84); air.gap = Ui.dp(10); air.amp = Ui.dp(5.5f); air.lean = Ui.dp(6); air.deep = Ui.dp(26);
         h.addView(air, Ui.fl(Ui.M, Ui.M, 0));
         LinearLayout c = Ui.col(a);
         Ui.pad(c, 14, 13, 14, 12);

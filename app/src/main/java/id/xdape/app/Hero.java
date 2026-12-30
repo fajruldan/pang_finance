@@ -81,7 +81,7 @@ final class Hero {
         air.back = Ui.tema.hero;
         air.rear = Ui.tema.a2; air.rear2 = Ui.tema.b2;
         air.front = Ui.tema.a; air.front2 = Ui.tema.b;
-        air.bottom = Ui.dp(40);
+        air.bottom = Ui.dp(40); air.lean = Ui.dp(9); air.deep = Ui.dp(40);       // lapisan depan ditahan supaya tulisannya tetap terbaca
         f.addView(air, Ui.fl(Ui.M, Ui.M, 0));
         final LinearLayout c = in = Ui.col(a);
         Ui.pad(c, 20, 16, 20, 22);

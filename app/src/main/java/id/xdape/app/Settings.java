@@ -31,9 +31,14 @@ final class Settings extends Screen.Page {
         final Charts.Toggle w = toggle(Air.moves(), L.t("Gelombang bergerak"));
         item(body, "m-tampil", L.t("Gelombang bergerak"), L.t("Air di Beranda dan Budget"), w, () -> { w.flip(); Air.moves(w.on); });
 
+        final Charts.Toggle m = toggle(Air.tilts(), L.t("Air ikut miring"));
+        item(body, "phone", L.t("Air ikut miring"), L.t("Miringkan HP, permukaan airnya ikut"), m, () -> {
+            if (Air.tilts(!m.on)) m.flip(); else a.toast(L.t("HP ini tidak punya sensor gerak"), true);
+        });
+
         section(L.t("Notifikasi"));
         final Charts.Toggle t = toggle(Reminder.on(a), L.t("Notifikasi"));
-        item(body, "bell", L.t("Notifikasi"), L.t("Transaksi, laporan, scan nota, pindah uang, budget, tabungan, login"), t, () -> {
+        item(body, "bell", L.t("Notifikasi"), L.t("Transaksi, laporan, scan nota, pindah uang, budget, tabungan, ganti oli, login"), t, () -> {
             if (!t.on && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                 a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, MainActivity.REQ_NOTIF);
                 return;
@@ -45,11 +50,21 @@ final class Settings extends Screen.Page {
         final Charts.Toggle n = toggle(!Store.flag("tanpa_malam"), L.t("Ingatkan mencatat"));
         item(body, "m-log", L.t("Ingatkan mencatat"), L.t("Jam 20.00, kalau hari itu belum ada catatan"), n, () -> { n.flip(); Store.setFlag("tanpa_malam", !n.on); });
 
+        final int[] bln = {0, 1, 2, 3, 4, 6};
+        final String[] pil = {L.t("Mati"), L.t("Setiap bulan"), tiap(2), tiap(3), tiap(4), tiap(6)};
+        int at = 0;
+        for (int i = 0; i < bln.length; i++) if (bln[i] == Reminder.bulanOli()) at = i;
+        final int kini = at;
+        final Tx oli = Reminder.oliAkhir();
+        item(body, "wrench", L.t("Ingatkan ganti oli"), kini == 0 ? pil[0] : pil[kini] + ". " + (oli == null ? L.t("Belum ada catatan ganti oli") : L.t("Berikutnya ") + Fmt.tgl(Reminder.jatuhOli(oli.date, bln[kini]))), null,
+                () -> Sheet.choose(a, L.t("Ingatkan ganti oli"), pil, kini, i -> { Reminder.bulanOli(bln[i]); refresh(); }));
+
         section(L.t("Akun"));
         item(body, "id-card", L.t("Ganti username atau password"), L.t("Masuk sebagai ") + Store.user, null, this::account);
         item(body, "sparkles", "OpenAI API key", L.t("Dipakai untuk scan struk"), null, this::key);
     }
 
+    private static String tiap(int n) { return L.en ? "Every " + n + " months" : n + " bulan sekali"; }
     private void account() {
         final Sheet s = new Sheet(a, L.t("Ganti akun"), true);
         final EditText u = Form.words(s.body, "Username", "Username", Store.user);
