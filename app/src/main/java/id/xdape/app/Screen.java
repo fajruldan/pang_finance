@@ -90,7 +90,7 @@ abstract class Screen {
             LinearLayout l = Ui.row(a);
             l.setMinimumHeight(Ui.dp(69));
             Ui.pad(l, 0, 9, 0, 9);
-            Ui.add(l, sign(icon), 42, 42, 0, 0, 0, 14, 0);
+            Ui.add(l, sign(a, icon, 42), 42, 42, 0, 0, 0, 14, 0);
             LinearLayout t = Ui.col(a);
             t.addView(Ui.text(a, title, 17, Ui.text, 7));
             if (sub != null && sub.length() > 0) Ui.add(t, Ui.text(a, sub, 14, Ui.sub, 5), 3);
@@ -102,22 +102,22 @@ abstract class Screen {
             rule(p);
             return l;
         }
-        /** PDF selalu merah dan Excel selalu hijau, apa pun gaya ikonnya. */
-        private View sign(String icon) {
-            boolean pdf = icon.equals("file-text"), xls = icon.equals("file-spreadsheet");
-            if (!pdf && !xls) return Ui.badge(a, icon, tone(icon), tone(icon) >> 3, 42);
-            android.widget.ImageView i = new android.widget.ImageView(a);
-            i.setImageDrawable(new Icon(icon, 0xffffffff, Ui.dp(24), 2.2f));
-            i.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-            i.setBackground(Ui.box(pdf ? 0xffdc2626 : 0xff15803d, 14));
-            return i;
-        }
         /** Garis tipis pemisah baris. */
         void rule(LinearLayout p) {
             View v = new View(a);
             v.setBackgroundColor(Ui.line);
             p.addView(v, new LinearLayout.LayoutParams(Ui.M, Ui.dp(1.5f)));
         }
+    }
+    /** Ikon menu berwarna. PDF selalu merah dan Excel selalu hijau, apa pun gaya ikonnya. */
+    static View sign(MainActivity a, String icon, int size) {
+        boolean pdf = icon.equals("file-text"), xls = icon.equals("file-spreadsheet");
+        if (!pdf && !xls) return Ui.badge(a, icon, tone(icon), tone(icon) >> 3, size);
+        android.widget.ImageView i = new android.widget.ImageView(a);
+        i.setImageDrawable(new Icon(icon, 0xffffffff, Ui.dp(size * .57f), 2.2f));
+        i.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        i.setBackground(Ui.box(pdf ? 0xffdc2626 : 0xff15803d, size / 3));
+        return i;
     }
     private static final int[] TONE = {0xff0797b8, 0xff0c9a68, 0xff7c3aed, 0xff1877f2, 0xfff0560b, 0xff4f46e5, 0xffe0218a};
     /** Warna ikon menu, tetap untuk tiap ikon. */

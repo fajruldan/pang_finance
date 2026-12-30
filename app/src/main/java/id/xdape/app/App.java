@@ -22,6 +22,8 @@ public class App extends Application {
         super.onCreate();
         me = this;
     }
+    /** true selama aplikasi ada di layar; saat itu notifikasi tidak dikirim. */
+    static boolean open;
     static Context ctx() { return me; }
     static synchronized SharedPreferences prefs() {
         if (prefs == null) prefs = me.getSharedPreferences("xdape", MODE_PRIVATE);

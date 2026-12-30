@@ -96,9 +96,9 @@ final class Tampil extends Screen.Page {
         for (int i = 0; i < 2; i++) {
             LinearLayout q = Ui.col(a);
             q.setBackground(Ui.box(Ui.tema.card, 17));
-            Ui.pad(q, 13, 6, 8, 7);
-            q.addView(Ui.text(a, i == 0 ? "Masuk" : "Keluar", 13, Ui.text, 5));
-            q.addView(Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v[i]), 15, i == 0 ? Ui.green : Ui.red, 9));
+            Ui.pad(q, 8, 6, 8, 7);
+            q.addView(Ui.center(Ui.text(a, i == 0 ? "Masuk" : "Keluar", 13, Ui.text, 5)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
+            q.addView(Ui.center(Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v[i]), 15, i == 0 ? Ui.green : Ui.red, 9)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
             Ui.grow(r, q, i * 8);
         }
         c.addView(r);

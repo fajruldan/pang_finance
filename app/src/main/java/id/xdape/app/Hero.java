@@ -124,31 +124,9 @@ final class Hero {
     private LinearLayout stat(String label, long v, int color, boolean hide) {
         LinearLayout l = Ui.col(a);
         l.setBackground(Ui.box(Ui.tema.card, 22));
-        Ui.pad(l, 16, 10, 12, 11);
-        l.addView(Ui.text(a, label, 14, Ui.sub, 5));
-        Ui.add(l, Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v), 18, color, 9), 2);
-        return l;
-    }
-
-    /** Lingkaran sisa budget: airnya surut saat uangnya menipis. */
-    static View drop(MainActivity a, long[] b) {
-        JSONObject o = Store.budgets.optJSONObject((int) b[0]);
-        LinearLayout l = Ui.col(a);
-        l.setGravity(Gravity.CENTER_HORIZONTAL);
-        FrameLayout f = new FrameLayout(a);
-        Air air = new Air(a);
-        air.back = Ui.raised;
-        boolean low = b[2] <= 20;
-        air.front = low ? Ui.tema.a : Ui.tema.a2; air.front2 = low ? Ui.tema.b : Ui.tema.b2;
-        air.top = air.bottom = Ui.dp(34);
-        air.amp = Ui.dp(2.5f); air.len = Ui.dp(68);
-        air.level = Ui.dp(68) * (1 - Math.min(100, Math.max(0, b[2])) / 100f);
-        f.addView(air, Ui.fl(68, 68, 0));
-        f.addView(Budget.art(a, o, 38), Ui.fl(38, 38, Gravity.CENTER));
-        l.addView(f, new LinearLayout.LayoutParams(Ui.dp(68), Ui.dp(68)));
-        Ui.add(l, Ui.center(Ui.fit(a, Cats.brief(o.optString("name")), 14, Ui.text, 7)), 6);
-        Ui.add(l, Ui.center(Ui.fit(a, Store.flag("hide") ? b[2] + "%" : b[1] < 0 ? "lewat " + Fmt.shortRp(-b[1]).replace("Rp ", "") : Fmt.shortRp(b[1]).replace("Rp ", ""), 14, b[1] < 0 ? Ui.red : Ui.sub, 5)), 1);
-        Ui.press(l, () -> a.openSub(new Budget(a)));
+        Ui.pad(l, 12, 10, 12, 11);
+        l.addView(Ui.center(Ui.text(a, label, 14, Ui.sub, 5)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        Ui.add(l, Ui.center(Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v), 18, color, 9)), 2);
         return l;
     }
 }

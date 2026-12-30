@@ -73,7 +73,7 @@ final class Home extends Screen.Page {
 
     @Override void fill() {
         LinearLayout h = Ui.row(a), n = Ui.col(a);
-        n.addView(Ui.fit(a, "Halo, " + Store.user, 20, Ui.text, 8));
+        n.addView(Ui.fit(a, "Halo, " + Store.user, 16, Ui.text, 8));
         Ui.add(n, Ui.fit(a, Fmt.lengkap(Fmt.today()), 13, Ui.sub, 5), 1);
         state = Ui.fit(a, "", 13, Ui.amber, 7);
         problem();
@@ -98,14 +98,21 @@ final class Home extends Screen.Page {
         final LinearLayout p = Ui.col(a);
         Ui.pad(p, 20, 0, 20, 0);
         body.addView(p);
-        List<long[]> thin = Hero.thin();
-        title(p, "Sisa budget", thin.isEmpty() ? "Atur" : "Semua", () -> a.openSub(new Budget(a)));
-        if (thin.isEmpty()) Ui.add(p, Ui.lines(Ui.text(a, "Tentukan batas belanja per kategori, sisanya terlihat di sini.", 15, Ui.sub, 5)), 6);
-        else {
-            LinearLayout r = Ui.row(a);
-            r.setGravity(Gravity.TOP);
-            for (int i = 0; i < 4; i++) Ui.add(r, i < thin.size() ? Hero.drop(a, thin.get(i)) : new android.view.View(a), 0, i < thin.size() ? Ui.W : 1, 1, i == 0 ? 0 : 8, 0, 0, 0);
-            Ui.add(p, r, 8);
+        // ── menu cepat ──
+        String[][] menu = {{"file-text", "Rekap PDF"}, {"file-spreadsheet", "Rekap Excel"}, {"m-scan", "Scan struk"}, {"m-riwayat", "Kalender"},
+                {"m-budget", "Budget"}, {"m-tabungan", "Tabungan"}, {"repeat", "Terjadwal"}, {"c-dompet", "Dompet"}};
+        Runnable[] go = {() -> new DataPage(a).quick(true), () -> new DataPage(a).quick(false), () -> Scan.open(a), () -> { Store.setFlag("kalender", true); a.showTab(1); },
+                () -> a.openSub(new Budget(a)), () -> a.openSub(new Goals(a)), () -> a.openSub(new Recurring(a)), () -> a.openSub(new Dompet(a))};
+        LinearLayout r = null;
+        for (int i = 0; i < menu.length; i++) {
+            if (i % 4 == 0) { r = Ui.row(a); r.setGravity(Gravity.TOP); Ui.add(p, r, i == 0 ? 20 : 16); }
+            LinearLayout q = Ui.col(a);
+            q.setGravity(Gravity.CENTER_HORIZONTAL);
+            q.addView(Screen.sign(a, menu[i][0], 54), new LinearLayout.LayoutParams(Ui.dp(54), Ui.dp(54)));
+            Ui.add(q, Ui.center(Ui.fit(a, menu[i][1], 12.5f, Ui.text, 7)), 7);
+            q.setContentDescription(menu[i][1]);
+            Ui.press(q, go[i]);
+            Ui.add(r, q, 0, Ui.W, 1, i % 4 == 0 ? 0 : 6, 0, 0, 0);
         }
 
         title(p, "Terbaru", "Riwayat", () -> a.showTab(1));

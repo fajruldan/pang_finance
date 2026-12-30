@@ -144,12 +144,12 @@ public class MainActivity extends Activity implements Store.Listener {
         tabs[0] = new Home(this); tabs[1] = new History(this); tabs[3] = new Recap(this); tabs[4] = new More(this);
         for (Screen s : tabs) if (s != null) s.view = null;
         cur = null;
-        if (Store.loaded) { go(lastTab); pull(); return; }
+        if (Store.loaded) { go(lastTab); pull(); Reminder.start(this); return; }
         Store.load(() -> {
             if (Store.listener != this || isFinishing()) return;
             go(lastTab);
             pull();
-            Reminder.schedule(this);
+            Reminder.start(this);
         });
     }
 
@@ -238,12 +238,13 @@ public class MainActivity extends Activity implements Store.Listener {
     void open(Sheet s) {
         Form.hide(root);
         sheets.add(s);
+        Air.covered(true);
         Store.hold = true;
         s.setElevation(Ui.dp(24));
         root.addView(s, Ui.fl(Ui.M, Ui.M, 0));
         s.enter();
     }
-    void close(Sheet s) { if (sheets.remove(s)) { Store.hold = !sheets.isEmpty(); Form.hide(root); s.leave(); } }
+    void close(Sheet s) { if (sheets.remove(s)) { Store.hold = !sheets.isEmpty(); Air.covered(!sheets.isEmpty()); Form.hide(root); s.leave(); } }
 
     void openForm(Tx t, boolean income) { TxForm.open(this, t, income, null); }
 
@@ -278,7 +279,8 @@ public class MainActivity extends Activity implements Store.Listener {
     };
     @Override protected void onResume() {
         super.onResume();
-        front = true;
+        front = App.open = true;
+        Air.awake(true);
         Store.listener = this;
         if (login == null && Store.uid.length() > 0) {
             if (Store.idleExpired()) { leave("Keluar otomatis karena 7 hari tidak dipakai"); return; }
@@ -289,7 +291,8 @@ public class MainActivity extends Activity implements Store.Listener {
     }
     @Override protected void onPause() {
         super.onPause();
-        front = false;
+        front = App.open = false;
+        Air.awake(false);
         App.main.removeCallbacks(tick);
         if (login == null && Store.uid.length() > 0) { Store.touch(); Store.persistNow(); }
     }
@@ -346,7 +349,7 @@ public class MainActivity extends Activity implements Store.Listener {
         if (req != REQ_NOTIF) return;
         boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
         Store.setFlag("notif", ok);
-        if (ok) { toast("Pengingat dinyalakan"); Reminder.schedule(this); } else toast("Izin notifikasi ditolak. Nyalakan lewat Setelan HP.", true);
+        if (ok) { toast("Notifikasi dinyalakan"); Reminder.schedule(this); Reminder.hello(this); } else toast("Izin notifikasi ditolak. Nyalakan lewat Setelan HP.", true);
         if (cur != null) cur.refresh();
     }
 }

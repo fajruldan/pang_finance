@@ -100,7 +100,7 @@ final class Recap extends Screen.Page {
         long[] v = Store.sum(l), was = Store.sum(Store.range(span(off - 1)[0], span(off - 1)[1]));
         long net = v[0] - v[1];
         LinearLayout k = Ui.add(body, Ui.col(a), 12);
-        k.setBackground(Ui.box(Ui.tema.hero, 30));
+        k.setBackground(Ui.box(Ui.tema.box, 30));
         Ui.pad(k, 18, 16, 18, 16);
         k.addView(Ui.text(a, "Uang masuk", 16, Ui.text, 7));
         Ui.add(k, Ui.fit(a, rp(v[0], hide), 30, Ui.green, 9), 1);

@@ -29,24 +29,18 @@ final class Tema {
 
     /** Satu susunan warna lengkap. Merah dan hijau transaksi tidak ikut warna tema. */
     static final class Set {
-        final int surf, ink, sub, line, hero, tint, field, card, sheet, off, a, b, a2, b2, link, green, red, amber;
+        final int surf, ink, sub, line, hero, tint, field, card, sheet, box, off, a, b, a2, b2, link, green, red, amber;
         Set(int k, boolean dark) {
             int[] w = WARNA[k];
             a = w[0];
             b = w.length > 1 ? w[1] : a;
             if (dark) {
-                surf = 0xff000000; green = 0xff4fdc94; red = 0xffff8a7c; amber = 0xffffc857;
-                if (k < 2) {                                            // biru dan hijau: warna yang sudah dipoles di rancangan
-                    boolean h = k == 1;
-                    ink = h ? 0xffeefaf2 : 0xffeff6ff; sub = h ? 0xffa7c4b3 : 0xffa9bdd3; line = h ? 0xff16291e : 0xff1a2838;
-                    hero = h ? 0xff0a2015 : 0xff0b1a2e; tint = h ? 0xff10291c : 0xff14243a; field = h ? 0xff0e1f16 : 0xff101c2c;
-                    card = h ? 0xff122e20 : 0xff13233a; sheet = h ? 0xff0b1410 : 0xff0c1116; off = h ? 0xff53695d : 0xff556477;
-                    a2 = b2 = h ? 0xff1d5e3b : 0xff1f4c8f; link = h ? 0xff7fdca6 : 0xff84b8ff;
-                } else {
-                    ink = 0xfff3f7fb; sub = 0xffb3bdc9; line = 0xff26303b; off = 0xff5d6876;
-                    hero = mix(a, 0xff000000, .8f); tint = mix(a, 0xff0a0d12, .82f); field = mix(a, 0xff0a0d12, .88f); card = mix(a, 0xff0a0d12, .74f); sheet = mix(a, 0xff0a0d12, .94f);
-                    a2 = mix(a, 0xff000000, .45f); b2 = mix(b, 0xff000000, .45f); link = mix(a, 0xffffffff, .5f);
-                }
+                surf = hero = 0xff000000; green = 0xff4fdc94; red = 0xffff8a7c; amber = 0xffffc857;
+                // mode gelap dibuat sehitam mungkin: latar hitam pekat, kotak hanya sedikit lebih terang supaya tetap terlihat
+                tint = 0xff141414; field = 0xff0e0e0e; card = 0xff101010; sheet = 0xff060606; line = 0xff1c1c1c; box = tint;
+                ink = 0xfff5f5f5; sub = 0xffa8a8a8; off = 0xff4a4a4a;
+                a2 = mix(a, 0xff000000, .6f); b2 = mix(b, 0xff000000, .6f);
+                link = k == 0 ? 0xff84b8ff : k == 1 ? 0xff7fdca6 : mix(a, 0xffffffff, .5f);
             } else {
                 surf = card = sheet = 0xffffffff; green = 0xff127a45; red = 0xffcc3325; amber = 0xff8a5a00;
                 if (k < 2) {
@@ -59,6 +53,7 @@ final class Tema {
                     hero = mix(a, 0xffffffff, .84f); tint = mix(a, 0xffffffff, .9f); field = mix(a, 0xffffffff, .94f);
                     a2 = mix(a, 0xffffffff, .5f); b2 = mix(b, 0xffffffff, .5f); link = a;
                 }
+                box = hero;
             }
         }
     }

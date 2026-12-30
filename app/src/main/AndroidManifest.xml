@@ -39,5 +39,9 @@
             android:name=".Reminder"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".Malam"
+            android:exported="false" />
     </application>
 </manifest>

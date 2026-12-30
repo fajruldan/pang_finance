@@ -13,7 +13,7 @@ final class More extends Screen.Page {
     @Override void fill() {
         body.addView(header("Menu", null));
         LinearLayout p = Ui.row(a);
-        p.setBackground(Ui.tap(Ui.tema.hero, 30));
+        p.setBackground(Ui.tap(Ui.tema.box, 30));
         Ui.pad(p, 18, 14, 18, 14);
         Ui.add(p, new Foto.Avatar(a), 56, 56, 0, 0, 0, 14, 0);
         LinearLayout n = Ui.col(a);

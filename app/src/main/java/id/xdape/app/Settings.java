@@ -28,9 +28,12 @@ final class Settings extends Screen.Page {
         flag("eye-off", "Sembunyikan nominal", "Saldo dan jumlah ditutup titik", "hide");
         flag("coins", "Kategori investasi", "Tabungan, emas, saham, deposito", "invest");
 
-        section("Pengingat");
-        final Charts.Toggle t = toggle(Store.flag("notif"), "Tenggat tabungan");
-        item(body, "bell", "Tenggat tabungan", "Diingatkan 30, 7, 3, dan 1 hari sebelumnya", t, () -> {
+        final Charts.Toggle w = toggle(Air.moves(), "Gelombang bergerak");
+        item(body, "m-tampil", "Gelombang bergerak", "Air di Beranda dan Budget", w, () -> { w.flip(); Air.moves(w.on); });
+
+        section("Notifikasi");
+        final Charts.Toggle t = toggle(Reminder.on(a), "Notifikasi");
+        item(body, "bell", "Notifikasi", "Budget menipis, tabungan, dan transaksi rutin", t, () -> {
             if (!t.on && a.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
                 a.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, MainActivity.REQ_NOTIF);
                 return;
@@ -39,6 +42,8 @@ final class Settings extends Screen.Page {
             Store.setFlag("notif", t.on);
             Reminder.schedule(a);
         });
+        final Charts.Toggle n = toggle(!Store.flag("tanpa_malam"), "Ingatkan mencatat");
+        item(body, "m-log", "Ingatkan mencatat", "Jam 20.00, kalau hari itu belum ada catatan", n, () -> { n.flip(); Store.setFlag("tanpa_malam", !n.on); });
 
         section("Akun");
         item(body, "id-card", "Ganti username atau password", "Masuk sebagai " + Store.user, null, this::account);

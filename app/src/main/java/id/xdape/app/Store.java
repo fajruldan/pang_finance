@@ -345,8 +345,9 @@ final class Store {
         return t;
     }
 
-    static void sync(final boolean pull) {
-        if (uid.length() == 0 || !loaded) return;
+    static void sync(final boolean pull) { sync(pull, null); }
+    static void sync(final boolean pull, final Runnable done) {
+        if (uid.length() == 0 || !loaded) { if (done != null) done.run(); return; }
         final int g = gen;
         App.net.execute(() -> {
             if (g != gen) return;
@@ -371,6 +372,7 @@ final class Store {
                 persist();
                 if (pull && er.length() == 0) runRecurring();
                 if (listener != null) { listener.onSync(); }
+                if (done != null) done.run();
             });
         });
     }
@@ -607,6 +609,8 @@ final class Store {
         if (f.equals("yearly")) return months < 0 || months >= 11;
         return false;
     }
+    /** Transaksi rutin yang baru dicatat dan belum diberitahukan. */
+    static final ArrayList<String> made = new ArrayList<>();
     /** Hanya dijalankan setelah data terbaru diambil, supaya tidak dobel dengan yang sudah dijalankan di situs. */
     static void runRecurring() {
         String today = Fmt.today();
@@ -615,7 +619,7 @@ final class Store {
         int n = 0;
         for (int i = 0; i < recurring.length(); i++) {
             JSONObject r = recurring.optJSONObject(i);
-            if (r != null && due(r, today)) { runOne(r, today, true); n++; }
+            if (r != null && due(r, today)) { runOne(r, today, true); n++; if (listener == null || !App.open) made.add(r.optString("desc") + (flag("hide") ? "" : " " + Fmt.rp(r.optLong("amount")))); }
         }
         if (n > 0) { changed(); if (listener != null) listener.onNote(n + " transaksi terjadwal dicatat"); }
         else persist();

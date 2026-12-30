@@ -1,5 +1,6 @@
 package id.xdape.app;
 
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -11,49 +12,142 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 
 import org.json.JSONObject;
 
-/** Sekali sehari memeriksa tenggat tabungan (30, 7, 3, 1 hari lagi, hari ini, dan lewat 1 hari). */
+import java.util.ArrayList;
+import java.util.Calendar;
+
+/**
+ * Notifikasi saat aplikasi sedang tidak dibuka: transaksi rutin yang dicatat, budget menipis, tenggat tabungan,
+ * dan pengingat mencatat jam 20.00. Diperiksa dua kali sehari, dan data terbaru diambil dulu kalau ada internet.
+ */
 public class Reminder extends JobService {
+    private static final String IZIN = "android.permission.POST_NOTIFICATIONS";
+    private static final int JOB = 1, MALAM = 20;
+
+    static boolean allowed(Context c) { return c.checkSelfPermission(IZIN) == PackageManager.PERMISSION_GRANTED; }
+    static boolean on(Context c) { return Store.flag("notif") && allowed(c); }
+
+    /** Saat aplikasi dibuka. Yang pertama kali: minta izin sekali, lalu notifikasi langsung hidup. */
+    static void start(final MainActivity a) {
+        if (!Store.flag("notif_tanya")) {
+            Store.setFlag("notif_tanya", true);
+            if (allowed(a)) Store.setFlag("notif", true);
+            else { final int g = Store.gen(); App.main.postDelayed(() -> { if (g == Store.gen() && App.open) a.requestPermissions(new String[]{IZIN}, MainActivity.REQ_NOTIF); else Store.setFlag("notif_tanya", false); }, 1500); return; }
+        }
+        schedule(a);
+    }
     static void schedule(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (js == null) return;
-        if (!Store.flag("notif")) { js.cancel(1); return; }
-        check(c);
-        for (JobInfo i : js.getAllPendingJobs()) if (i.getId() == 1) return;
-        js.schedule(new JobInfo.Builder(1, new ComponentName(c, Reminder.class)).setPeriodic(12 * 3600000L).setPersisted(true).build());
+        alarm(c);
+        if (!Store.flag("notif")) { js.cancel(JOB); return; }
+        Store.made.clear();                              // sudah terlihat di aplikasi
+        for (JobInfo i : js.getAllPendingJobs()) if (i.getId() == JOB) return;
+        js.schedule(new JobInfo.Builder(JOB, new ComponentName(c, Reminder.class)).setPeriodic(12 * 3600000L).setPersisted(true).build());
     }
+    /** Pasang alarm jam 20.00 berikutnya, atau lepaskan kalau notifikasi dimatikan. */
+    static void alarm(Context c) {
+        AlarmManager m = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (m == null) return;
+        PendingIntent p = PendingIntent.getBroadcast(c, 1, new Intent(c, Malam.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (Store.uid.length() > 0 && !Store.flag("notif")) { m.cancel(p); return; }
+        Calendar k = Calendar.getInstance();
+        if (k.get(Calendar.HOUR_OF_DAY) >= MALAM) k.add(Calendar.DAY_OF_MONTH, 1);
+        k.set(Calendar.HOUR_OF_DAY, MALAM); k.set(Calendar.MINUTE, 0); k.set(Calendar.SECOND, 0);
+        m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, k.getTimeInMillis(), p);
+    }
+
     @Override public boolean onStartJob(final JobParameters p) {
-        if (Store.uid.length() == 0 && !Store.restoreUser()) return false;
-        if (Store.loaded) { check(this); return false; }
-        Store.load(() -> { check(this); jobFinished(p, false); });
+        run(this, 25000, () -> jobFinished(p, false));
         return true;
     }
     @Override public boolean onStopJob(JobParameters p) { return false; }
 
-    static void check(Context c) {
-        if (!Store.flag("notif")) return;
-        String t = Fmt.today();
+    /** Ambil data terbaru (paling lama selama `wait` milidetik), lalu kirim yang perlu diberitahukan. */
+    static void run(final Context c, final int wait, final Runnable done) {
+        if (App.open || Store.uid.length() == 0 && !Store.restoreUser() || !on(c)) { done.run(); return; }
+        final boolean[] once = {false};
+        final Runnable end = () -> {
+            if (once[0]) return;
+            once[0] = true;
+            try { if (Store.loaded) send(c); } finally { done.run(); }
+        };
+        App.main.postDelayed(end, wait);
+        Runnable go = () -> { if (App.online()) Store.sync(true, end); else end.run(); };
+        if (Store.loaded) go.run(); else Store.load(go);
+    }
+    static void send(Context c) {
+        if (App.open || !on(c)) return;
+        alarm(c);
+        for (String[] n : plan(Fmt.today(), Calendar.getInstance().get(Calendar.HOUR_OF_DAY))) show(c, Integer.parseInt(n[0]), n[1], n[2]);
+    }
+
+    private static boolean sent(String key, String value) {
+        String k = Store.pref("sent_" + key);
+        if (value.equals(App.prefs().getString(k, ""))) return true;
+        App.prefs().edit().putString(k, value).apply();
+        return false;
+    }
+    /** Yang perlu diberitahukan sekarang: {nomor, judul, isi}. Yang sudah pernah dikirim tidak diulang, dan malam hari tidak mengganggu. */
+    static ArrayList<String[]> plan(String t, int hour) {
+        ArrayList<String[]> l = new ArrayList<>();
+        if (hour < 7 || hour >= 22) return l;
+        boolean hide = Store.flag("hide");
+        if (!Store.made.isEmpty()) {
+            l.add(new String[]{"300", Store.made.size() == 1 ? "Transaksi rutin dicatat" : Store.made.size() + " transaksi rutin dicatat", String.join(", ", Store.made)});
+            Store.made.clear();
+        }
+
+        ArrayList<long[]> low = new ArrayList<>();
+        for (long[] b : Hero.thin()) {
+            if (b[2] > 20) continue;
+            String n = Store.budgets.optJSONObject((int) b[0]).optString("name"), ym = t.substring(0, 7);
+            if (b[1] >= 0 && (ym + "lewat").equals(App.prefs().getString(Store.pref("sent_b_" + n), ""))) continue;
+            if (!sent("b_" + n, ym + (b[1] < 0 ? "lewat" : "tipis"))) low.add(b);
+        }
+        if (low.size() == 1) {
+            long[] b = low.get(0);
+            JSONObject o = Store.budgets.optJSONObject((int) b[0]);
+            String n = Cats.brief(o.optString("name")), lim = Fmt.rp(o.optLong("limit"));
+            l.add(new String[]{"200", b[1] < 0 ? "Budget " + n + " lewat batas" : "Budget " + n + " menipis",
+                    hide ? (b[1] < 0 ? "Pengeluaran bulan ini sudah melebihi batas." : "Tersisa " + b[2] + "% untuk bulan ini.") : b[1] < 0 ? "Lewat " + Fmt.rp(-b[1]) + " dari batas " + lim + "." : "Tinggal " + Fmt.rp(b[1]) + " dari " + lim + "."});
+        } else if (low.size() > 1) {
+            StringBuilder s = new StringBuilder();
+            for (long[] b : low) s.append(s.length() > 0 ? ", " : "").append(Cats.brief(Store.budgets.optJSONObject((int) b[0]).optString("name"))).append(b[1] < 0 ? " (lewat)" : "");
+            l.add(new String[]{"200", low.size() + " budget menipis", s.toString()});
+        }
+
         for (int i = 0; i < Store.goals.length(); i++) {
             JSONObject g = Store.goals.optJSONObject(i);
             String d = g.optString("deadlineDate"), name = g.optString("name");
             if (!Fmt.valid(d)) continue;
             long n = Fmt.epoch(d) - Fmt.epoch(t), cur = g.optLong("current"), tar = g.optLong("target");
-            if (n != 30 && n != 7 && n != 3 && n != 1 && n != 0 && n != -1) continue;
-            String k = Store.pref("sent_" + name.hashCode());
-            if (t.equals(App.prefs().getString(k, ""))) continue;
-            App.prefs().edit().putString(k, t).apply();
-            long pct = tar > 0 ? cur * 100 / tar : 0;
-            show(c, 100 + i, g.optString("icon") + " " + name + (n > 0 ? ": " + n + " hari lagi" : n == 0 ? ": tenggat hari ini" : ": tenggat sudah lewat"),
-                    cur >= tar ? "Target " + Fmt.rp(tar) + " sudah tercapai." : "Terkumpul " + pct + "%, kurang " + Fmt.rp(tar - cur) + ".");
+            if (n != 30 && n != 7 && n != 3 && n != 1 && n != 0 && n != -1 || sent("" + name.hashCode(), t)) continue;
+            l.add(new String[]{"" + (100 + i), g.optString("icon") + " " + name + (n > 0 ? ": " + n + " hari lagi" : n == 0 ? ": tenggat hari ini" : ": tenggat sudah lewat"),
+                    cur >= tar ? "Target sudah tercapai." : "Terkumpul " + (tar > 0 ? cur * 100 / tar : 0) + "%" + (hide ? "." : ", kurang " + Fmt.rp(tar - cur) + ".")});
         }
+
+        if (hour >= MALAM - 1 && !Store.flag("tanpa_malam")) {
+            boolean any = false;
+            for (Tx x : Store.txs) if (x.date.equals(t)) { any = true; break; }
+            if (!any && !sent("malam", t)) l.add(new String[]{"400", "Belum ada catatan hari ini", "Catat uang masuk dan keluar hari ini sebelum lupa."});
+        }
+        return l;
     }
+
+    static void hello(Context c) { show(c, 1, "Notifikasi x-dape sudah hidup", "Anda diberi tahu soal budget, tabungan, dan catatan harian walau aplikasi tidak dibuka."); }
+
     private static void show(Context c, int id, String title, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
-        nm.createNotificationChannel(new NotificationChannel("tabungan", "Tenggat tabungan", NotificationManager.IMPORTANCE_DEFAULT));
+        if (nm == null) return;
+        nm.createNotificationChannel(new NotificationChannel("tabungan", "Pengingat x-dape", NotificationManager.IMPORTANCE_DEFAULT));
+        Tema.load();
         Notification.Builder b = new Notification.Builder(c, "tabungan").setSmallIcon(R.drawable.ic_note).setContentTitle(title).setContentText(text).setAutoCancel(true)
-                .setColor(0xff1d7a26).setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+                .setStyle(new Notification.BigTextStyle().bigText(text)).setColor(Tema.WARNA[Tema.warna][0])
+                .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
         nm.notify(id, b.build());
     }
 }

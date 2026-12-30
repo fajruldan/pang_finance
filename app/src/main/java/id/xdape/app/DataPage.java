@@ -24,7 +24,7 @@ final class DataPage extends Screen.Page {
         body.addView(header("Laporan & data", null));
         section("Buat laporan");
         item(body, "file-text", "Export PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
-        item(body, "table", "Export Excel", "Rekap, grafik, dan daftar transaksi", null, () -> ask(false));
+        item(body, "file-spreadsheet", "Export Excel", "Rekap, grafik, dan daftar transaksi", null, () -> ask(false));
         if (Dompet.note().length() > 0) Ui.add(body, Ui.lines(Ui.text(a, Dompet.note() + " Nyalakan dompet lain kalau ingin ikut masuk laporan.", 14, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
 
         section("Database");
@@ -100,18 +100,32 @@ final class DataPage extends Screen.Page {
         Ui.add(p, r, 8);
     }
 
-    private boolean make(final boolean pdf, final int i, final boolean recap, final boolean list) {
-        final String[] s = span(i);
+    /** Dari Beranda: pilih bulan, lalu laporannya langsung dibuat dan disimpan ke folder Download. */
+    void quick(final boolean pdf) {
+        java.util.TreeSet<String> ym = new java.util.TreeSet<>(java.util.Collections.reverseOrder()), yr = new java.util.TreeSet<>(java.util.Collections.reverseOrder());
+        for (Tx x : Dompet.txs()) { ym.add(x.date.substring(0, 7)); yr.add(x.date.substring(0, 4)); }
+        if (ym.isEmpty()) { a.toast("Belum ada transaksi untuk direkap", true); return; }
+        final java.util.ArrayList<String[]> l = new java.util.ArrayList<>();
+        for (String m : ym) l.add(new String[]{m + "-01", Fmt.ymLast(m), Fmt.ymLabel(m)});
+        for (String y : yr) l.add(new String[]{y + "-01-01", y + "-12-31", "Tahun " + y});
+        String[] all = span(5);
+        l.add(new String[]{all[0], all[1], "Semua waktu"});
+        String[] o = new String[l.size()];
+        for (int i = 0; i < o.length; i++) o[i] = l.get(i)[2];
+        Sheet.choose(a, pdf ? "Rekap PDF" : "Rekap Excel", o, -1, i -> make(pdf, l.get(i), o[i], o[i].replace(' ', '-'), true, true));
+    }
+    private boolean make(boolean pdf, int i, boolean recap, boolean list) { return make(pdf, span(i), PERIOD[i], SHORT[i], recap, list); }
+    private boolean make(final boolean pdf, final String[] s, final String label, final String part, final boolean recap, final boolean list) {
         final List<Tx> l = Store.range(s[0], s[1]);
         if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return false; }
         a.busy("Menyiapkan laporan...");
-        final String user = Store.user, name = (pdf ? "xdape-laporan-" : "xdape-") + SHORT[i] + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
+        final String user = Store.user, name = (pdf ? "xdape-laporan-" : "xdape-") + part + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
         App.web.execute(() -> {
             boolean ok = true, kept = false;
             File f = FileProv.file(name);
             try (OutputStream o = new FileOutputStream(f)) {
-                if (pdf) Report.write(o, l, PERIOD[i], s[0], s[1], user, recap, list);
-                else Xlsx.write(o, l, PERIOD[i]);
+                if (pdf) Report.write(o, l, label, s[0], s[1], user, recap, list);
+                else Xlsx.write(o, l, label);
             } catch (Exception e) { ok = false; }
             if (ok) kept = download(f, name);
             final boolean good = ok, saved = kept;
