@@ -33,7 +33,7 @@ class LayarBudget extends StatelessWidget {
   @override Widget build(BuildContext c) {
     Pantau.on(c);
     final sp = Store.budgetSpent(), hide = Store.flag('hide'), t = Fmt.today();
-    final batas = Store.budgets.fold(0, (a, b) => a + ji(b, 'limit')), sisa = batas - sp.fold(0, (a, b) => a + b);
+    final batas = Store.budgets.fold<int>(0, (a, b) => a + ji(b, 'limit')), sisa = batas - sp.fold<int>(0, (a, b) => a + b);
     return Halaman([
       judul(c, L.t('Budget')),
       if (sp.isEmpty) hampa('m-budget', L.t('Belum ada budget'), L.t('Tentukan batas belanja per kategori supaya pengeluaran terkendali.'))
@@ -224,7 +224,7 @@ class LayarMenu extends StatelessWidget {
   const LayarMenu();
   @override Widget build(BuildContext c) {
     Pantau.on(c);
-    final hide = Store.flag('hide'), batas = Store.budgets.fold(0, (a, b) => a + ji(b, 'limit')), pakai = Store.budgetSpent().fold(0, (a, b) => a + b), aktif = Store.recurring.where((r) => r['active'] == true).length, act = Dompet.actives().length, semua = Dompet.count, f = Foto.keadaan();
+    final hide = Store.flag('hide'), batas = Store.budgets.fold<int>(0, (a, b) => a + ji(b, 'limit')), pakai = Store.budgetSpent().fold<int>(0, (a, b) => a + b), aktif = Store.recurring.where((r) => r['active'] == true).length, act = Dompet.actives().length, semua = Dompet.count, f = Foto.keadaan();
     var g = L.t('Buat target tabungan');
     if (Store.goals.isNotEmpty) { final o = Store.goals[0], t = ji(o, 'target'); g = '${js(o, 'name')}${L.t(', terkumpul ')}${t > 0 ? (ji(o, 'current') * 100 / t).round().clamp(0, 100) : 0}%'; }
     return Halaman([

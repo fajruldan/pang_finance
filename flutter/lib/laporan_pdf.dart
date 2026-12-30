@@ -40,7 +40,7 @@ class LaporanPdf {
   void _judul(String s, double keep) { _perlu(24 + keep); _font(11.5, NAVY, true); _teks(s, M, y + 10); _kotak(M, y + 15, CW, 1, NAVY, 0); y += 24; }
 
   void _isi(List<Tx> l, String label, String dari, String sampai, String user, bool ringkas, bool daftar) {
-    final (a, b) = Store.sum(l), u = polos(user), sisa = a - b;
+    final (a, b) = Store.sum(l); final u = polos(user), sisa = a - b;
     _font(18, NAVY, true); _teks('x-dape', M, y + 14);
     _font(9, SUB, false); _teks(L.t('Laporan Keuangan') + (u.isEmpty ? '' : '  \u00b7  ${u.length > 30 ? u.substring(0, 30) : u}'), M, y + 28);
     _font(11, INK, true); _kanan(label, _W - M, y + 14);

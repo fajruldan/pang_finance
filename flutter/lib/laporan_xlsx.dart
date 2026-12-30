@@ -45,7 +45,7 @@ class LaporanXlsx {
   static Future<Uint8List> buat(List<Tx> l, String label) => LaporanXlsx()._susun(l, label);
   Future<Uint8List> _susun(List<Tx> src, String label) async {
     final i0 = {for (var k = 0; k < src.length; k++) src[k]: k}, l = src.toList()..sort((a, b) { final c = b.date.compareTo(a.date); return c != 0 ? c : i0[a]! - i0[b]!; });
-    final (inc, exp) = Store.sum(l), cats = LaporanPdf.perKategori(l);
+    final (inc, exp) = Store.sum(l); final cats = LaporanPdf.perKategori(l);
     // gambar grafik, ditumpuk di kanan tabel dengan jarak 12 piksel
     final ht = [36.0, 18.0, 10.0, 26.0, 26.0, 26.0, 26.0, 12.0, 22.0, for (final _ in cats) 20.0], pics = <Uint8List>[], jangkar = StringBuffer(), rels = StringBuffer();
     var atas = 0;

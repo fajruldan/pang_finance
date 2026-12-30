@@ -64,7 +64,7 @@ class _RekapState extends State<Rekap> {
 
   @override Widget build(BuildContext c) {
     Pantau.on(c);
-    final s = _rentang(off), hide = Store.flag('hide'), l = Store.range(s.$1, s.$2), (a, b) = Store.sum(l), sb = _rentang(off - 1), lalu = Store.sum(Store.range(sb.$1, sb.$2)).$2, sisa = a - b, today = Fmt.today();
+    final s = _rentang(off), hide = Store.flag('hide'), l = Store.range(s.$1, s.$2); final (a, b) = Store.sum(l); final sb = _rentang(off - 1), lalu = Store.sum(Store.range(sb.$1, sb.$2)).$2, sisa = a - b, today = Fmt.today();
     Widget angka(String n, String v, Color k, bool kanan) => Expanded(child: Column(crossAxisAlignment: kanan ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [txt(n, 14, w.sub, 5), fit(v, 19, k, 9, at: kanan ? Alignment.centerRight : Alignment.centerLeft)]));
     Widget? banding;
     if (lalu > 0 && b > 0) {

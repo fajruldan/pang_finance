@@ -22,14 +22,14 @@ class _LayarTampilanState extends State<LayarTampilan> {
   bool _pakai = false;
   @override void initState() { super.initState(); WidgetsBinding.instance.addPostFrameCallback((_) => Inti.tanpaMenu.value = true); }
   @override void dispose() {
-    if (!_pakai) (Tema.warna, Tema.ikon, Tema.bar, Tema.mode) = _asal;                   // keluar tanpa memasang: kembali seperti semula
+    if (!_pakai) { Tema.warna = _asal.$1; Tema.ikon = _asal.$2; Tema.bar = _asal.$3; Tema.mode = _asal.$4; }                   // keluar tanpa memasang: kembali seperti semula
     WidgetsBinding.instance.addPostFrameCallback((_) { Inti.tanpaMenu.value = false; Inti.gantiTema(); });
     super.dispose();
   }
   void _coba(VoidCallback f) { f(); pasangTema(); setState(() {}); }
 
   Widget _contoh() {
-    final hide = Store.flag('hide'), t = Fmt.today(), (a, b) = Store.sum(Store.range('${t.substring(0, 7)}-01', t));
+    final hide = Store.flag('hide'), t = Fmt.today(); final (a, b) = Store.sum(Store.range('${t.substring(0, 7)}-01', t));
     Widget k(String s, int v, Color c) => Expanded(child: Container(padding: const EdgeInsets.fromLTRB(8, 6, 8, 7), decoration: kotak(w.card, 17), child: Column(children: [txt(s, 13, w.text, 5), fit(hide ? 'Rp ••••••' : Fmt.rp(v), 15, c, 9, at: Alignment.center)])));
     return Container(height: 308, clipBehavior: Clip.antiAlias, decoration: kotak(w.bg, 30, w.line), child: Column(children: [
       SizedBox(height: 176, child: Stack(children: [Positioned.fill(child: airTema(muka: 84, bawah: 26, atas: 29, jarak: 10, amp: 5.5, miring: 6, dalam: 26)), Padding(padding: const EdgeInsets.fromLTRB(14, 13, 14, 12), child: Column(children: [txt(L.t('Total saldo'), 14, w.text, 7), gy(1), fit(hide ? 'Rp ••••••••' : Fmt.signed(Beranda.saldo(1)), 31, w.text, 9, at: Alignment.center), const Spacer(), Row(children: [k(L.t('Masuk'), a, w.green), gx(8), k(L.t('Keluar'), b, w.red)])]))])),

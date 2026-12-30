@@ -42,7 +42,7 @@ class _BatangLukis extends CustomPainter {
       final l = tulis(b.label[i], n > 9 ? 10 : 11.5, i == sel ? w.text : w.sub, i == sel ? 7 : 5);
       _taruh(c, l, cx - l.width / 2, s.height - 6);
     }
-    final a = sel >= 0 ? b.masuk[sel] : b.masuk.fold(0, (x, y) => x + y), z = sel >= 0 ? b.keluar[sel] : b.keluar.fold(0, (x, y) => x + y);
+    final a = sel >= 0 ? b.masuk[sel] : b.masuk.fold<int>(0, (x, y) => x + y), z = sel >= 0 ? b.keluar[sel] : b.keluar.fold<int>(0, (x, y) => x + y);
     var x = 0.0;
     for (final (nama, v, warna) in [(L.t('Masuk '), a, w.green), (L.t('Keluar '), z, w.red)]) {
       c.drawCircle(Offset(x + 4, 8), 4, p..color = warna);

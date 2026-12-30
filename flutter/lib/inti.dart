@@ -36,7 +36,8 @@ class Inti extends StatefulWidget {
 }
 class _IntiState extends State<Inti> with WidgetsBindingObserver {
   static const _ikon = ['c-rumah', 'm-riwayat', '', 'm-rekap', 'm-menu'], _nama = ['Beranda', 'Riwayat', '', 'Rekap', 'Menu'];
-  bool masuk = false, lihat = false, siap = false, mini = false;     // lihat = yang tampil di layar; menyusul setelah tirai menutup String? why; Tirai? tirai;
+  bool masuk = false, lihat = false, siap = false, mini = false;     // lihat = yang tampil di layar; menyusul setelah tirai menutup
+  String? why; Tirai? tirai;
   int kini = 0; final List<int> lalu = [];
   var _nav = GlobalKey<NavigatorState>();
   double _jarak = 0; int _kunci = 0, _kembali = 0, _sesi = 0, _foto = 0, _fotoCoba = 0; Timer? _detak;

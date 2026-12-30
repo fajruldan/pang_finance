@@ -67,7 +67,7 @@ class _BerandaState extends State<Beranda> {
   Widget _peringatan() {
     final l = [for (final x in Store.tipis()) if (x.$3 <= 20) x];
     if (l.isEmpty) return kosong;
-    final (i, sisa, _) = l.first, n = Cats.brief(js(Store.budgets[i], 'name')), awal = L.c('Hero', 'Budget ') + n;
+    final (i, sisa, _) = l.first; final n = Cats.brief(js(Store.budgets[i], 'name')), awal = L.c('Hero', 'Budget ') + n;
     final s = Store.flag('hide') ? awal + (sisa < 0 ? L.c('Hero', ' lewat batas') : L.c('Hero', ' menipis')) : sisa < 0 ? '$awal${L.t(' lewat ')}${Fmt.rp(-sisa)}' : '$awal${L.t(' tinggal ')}${Fmt.rp(sisa)}';
     return Padding(padding: const EdgeInsets.only(top: 12), child: Tap(on: () => Inti.buka(const LayarBudget()), child: Container(constraints: const BoxConstraints(minHeight: 46), padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6), decoration: kotak(w.card, 23), child: Row(children: [
       Container(width: 12, height: 12, decoration: kotak(sisa < 0 ? w.red : w.link, 6)), gx(10), Expanded(child: fit(s + (l.length > 1 ? ', ${l.length - 1}${L.t(' lainnya')}' : ''), 15, w.text, 7)), gx(8), ikon('chevron-right', w.text, 18)]))));
@@ -77,7 +77,7 @@ class _BerandaState extends State<Beranda> {
   @override Widget build(BuildContext c) {
     Pantau.on(c);
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _ukur(); });
-    final hide = Store.flag('hide'), (a, b) = Store.sum(Beranda.isiPeriode()), saldo = Beranda.saldo(Beranda.per), n = Store.pending(), baru = Dompet.txs().take(5).toList(), (l, ga, gb) = Beranda.arus(_grafik);
+    final hide = Store.flag('hide'); final (a, b) = Store.sum(Beranda.isiPeriode()); final saldo = Beranda.saldo(Beranda.per), n = Store.pending(), baru = Dompet.txs().take(5).toList(); final (l, ga, gb) = Beranda.arus(_grafik);
     final menu = [('file-text', L.t('Rekap PDF'), () => rekapCepat(true)), ('file-spreadsheet', L.t('Rekap Excel'), () => rekapCepat(false)), ('m-scan', L.t('Scan struk'), bukaScan),
       ('m-riwayat', L.t('Kalender'), () { Store.setFlag('kalender', true); Store.setFlag('kal_tutup', false); Inti.tab(1); }), ('m-budget', L.t('Budget'), () => Inti.buka(const LayarBudget())), ('m-tabungan', L.t('Tabungan'), () => Inti.buka(const LayarTabungan())),
       ('repeat', L.t('Terjadwal'), () => Inti.buka(const LayarTerjadwal())), ('c-dompet', L.t('Dompet'), () => Inti.buka(const LayarDompet()))];

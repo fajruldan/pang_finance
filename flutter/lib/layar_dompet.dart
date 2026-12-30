@@ -117,7 +117,7 @@ class _PindahTxState extends State<_PindahTx> {
   void _ganti(VoidCallback f) => setState(() { final d = dari; f(); if (d != dari) { sel.clear(); maks = 40; } });
   @override Widget build(BuildContext c) {
     final k = q.text.trim().toLowerCase(), l = [for (final t in Store.txs) if (Dompet.of(t) == dari && (k.isEmpty || t.matches(k))) t], semua = l.isNotEmpty && l.every((t) => sel.contains(t.id));
-    final net = Store.txs.where((t) => sel.contains(t.id)).fold(0, (a, t) => a + t.signed), n = sel.length, b = Dompet.balances();
+    final net = Store.txs.where((t) => sel.contains(t.id)).fold<int>(0, (a, t) => a + t.signed), n = sel.length, b = Dompet.balances();
     return Lembar(L.t('Pindah transaksi'), penuh: true, [
       label(L.t('Dari')), pilihDompet(dari, (v) => _ganti(() { if (v == ke) ke = dari; dari = v; })), label(L.t('Ke')), pilihDompet(ke, (v) => _ganti(() { if (v == dari) dari = ke; ke = v; })), gy(14),
       KolomCari(q, L.t('Cari catatan atau kategori'), () => setState(() => maks = 40)),
