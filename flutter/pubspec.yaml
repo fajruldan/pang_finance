@@ -1,0 +1,51 @@
+name: xdape
+description: x-dape, pencatat uang masuk dan keluar.
+publish_to: none
+version: 3.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  shared_preferences: ^2.3.0
+  path_provider: ^2.1.4
+  flutter_secure_storage: ^9.2.2
+  image_picker: ^1.1.2
+  image: ^4.2.0
+  share_plus: ^11.0.0
+  open_filex: ^4.5.0
+  url_launcher: ^6.3.0
+  sensors_plus: ^6.1.0
+  flutter_local_notifications: ^18.0.1
+  timezone: any
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  archive: any
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/img/
+  fonts:
+    - family: J5
+      fonts: [{asset: assets/fonts/medium.ttf}]
+    - family: J7
+      fonts: [{asset: assets/fonts/bold.ttf}]
+    - family: J8
+      fonts: [{asset: assets/fonts/extrabold.ttf}]
+    - family: J9
+      fonts: [{asset: assets/fonts/angka.ttf}]
+
+flutter_launcher_icons:
+  ios: true
+  android: true
+  image_path: assets/img/ikon.png
+  remove_alpha_ios: true
