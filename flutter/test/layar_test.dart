@@ -105,6 +105,16 @@ void main() {
         if (d.abs() > 50) expect((cos(Air.kemiringan - d * pi / 180) - 1).abs() < .001, isTrue, reason: 'air mengikuti gravitasi di $d derajat: ${Air.kemiringan}');
         await foto('air$d');
       }
+      // HP dibalik cepat: airnya tumpah, lalu tenang di sisi yang baru
+      Future<void> tahan(double d, int n) async { for (var i = 0; i < n; i++) { Air.gravitasi(9.8 * sin(d * pi / 180), 9.8 * cos(d * pi / 180)); await t.pump(const Duration(milliseconds: 20)); } }
+      await tahan(180, 150);
+      expect(Air.tumpah, lessThan(0));
+      for (var i = 1; i <= 12; i++) await tahan(180 + i * 15.0, 2);
+      for (var i = 0; i < 20 && Air.tumpah < 0; i++) await tahan(0, 1);
+      expect(Air.tumpah, greaterThanOrEqualTo(0), reason: 'dibalik cepat harus tumpah');
+      for (final (i, d) in [.35, .6, .85, 1.15].indexed) { while (Air.tumpah >= 0 && Air.tumpah < d) await tahan(0, 1); expect(t.takeException(), isNull); await expectLater(find.byType(Aplikasi), matchesGoldenFile('s/$nama-tumpah$i.png')); }
+      await tahan(0, 150);
+      expect(Air.tumpah, lessThan(0)); expect(Air.kemiringan.abs(), lessThan(.01));
       Air.ikutMiring = false; await t.pump(const Duration(seconds: 1));
       unawaited(bukaForm()); await foto('form');
       for (final k in ['2', '5', '000']) await t.tap(find.text(k).last);
