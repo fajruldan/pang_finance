@@ -1,10 +1,12 @@
 package id.xdape.app;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -136,6 +138,24 @@ public class MainActivity extends Activity implements Store.Listener {
         bars(false);
         c.play(() -> { showLogin(why); root.addView(c); }, () -> { root.removeView(c); bars(!Ui.dark); });
     }
+    /** Akun sudah dihapus di server: semua jejaknya di HP ini ikut dibuang. */
+    void accountGone() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancelAll();
+        Secret.setSession("");
+        Store.wipeAccount();
+        Form.hide(root);
+        final Curtain c = new Curtain(this, false, L.t("Akun sudah dihapus"), L.t("Semua datanya ikut terhapus"));
+        root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
+        c.bringToFront();
+        bars(false);
+        c.play(() -> { showLogin(null); root.addView(c); }, () -> { root.removeView(c); bars(!Ui.dark); });
+    }
+    /** Kebijakan privasi dibuka di browser. */
+    void privasi() {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Api.SITE + "privasi.html" + (L.en ? "#english" : "")))); }
+        catch (android.content.ActivityNotFoundException e) { toast(Api.SITE + "privasi.html", true); }
+    }
     @Override public void onKicked(String why) { if (login == null) leave(why); }
 
     private void startApp() {
@@ -212,7 +232,7 @@ public class MainActivity extends Activity implements Store.Listener {
      * Di Beranda: tekanan pertama memberi tahu, tekanan kedua selama pesannya tampil keluar dari aplikasi.
      */
     void goBack() {
-        if (login != null) { if (Store.uid.length() == 0) moveTaskToBack(true); }
+        if (login != null) { if (Store.uid.length() > 0) return; if (login.daftar) login.mode(false); else moveTaskToBack(true); }
         else if (cur == null) return;                        // masih memuat
         else if (back()) lastBack = 0;
         else if (lastTab != 0) go(past.isEmpty() ? 0 : past.remove(past.size() - 1));

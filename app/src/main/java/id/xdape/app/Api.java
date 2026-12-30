@@ -16,6 +16,7 @@ import java.util.Map;
 
 /** Jembatan ke server x-dape di Vercel. Semua panggilan harus dari thread latar. */
 final class Api {
+    static final String SITE = "https://xdape-track.vercel.app/";
     static String BASE = "https://xdape-track.vercel.app/api/";
     private static final String COOKIE = "xdape_sess";
 
@@ -61,7 +62,7 @@ final class Api {
         try { d = new JSONObject(text); } catch (JSONException e) { d = null; }
         if (status < 200 || status >= 300 || d == null) {
             throw new Err(d == null ? "server-error" : d.optString("code", "server-error"),
-                    d == null ? L.t("Server bermasalah (") + status + ")" : d.optString("message", L.t("Terjadi kesalahan")), status);
+                    d == null ? L.t("Server bermasalah (") + status + ")" : L.t(d.optString("message", "Terjadi kesalahan")), status);
         }
         return d;
     }

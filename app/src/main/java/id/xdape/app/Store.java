@@ -83,6 +83,17 @@ final class Store {
         App.prefs().edit().remove("uid").remove("user").remove("active").apply();
         if (!keep) App.io.execute(() -> f.delete());
     }
+    /** Akun dihapus: tidak ada yang disisakan di HP, termasuk perubahan yang belum terkirim. */
+    static void wipeAccount() {
+        final File f = file();
+        final String end = "_" + uid;
+        Foto.wipe();
+        signOut();
+        android.content.SharedPreferences.Editor e = App.prefs().edit();
+        for (String k : new java.util.ArrayList<>(App.prefs().getAll().keySet())) if (k.endsWith(end)) e.remove(k);
+        e.apply();
+        App.io.execute(() -> f.delete());
+    }
     private static void reset() {
         loaded = false; syncing = false; allowWipe = false;
         txs = new ArrayList<>(); moves = new ArrayList<>();

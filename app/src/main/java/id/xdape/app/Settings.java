@@ -62,6 +62,9 @@ final class Settings extends Screen.Page {
         section(L.t("Akun"));
         item(body, "id-card", L.t("Ganti username atau password"), L.t("Masuk sebagai ") + Store.user, null, this::account);
         item(body, "sparkles", "OpenAI API key", L.t("Dipakai untuk scan struk"), null, this::key);
+        item(body, "file-text", L.t("Kebijakan privasi"), L.t("Data apa yang disimpan dan siapa yang bisa melihat"), null, a::privasi);
+        LinearLayout del = item(body, "trash-2", L.t("Hapus akun"), L.t("Akun dan semua datanya hilang selamanya"), null, this::hapus);
+        ((TextView) ((LinearLayout) del.getChildAt(1)).getChildAt(0)).setTextColor(Ui.red);
     }
 
     private static String tiap(int n) { return L.en ? "Every " + n + " months" : n + " bulan sekali"; }
@@ -109,6 +112,37 @@ final class Settings extends Screen.Page {
                     a.close(s);
                     refresh();
                     a.toast(L.t("Akun diperbarui"));
+                });
+            });
+        });
+        s.footer(b[0]);
+        a.open(s);
+    }
+
+    private void hapus() {
+        final Sheet s = new Sheet(a, L.t("Hapus akun ini?"), false);
+        s.body.addView(Ui.lines(Ui.text(a, L.t("Semua transaksi, dompet, budget, tabungan, foto profil, dan log dihapus dari server. Tidak bisa dikembalikan. Kalau masih butuh, unduh dulu di menu Laporan."), 16, Ui.sub, 5)));
+        final EditText p = Form.password(s.body, L.t("Password Anda"), 16);
+        final TextView err = Ui.lines(Ui.text(a, "", 15, Ui.red, 7));
+        Ui.add(s.body, err, 10);
+        final boolean[] busy = {false};
+        final TextView[] b = new TextView[1];
+        b[0] = Ui.danger(a, L.t("Hapus akun selamanya"), () -> {
+            if (busy[0]) return;
+            final String pw = p.getText().toString();
+            if (pw.length() == 0) { err.setText(L.t("Isi password Anda")); return; }
+            busy[0] = true;
+            err.setText("");
+            b[0].setText(L.t("Menghapus..."));
+            App.net.execute(() -> {
+                String m = "";
+                try { Api.call("delete-account", "POST", new JSONObject().put("password", pw)); }
+                catch (JSONException x) { m = L.t("Terjadi kesalahan"); } catch (Api.Err x) { m = x.getMessage(); }
+                final String msg = m;
+                App.main.post(() -> {
+                    busy[0] = false;
+                    b[0].setText(L.t("Hapus akun selamanya"));
+                    if (msg.length() > 0) err.setText(msg); else a.accountGone();
                 });
             });
         });

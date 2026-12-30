@@ -43,6 +43,9 @@ final class Foto {
         now = null; of = "";
     }
 
+    /** Akun dihapus: foto di HP ikut hilang walaupun belum terkirim. */
+    static void wipe() { file(Store.uid).delete(); now = null; of = ""; }
+
     /** b = null berarti dihapus. */
     static void set(Bitmap b) {
         get();
