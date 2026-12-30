@@ -17,6 +17,9 @@ s=re.sub(r'PRODUCT_BUNDLE_IDENTIFIER = id\.xdape\.xdape\b','PRODUCT_BUNDLE_IDENT
 p='android/app/src/main/AndroidManifest.xml'; s=open(p).read()
 if 'POST_NOTIFICATIONS' not in s:
     izin=''.join('    <uses-permission android:name="android.permission.%s"/>\n'%x for x in ('INTERNET','POST_NOTIFICATIONS','RECEIVE_BOOT_COMPLETED'))
+    # izin bawaan komponen yang tidak dipakai: laporan dibuka dari folder aplikasi sendiri, foto lewat pemilih foto sistem
+    izin+=''.join('    <uses-permission android:name="android.permission.%s" tools:node="remove"/>\n'%x for x in ('READ_EXTERNAL_STORAGE','READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','READ_MEDIA_AUDIO'))
+    s=s.replace('<manifest ','<manifest xmlns:tools="http://schemas.android.com/tools" ',1)
     s=s.replace('    <application',izin+'    <application',1).replace('android:label="xdape"','android:label="x-dape Flutter" android:allowBackup="false"')
     r='''        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"/>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
