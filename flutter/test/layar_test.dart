@@ -45,9 +45,11 @@ void contoh() {
 void main() {
   final asli = FlutterError.onError;
   setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
     for (final (f, a) in const [('J5', 'medium'), ('J7', 'bold'), ('J8', 'extrabold'), ('J9', 'angka')]) { final l = FontLoader(f)..addFont(rootBundle.load('assets/fonts/$a.ttf')); await l.load(); }
     Fmt.now = () => DateTime(2026, 12, 30, 13, 5);
     Riwayat.ym = '2026-12';
+    for (final n in ['method', 'accelerometer']) TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel('dev.fluttercommunity.plus/sensors/$n'), (_) async => null);
     Api.palsu = (path, method, body) async {
       if (path == 'login' || path == 'register') return {'user': {'id': 'u1', 'username': 'budi'}};
       if (path.startsWith('data')) return {'items': [], 'meta': {}, 'rev': 1, 'hasMore': false};
