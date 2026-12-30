@@ -56,7 +56,7 @@ class Beranda extends StatefulWidget {
 }
 class _BerandaState extends State<Beranda> {
   static int _grafik = 0;
-  final _kepala = GlobalKey(), _kalimat = GlobalKey();
+  final _kepala = GlobalKey(), _kalimat = GlobalKey(), _air = GlobalKey();
   final _muka = ValueNotifier<double>(200);          // permukaan air tepat di bawah angka saldo, setinggi apa pun isi di atasnya
   void _ukur() {
     final a = _kepala.currentContext?.findRenderObject() as RenderBox?, b = _kalimat.currentContext?.findRenderObject() as RenderBox?;
@@ -82,17 +82,17 @@ class _BerandaState extends State<Beranda> {
       ('m-riwayat', L.t('Kalender'), () { Store.setFlag('kalender', true); Store.setFlag('kal_tutup', false); Inti.tab(1); }), ('m-budget', L.t('Budget'), () => Inti.buka(const LayarBudget())), ('m-tabungan', L.t('Tabungan'), () => Inti.buka(const LayarTabungan())),
       ('repeat', L.t('Terjadwal'), () => Inti.buka(const LayarTerjadwal())), ('c-dompet', L.t('Dompet'), () => Inti.buka(const LayarDompet()))];
     final kepala = Stack(key: _kepala, children: [
-      Positioned.fill(child: ValueListenableBuilder(valueListenable: _muka, builder: (_, m, __) => airTema(muka: m))),
+      Positioned.fill(child: ValueListenableBuilder(valueListenable: _muka, builder: (_, m, __) => airTema(key: _air, muka: m))),
       Padding(padding: EdgeInsets.fromLTRB(20, MediaQuery.of(c).padding.top + 12, 20, 22), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [const Avatar(46), gx(12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [fit('${L.t('Halo, ')}${Store.user}', 16, w.text, 8), gy(1), fit(Fmt.lengkap(Fmt.today()), 13, w.sub, 5), if (Store.syncError.isNotEmpty) fit('${Store.syncError}${n > 0 ? ', $n${L.t(' belum terkirim')}' : ''}', 13, w.amber, 7)])), gx(8),
+        Row(children: [const Avatar(46), gx(12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Tinta(_air, w.text, fit('${L.t('Halo, ')}${Store.user}', 16, w.text, 8)), gy(1), Tinta(_air, w.sub, fit(Fmt.lengkap(Fmt.today()), 13, w.sub, 5)), if (Store.syncError.isNotEmpty) Tinta(_air, w.amber, fit('${Store.syncError}${n > 0 ? ', $n${L.t(' belum terkirim')}' : ''}', 13, w.amber, 7))])), gx(8),
           ikonBtn(w.dark ? 'sun' : 'moon', w.text, w.dark ? L.t('Ganti ke mode terang') : L.t('Ganti ke mode gelap'), () { Tema.mode = w.dark ? 1 : 2; Tema.simpan(); Inti.gantiTema(); }, alas: w.card, tebal: 2.2), gx(8),
           ikonBtn(hide ? 'eye-off' : 'eye', w.text, hide ? L.t('Tampilkan saldo') : L.t('Sembunyikan saldo'), () { Store.setFlag('hide', !hide); Store.lonceng.bunyi(); }, alas: w.card, tebal: 2.2)]),
         _peringatan(),
-        gy(14), txt(Beranda.per == 2 ? L.t('Saldo akhir bulan lalu') : L.t('Total saldo'), 16, w.sub, 7, align: TextAlign.center), gy(1),
-        Semantics(label: hide ? L.t('Saldo disembunyikan') : null, child: fit(hide ? 'Rp ••••••••' : Fmt.signed(saldo), 42, !hide && saldo < 0 ? w.red : w.text, 9, at: Alignment.center, spasi: -.8)),
+        gy(14), Tinta(_air, w.sub, txt(Beranda.per == 2 ? L.t('Saldo akhir bulan lalu') : L.t('Total saldo'), 16, w.sub, 7, align: TextAlign.center)), gy(1),
+        Semantics(label: hide ? L.t('Saldo disembunyikan') : null, child: Tinta(_air, !hide && saldo < 0 ? w.red : w.text, fit(hide ? 'Rp ••••••••' : Fmt.signed(saldo), 42, !hide && saldo < 0 ? w.red : w.text, 9, at: Alignment.center, spasi: -.8))),
         gy(43),
         Tap(key: _kalimat, label: '${Beranda.sisa(a, b, hide)}. ${L.t('Periode: ')}${L.t(Beranda.periode[Beranda.per])}', on: () async { final i = await pilihSatu(L.t('Periode masuk dan keluar'), L.all(Beranda.periode), Beranda.per); if (i != null && mounted) setState(() => Beranda.per = i); },
-            child: Container(height: 40, alignment: Alignment.center, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Flexible(child: fit(Beranda.sisa(a, b, hide), 15, putih, 7)), gx(4), ikon('chevron-down', putih, 17, 2.6)]))),
+            child: Container(height: 40, alignment: Alignment.center, child: Tinta(_air, w.text, Row(mainAxisAlignment: MainAxisAlignment.center, children: [Flexible(child: fit(Beranda.sisa(a, b, hide), 15, putih, 7)), gx(4), ikon('chevron-down', putih, 17, 2.6)])))),
         gy(2),
         Row(children: [_angka(L.t('Masuk'), a, w.green, hide), gx(10), _angka(L.t('Keluar'), b, w.red, hide)]),
       ])),

@@ -1,11 +1,13 @@
 // Menjalankan seluruh layar dengan data contoh dan memotretnya ke test/s/. Galat tata letak apa pun menggagalkan uji ini.
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xdape/air.dart';
 import 'package:xdape/api.dart';
 import 'package:xdape/cats.dart';
 import 'package:xdape/fmt.dart';
@@ -94,6 +96,14 @@ void main() {
       await foto('beranda');
       await t.drag(find.byType(SingleChildScrollView).first, const Offset(0, -600)); await foto('beranda-bawah');
 
+      await t.drag(find.byType(SingleChildScrollView).first, const Offset(0, 900)); await t.pump(const Duration(seconds: 1));
+      Air.ikutMiring = true;
+      for (final d in [30, 90, 135, 180, -90]) {
+        for (var i = 0; i < 90; i++) { Air.gravitasi(9.8 * sin(d * pi / 180), 9.8 * cos(d * pi / 180)); await t.pump(const Duration(milliseconds: 40)); }
+        if (d.abs() > 50) expect((cos(Air.kemiringan - d * pi / 180) - 1).abs() < .001, isTrue, reason: 'air mengikuti gravitasi di $d derajat: ${Air.kemiringan}');
+        await foto('air$d');
+      }
+      Air.ikutMiring = false; await t.pump(const Duration(seconds: 1));
       unawaited(bukaForm()); await foto('form');
       for (final k in ['2', '5', '000']) await t.tap(find.text(k).last);
       await t.pump();

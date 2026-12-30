@@ -1,11 +1,13 @@
 // Membandingkan hitungan versi Flutter dengan hasil aplikasi Android (patokan.json dibuat dari kode Java-nya).
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:xdape/air.dart';
 import 'package:xdape/beranda.dart';
 import 'package:xdape/cats.dart';
 import 'package:xdape/dompet.dart';
@@ -71,6 +73,13 @@ void main() {
     for (final n in p['emoji'] as List) expect(Dompet.last(n[0] as String), n[1]);
     for (final n in p['jarak'] as List) expect(Tren.jarak(n[0] as int), n[1]);
     expect([Kabar.oliAkhir()?.id ?? '', Kabar.jatuhOli('2026-08-31', 6), Kabar.jatuhOli('2026-12-30', 2)], p['oli']);
+  });
+  test('banyak air tetap sama di semua sudut', () {
+    for (final (w, h) in [(390.0, 430.0), (184.0, 184.0), (100.0, 300.0)]) for (final isi in [0.0, .05, .3, .6, .95, 1.0]) for (var d = -180; d <= 180; d += 15) {
+      final m = d * pi / 180, y = permukaan(w, h, h * (1 - isi), m); var n = 0; const k = 120;
+      for (var i = 0; i < k; i++) for (var j = 0; j < k; j++) { final a = (i + .5) / k * w - w / 2, b = (j + .5) / k * h - h / 2; if (-a * sin(m) + b * cos(m) + h / 2 > y) n++; }
+      expect(n / (k * k), closeTo(isi, .015), reason: '$w x $h, isi $isi, sudut $d');
+    }
   });
   test('Enter di daftar bernomor', () {
     TextEditingValue v(String s, int at) => TextEditingValue(text: s, selection: TextSelection.collapsed(offset: at));

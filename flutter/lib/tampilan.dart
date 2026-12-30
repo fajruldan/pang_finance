@@ -28,11 +28,12 @@ class _LayarTampilanState extends State<LayarTampilan> {
   }
   void _coba(VoidCallback f) { f(); pasangTema(); setState(() {}); }
 
+  final _air = GlobalKey();
   Widget _contoh() {
     final hide = Store.flag('hide'), t = Fmt.today(); final (a, b) = Store.sum(Store.range('${t.substring(0, 7)}-01', t));
     Widget k(String s, int v, Color c) => Expanded(child: Container(padding: const EdgeInsets.fromLTRB(8, 6, 8, 7), decoration: kotak(w.card, 17), child: Column(children: [txt(s, 13, w.text, 5), fit(hide ? 'Rp ••••••' : Fmt.rp(v), 15, c, 9, at: Alignment.center)])));
     return Container(height: 308, clipBehavior: Clip.antiAlias, decoration: kotak(w.bg, 30, w.line), child: Column(children: [
-      SizedBox(height: 176, child: Stack(children: [Positioned.fill(child: airTema(muka: 84, bawah: 26, atas: 29, jarak: 10, amp: 5.5, miring: 6, dalam: 26)), Padding(padding: const EdgeInsets.fromLTRB(14, 13, 14, 12), child: Column(children: [txt(L.t('Total saldo'), 14, w.text, 7), gy(1), fit(hide ? 'Rp ••••••••' : Fmt.signed(Beranda.saldo(1)), 31, w.text, 9, at: Alignment.center), const Spacer(), Row(children: [k(L.t('Masuk'), a, w.green), gx(8), k(L.t('Keluar'), b, w.red)])]))])),
+      SizedBox(height: 176, child: Stack(children: [Positioned.fill(child: airTema(key: _air, muka: 84, bawah: 26, atas: 29, jarak: 10, amp: 5.5)), Padding(padding: const EdgeInsets.fromLTRB(14, 13, 14, 12), child: Column(children: [Tinta(_air, w.text, txt(L.t('Total saldo'), 14, w.text, 7)), gy(1), Tinta(_air, w.text, fit(hide ? 'Rp ••••••••' : Fmt.signed(Beranda.saldo(1)), 31, w.text, 9, at: Alignment.center)), const Spacer(), Row(children: [k(L.t('Masuk'), a, w.green), gx(8), k(L.t('Keluar'), b, w.red)])]))])),
       gy(10), Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: Row(children: [for (final x in _kat) Expanded(child: Column(children: [catBadge(x.$1, 42), gy(3), fit(L.t(x.$2), 12, w.text, 7, at: Alignment.center)]))])),
       const Spacer(), _mini(Tema.bar),
     ]));

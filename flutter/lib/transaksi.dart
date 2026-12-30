@@ -207,5 +207,5 @@ class _FormTxState extends State<FormTx> {
 }
 
 /// Kepala berwarna dengan air, dipakai Beranda.
-Widget airTema({required double muka, double bawah = 40, double miring = 9, double dalam = 40, double atas = 0, double jarak = 14, double amp = 7}) =>
-    Air(alas: w.hero, depan: w.note, depan2: w.note2, belakang: w.a2, belakang2: w.b2, muka: muka, bawah: bawah, miring: miring, dalam: dalam, atas: atas, jarak: jarak, amp: amp);
+Widget airTema({Key? key, required double muka, double bawah = 40, double atas = 0, double jarak = 14, double amp = 7}) =>
+    Air(key: key, alas: w.hero, depan: w.note, depan2: w.note2, belakang: w.a2, belakang2: w.b2, muka: muka, bawah: bawah, atas: atas, jarak: jarak, amp: amp);
