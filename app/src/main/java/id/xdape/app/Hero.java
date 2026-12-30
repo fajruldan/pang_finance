@@ -88,7 +88,7 @@ final class Hero {
         c.addView(greet);
         alert(c);
         Ui.add(c, Ui.center(Ui.text(a, period == 2 ? "Saldo akhir bulan lalu" : "Total saldo", 16, Ui.sub, 7)), 14);
-        TextView amount = Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 42, !hide && bal < 0 ? Ui.red : Ui.text, 8));
+        TextView amount = Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 42, !hide && bal < 0 ? Ui.red : Ui.text, 9));
         amount.setLetterSpacing(-.02f);
         if (hide) amount.setContentDescription("Saldo disembunyikan");
         Ui.add(c, amount, 1);
@@ -126,7 +126,7 @@ final class Hero {
         l.setBackground(Ui.box(Ui.tema.card, 22));
         Ui.pad(l, 16, 10, 12, 11);
         l.addView(Ui.text(a, label, 14, Ui.sub, 5));
-        Ui.add(l, Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v), 18, color, 7), 2);
+        Ui.add(l, Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v), 18, color, 9), 2);
         return l;
     }
 

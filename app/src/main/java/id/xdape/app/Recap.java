@@ -103,7 +103,7 @@ final class Recap extends Screen.Page {
         k.setBackground(Ui.box(Ui.tema.hero, 30));
         Ui.pad(k, 18, 16, 18, 16);
         k.addView(Ui.text(a, "Uang masuk", 16, Ui.text, 7));
-        Ui.add(k, Ui.fit(a, rp(v[0], hide), 30, Ui.green, 8), 1);
+        Ui.add(k, Ui.fit(a, rp(v[0], hide), 30, Ui.green, 9), 1);
         Ui.add(k, new Split(a, v[0], v[1], first), Ui.M, 34, 0, 0, 10, 0, 10);
         LinearLayout r = Ui.row(a);
         Ui.grow(r, fig("Keluar", rp(v[1], hide), Ui.red, Gravity.START), 0);
@@ -176,7 +176,7 @@ final class Recap extends Screen.Page {
             Ui.add(q, Ui.fit(a, Cats.brief(cat), 15, Ui.text, 7), 92, Ui.W, 0, 0, 0, 8, 0);
             Ui.add(q, new Charts.Bar(a, n / (float) most, Cats.hue(cat), first), 0, 14, 1, 0, 0, 10, 0);
             LinearLayout w = Ui.col(a);
-            TextView v = Ui.fit(a, rp(n, hide), 15, Ui.text, 7), p = Ui.text(a, (n * 200 < total ? "<1" : "" + Math.round(n * 100.0 / Math.max(1, total))) + "%", 12.5f, Ui.sub, 5);
+            TextView v = Ui.fit(a, rp(n, hide), 15, Ui.text, 8), p = Ui.text(a, (n * 200 < total ? "<1" : "" + Math.round(n * 100.0 / Math.max(1, total))) + "%", 12.5f, Ui.sub, 5);
             v.setGravity(Gravity.END); p.setGravity(Gravity.END);
             w.addView(v, new LinearLayout.LayoutParams(Ui.M, Ui.W));
             w.addView(p, new LinearLayout.LayoutParams(Ui.M, Ui.W));
@@ -196,7 +196,7 @@ final class Recap extends Screen.Page {
     }
     private LinearLayout fig(String l, String v, int c, int side) {
         LinearLayout x = Ui.col(a);
-        TextView n = Ui.text(a, l, 14, Ui.sub, 5), m = Ui.fit(a, v, 19, c, 8);
+        TextView n = Ui.text(a, l, 14, Ui.sub, 5), m = Ui.fit(a, v, 19, c, 9);
         n.setGravity(side); m.setGravity(side);
         x.addView(n, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         x.addView(m, new LinearLayout.LayoutParams(Ui.M, Ui.W));

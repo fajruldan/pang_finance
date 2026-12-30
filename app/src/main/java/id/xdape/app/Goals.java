@@ -44,7 +44,7 @@ final class Goals extends Screen.Page {
                 Store.goals = Budget.without(Store.goals, g); Store.changed(); a.toast("Tabungan dihapus"); })), 44, 44, 0, 4, 0, -8, 0);
             c.addView(h);
             LinearLayout n = Ui.row(a);
-            Ui.grow(n, Ui.fit(a, Fmt.rp(cur), 21, Ui.text, 8), 0);
+            Ui.grow(n, Ui.fit(a, Fmt.rp(cur), 21, Ui.text, 9), 0);
             n.addView(Ui.text(a, pct + "%", 16, ok ? Ui.green : Ui.sub, 8));
             Ui.add(c, n, 18);
             Ui.add(c, new Charts.Bar(a, pct / 100f, Ui.NOTE, first), Ui.M, 12, 0, 0, 10, 0, 10);

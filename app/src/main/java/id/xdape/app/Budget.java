@@ -32,7 +32,7 @@ final class Budget extends Screen.Page {
             long left = lim - used;
             String x = left < 0 ? "Lewat " : "Sisa ", y = hide ? "Rp ••••" : Fmt.rp(Math.abs(left));
             android.text.SpannableString s = new android.text.SpannableString(x + y + " sampai " + Fmt.daysIn(Fmt.year(t), Fmt.month(t)) + " " + Fmt.BULAN[Fmt.month(t)]);
-            s.setSpan(new android.text.style.TypefaceSpan(Ui.font(8)), x.length(), x.length() + y.length(), 33);
+            s.setSpan(new android.text.style.TypefaceSpan(Ui.font(9)), x.length(), x.length() + y.length(), 33);
             s.setSpan(new android.text.style.ForegroundColorSpan(left < 0 ? Ui.red : Ui.text), x.length(), x.length() + y.length(), 33);
             Ui.add(body, Ui.lines(Ui.text(a, s, 16, Ui.sub, 5)), 6);
         }
@@ -62,7 +62,7 @@ final class Budget extends Screen.Page {
         Ui.add(h, art(a, b, 34), 34, 34, 0, 0, 0, 9, 0);
         Ui.grow(h, Ui.fit(a, Cats.brief(b.optString("name")), 16, Ui.text, 7), 0);
         c.addView(h);
-        Ui.add(c, Ui.fit(a, hide ? "Rp ••••" : (left < 0 ? "-" : "") + Fmt.rp(Math.abs(left)), 21, left < 0 ? Ui.red : Ui.text, 8), 8);
+        Ui.add(c, Ui.fit(a, hide ? "Rp ••••" : (left < 0 ? "-" : "") + Fmt.rp(Math.abs(left)), 21, left < 0 ? Ui.red : Ui.text, 9), 8);
         Ui.add(c, Ui.fit(a, hide ? Math.round(part * 100) + "% tersisa" : (left < 0 ? "lewat dari " : "sisa dari ") + Fmt.rp(lim), 14, Ui.text, 5), 1);
         f.addView(c, Ui.fl(Ui.M, Ui.W, 0));
         f.setContentDescription("Budget " + b.optString("name"));

@@ -162,7 +162,7 @@ final class Dompet extends Screen.Page {
             Ui.add(c, Ui.emoji(a, w[1], Ui.NOTE, 46), 46, 46, 0, 0, 0, 13, 0);
             t.addView(Ui.one(Ui.text(a, w[2], 14, Ui.sub, 7)));
             long n = b.get(w[0]);
-            Ui.add(t, Ui.fit(a, hide ? "Rp ••••" : Fmt.signed(n), 18, n < 0 && !hide ? Ui.red : Ui.text, 8), 6);
+            Ui.add(t, Ui.fit(a, hide ? "Rp ••••" : Fmt.signed(n), 18, n < 0 && !hide ? Ui.red : Ui.text, 9), 6);
             Ui.grow(c, t, 0);
             if (w[0].equals(MAIN)) Ui.add(c, Ui.text(a, "Selalu aktif", 13.5f, Ui.muted, 7), Ui.W, Ui.W, 0, 8, 0, 0, 0);
             else Ui.add(c, toggle(w, true), 50, 30, 0, 8, 0, 0, 0);
@@ -204,7 +204,7 @@ final class Dompet extends Screen.Page {
             t.addView(Ui.one(Ui.text(a, label(m.wallet) + " → " + label(m.to), 14.5f, Ui.text, 7)));
             Ui.add(t, Ui.text(a, Fmt.tgl(m.date) + (m.time.length() > 0 ? " · " + m.time : ""), 13.5f, Ui.muted, 5), 5);
             Ui.grow(c, t, 0);
-            Ui.add(c, Ui.text(a, hide ? "••••" : Fmt.num(m.amount), 14.5f, Ui.text, 7), Ui.W, Ui.W, 0, 10, 0, 0, 0);
+            Ui.add(c, Ui.text(a, hide ? "••••" : Fmt.num(m.amount), 14.5f, Ui.text, 8), Ui.W, Ui.W, 0, 10, 0, 0, 0);
             Ui.press(c, () -> move(m));
             Ui.add(body, c, 8);
         }

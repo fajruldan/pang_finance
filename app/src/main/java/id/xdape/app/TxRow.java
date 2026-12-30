@@ -32,7 +32,7 @@ final class TxRow extends LinearLayout {
         Ui.add(m, items, 2);
         Ui.add(m, sub, 2);
         Ui.grow(this, m, 0);
-        amt = Ui.text(c, "", 16, Ui.text, 7);
+        amt = Ui.text(c, "", 16, Ui.text, 8);
         Ui.add(this, amt, Ui.W, Ui.W, 0, 10, 0, 0, 0);
         wait = Ui.icon(c, "hourglass", Ui.amber, 13);
         wait.setContentDescription("Belum terkirim");

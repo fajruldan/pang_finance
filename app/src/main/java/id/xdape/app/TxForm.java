@@ -64,11 +64,11 @@ final class TxForm {
 
         LinearLayout big = Ui.row(a);
         big.setGravity(Gravity.CENTER);
-        rp = Ui.text(a, "Rp ", 44, Ui.text, 8);
+        rp = Ui.text(a, "Rp ", 44, Ui.text, 9);
         big.addView(rp);
         amt = Form.input(a, "0", android.text.InputType.TYPE_CLASS_NUMBER, 20);
         amt.setBackground(null);
-        amt.setTypeface(Ui.font(8));
+        amt.setTypeface(Ui.font(9));
         amt.setMinHeight(0);
         amt.setIncludeFontPadding(false);
         amt.setShowSoftInputOnFocus(false);                    // angkanya diketik lewat tombol besar di bawah

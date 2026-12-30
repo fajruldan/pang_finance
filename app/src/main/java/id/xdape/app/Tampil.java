@@ -90,7 +90,7 @@ final class Tampil extends Screen.Page {
         long[] v = Store.sum(Store.range(Fmt.today().substring(0, 7) + "-01", Fmt.today()));
         if (Dompet.on()) for (Tx x : Store.moves) bal += Dompet.flow(x, Dompet.actives());
         c.addView(Ui.center(Ui.text(a, "Total saldo", 14, Ui.text, 7)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
-        Ui.add(c, Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 31, Ui.text, 8)), 1);
+        Ui.add(c, Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 31, Ui.text, 9)), 1);
         Ui.add(c, new View(a), Ui.M, 0, 1, 0, 0, 0, 0);
         LinearLayout r = Ui.row(a);
         for (int i = 0; i < 2; i++) {
@@ -98,7 +98,7 @@ final class Tampil extends Screen.Page {
             q.setBackground(Ui.box(Ui.tema.card, 17));
             Ui.pad(q, 13, 6, 8, 7);
             q.addView(Ui.text(a, i == 0 ? "Masuk" : "Keluar", 13, Ui.text, 5));
-            q.addView(Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v[i]), 15, i == 0 ? Ui.green : Ui.red, 7));
+            q.addView(Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v[i]), 15, i == 0 ? Ui.green : Ui.red, 9));
             Ui.grow(r, q, i * 8);
         }
         c.addView(r);

@@ -32,7 +32,7 @@ final class Ui {
     /** bg layar, surface kolom dan kartu, raised alas pilihan, link teks yang bisa ditekan, NOTE warna utama. green dan red hanya untuk uang masuk, uang keluar, berhasil, dan bahaya. */
     static int bg, sheet, surface, raised, line, text, sub, muted, link, NOTE, green, red, amber, greenBg, redBg, amberBg;
     static float density = 1, scale = 1;
-    private static Typeface f5, f7, f8;
+    private static Typeface f5, f7, f8, f9;
     static final Interpolator OUT = new PathInterpolator(.2f, .8f, .2f, 1f);
 
     static void init(Context c) {
@@ -42,6 +42,7 @@ final class Ui {
             f5 = Typeface.createFromAsset(c.getAssets(), "fonts/medium.ttf");
             f7 = Typeface.createFromAsset(c.getAssets(), "fonts/bold.ttf");
             f8 = Typeface.createFromAsset(c.getAssets(), "fonts/extrabold.ttf");
+            f9 = Typeface.createFromAsset(c.getAssets(), "fonts/angka.ttf");
         }
         int t = App.prefs().getInt("theme", 0);          // 0 ikut HP, 1 terang, 2 gelap
         int night = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -59,7 +60,8 @@ final class Ui {
     }
 
     static int dp(float v) { return Math.round(v * density); }
-    static Typeface font(int w) { return w >= 8 ? f8 : w >= 7 ? f7 : f5; }
+    /** 5 biasa, 7 sedang, 8 judul, 9 angka uang yang utama. */
+    static Typeface font(int w) { return w >= 9 ? f9 : w >= 8 ? f8 : w >= 7 ? f7 : f5; }
     static int alpha(int c, float a) { return (c & 0xffffff) | (Math.round(255 * a) << 24); }
 
     // ── teks ──

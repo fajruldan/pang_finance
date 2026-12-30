@@ -34,7 +34,7 @@ final class Recurring extends Screen.Page {
             Ui.pad(c, 14, 14, 14, 14);
             Ui.add(c, Cats.badge(a, r.optString("cat"), 46), 46, 46, 0, 0, 0, 13, 0);
             t.addView(Ui.one(Ui.text(a, r.optString("desc"), 15.5f, Ui.text, 7)));
-            Ui.add(t, Ui.fit(a, (in ? "+" : "-") + Fmt.rp(r.optLong("amount")), 14.5f, in ? Ui.green : Ui.red, 7), 5);
+            Ui.add(t, Ui.fit(a, (in ? "+" : "-") + Fmt.rp(r.optLong("amount")), 14.5f, in ? Ui.green : Ui.red, 8), 5);
             String last = r.isNull("lastRun") ? "" : r.optString("lastRun");
             Ui.add(t, Ui.one(Ui.text(a, when(r) + (Fmt.valid(last) ? " · terakhir " + Fmt.day(last) + " " + Fmt.BLN[Fmt.month(last)] : ""), 13.5f, Ui.muted, 5)), 5);
             t.setAlpha(on ? 1 : .5f);
