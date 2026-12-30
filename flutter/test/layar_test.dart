@@ -114,15 +114,15 @@ void main() {
       Inti.tab(3); await foto('rekap'); await t.drag(find.byType(SingleChildScrollView).first, const Offset(0, -900)); await foto('rekap-bawah');
       Inti.tab(4); await foto('menu');
       for (final (s, h) in [('budget', const LayarBudget()), ('tabungan', const LayarTabungan()), ('jadwal', const LayarTerjadwal()), ('dompet', const LayarDompet()), ('laporan', const LayarLaporan()), ('log', const LayarLog()), ('tampilan', const LayarTampilan()), ('atur', const LayarPengaturan())]) { Inti.buka(h as Widget); await foto(s); Inti.tab(4); await t.pump(const Duration(milliseconds: 700)); }
-      Inti.buka(const LayarTabungan()); await t.pump(const Duration(milliseconds: 700)); await t.tap(find.bySemanticsLabel(l('Tambah tabungan'))); await foto('tabungan-baru'); await tutupSemua();
-      Inti.buka(const LayarTerjadwal()); await t.pump(const Duration(milliseconds: 700)); await t.tap(find.text('Bayar kos')); await foto('jadwal-ubah'); await tutupSemua();
-      Inti.buka(const LayarDompet()); await t.pump(const Duration(milliseconds: 700)); await t.tap(find.text(l('Pindah transaksi'))); await foto('pindah-tx'); await tutupSemua();
-      await t.tap(find.text(l('Pindah uang')).first); await foto('pindah-uang'); await tutupSemua();
+      Inti.buka(const LayarTabungan()); await t.pump(); await t.pump(const Duration(milliseconds: 700)); await tekan(find.bySemanticsLabel(l('Tambah tabungan'))); await foto('tabungan-baru'); await tutupSemua();
+      Inti.buka(const LayarTerjadwal()); await t.pump(); await t.pump(const Duration(milliseconds: 700)); await tekan(find.text('Bayar kos')); await foto('jadwal-ubah'); await tutupSemua();
+      Inti.buka(const LayarDompet()); await t.pump(); await t.pump(const Duration(milliseconds: 700)); await tekan(find.text(l('Pindah transaksi'))); await foto('pindah-tx'); await tutupSemua();
+      await tekan(find.text(l('Pindah uang')).first); await foto('pindah-uang'); await tutupSemua();
       Store.setFlag('hide', true); Inti.tab(0); await foto('tertutup'); Store.setFlag('hide', false);
 
       // logout: kembali ke halaman masuk, data di memori kosong
       Inti.tab(4); await t.pump(const Duration(milliseconds: 500)); Inti.logout(); await foto('logout');
-      await t.tap(find.text(l('Logout')).last); for (var i = 0; i < 8; i++) await t.pump(const Duration(milliseconds: 300));
+      await tekan(find.text(l('Logout')).last); for (var i = 0; i < 8; i++) await t.pump(const Duration(milliseconds: 300));
       expect(find.text(l('Punya kode undangan? Daftar')), findsOneWidget); expect(Store.uid, ''); expect(Store.txs, isEmpty);
       await t.pumpWidget(const SizedBox()); await t.pump(const Duration(seconds: 6));
     });

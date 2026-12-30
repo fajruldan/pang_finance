@@ -132,7 +132,8 @@ class _TrenLukis extends CustomPainter {
       _taruh(c, q, kiri - 12 - q.width, y + 4);
     }
     final lab = [for (final l in g.label) tulis(l, 11, w.sub, 5)], lompat = max(1, ((lab.map((l) => l.width).reduce(max) + 8) / tiap).ceil());
-    for (var i = 0; i < n; i += lompat) _taruh(c, lab[i], min(s.width - lab[i].width, kiri + tiap * i - lab[i].width / 2), s.height - 5);
+    var ujung = -100.0;
+    for (var i = 0; i < n; i += lompat) { final x = min(s.width - lab[i].width, kiri + tiap * i - lab[i].width / 2); if (x >= ujung) { _taruh(c, lab[i], x, s.height - 5); ujung = x + lab[i].width + 4; } }
     if (sel >= 0) c.drawLine(Offset(kiri + tiap * sel, 32), Offset(kiri + tiap * sel, dasar), p..color = w.sub);
     c.save();
     c.clipRect(Rect.fromLTRB(0, 0, t >= 1 ? s.width : kiri + (kanan - kiri) * t, s.height));

@@ -368,7 +368,7 @@ class _LayarLogState extends State<LayarLog> {
     return Halaman([
       judul(c, L.t('Log aktivitas')), gy(8),
       KolomCari(q, L.t('Cari transaksi, perangkat, IP'), () { t?.cancel(); t = Timer(const Duration(milliseconds: 400), () { if (q.text.trim() != _cari) { _cari = q.text.trim(); _muat(true); } }); }), gy(10),
-      Row(children: [for (final (i, s) in const ['Semua', 'Transaksi', 'Login'].indexed) Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 8), child: chip(L.t(s), i == f, () { f = i; _muat(true); }))]),
+      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(children: [for (final (i, s) in const ['Semua', 'Transaksi', 'Login'].indexed) Padding(padding: EdgeInsets.only(left: i == 0 ? 0 : 8), child: chip(L.t(s), i == f, () { f = i; _muat(true); }))])),
       for (final o in l) _satu(o),
       if (muat) Padding(padding: const EdgeInsets.all(30), child: txt(L.t('Memuat...'), 14, w.sub, 5, align: TextAlign.center))
       else if (galat.isNotEmpty) hampa('wifi-off', L.t('Log belum bisa dimuat'), galat)
