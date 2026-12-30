@@ -45,7 +45,9 @@ final class More extends Screen.Page {
         item(body, "m-log", "Log aktivitas", "Semua perubahan tercatat", null, () -> a.openSub(new Log(a)));
         item(body, "m-tampil", "Tampilan", Tema.ringkas(), null, () -> a.openSub(new Tampil(a)));
         item(body, "m-atur", "Pengaturan", "Pengingat, scan struk, dan akun", null, () -> a.openSub(new Settings(a)));
-        LinearLayout out = item(body, "log-out", "Logout", null, new android.view.View(a), a::logout);
+        android.view.View bare = new android.view.View(a);                  // tanpa panah di kanan
+        bare.setLayoutParams(new LinearLayout.LayoutParams(0, 0));           // View kosong tanpa ukuran memakan seluruh lebar baris
+        LinearLayout out = item(body, "log-out", "Logout", "Keluar dari akun ini", bare, a::logout);
         ((TextView) ((LinearLayout) out.getChildAt(1)).getChildAt(0)).setTextColor(Ui.red);
         body.removeViewAt(body.getChildCount() - 1);
         String w = Store.syncing ? "Menyinkronkan..." : Store.lastSync > 0 ? "Sinkron " + Fmt.waktu(Store.lastSync) : "Belum pernah sinkron";

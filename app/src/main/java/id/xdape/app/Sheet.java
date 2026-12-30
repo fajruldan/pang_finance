@@ -17,7 +17,8 @@ class Sheet extends FrameLayout {
     private final View scrim;
     private final boolean full;
     boolean closing;
-    boolean locked;                    // hanya bisa ditutup lewat tombol X
+    boolean locked;                    // kalau sudah berisi, hanya bisa ditutup lewat tombol X
+    java.util.function.BooleanSupplier filled;
     private final android.widget.ImageView shut;
     Runnable onClose;
 
@@ -57,9 +58,10 @@ class Sheet extends FrameLayout {
         foot.setVisibility(GONE);
         panel.addView(foot);
     }
-    /** Gerakan kembali tidak menutup lembar ini, supaya isian tidak hilang; tombol X dibuat merah tebal. */
-    void lock() {
+    /** Kalau sudah ada isinya, gerakan kembali tidak menutup lembar ini supaya isian tidak hilang. */
+    void lock(java.util.function.BooleanSupplier filled) {
         locked = true;
+        this.filled = filled;
     }
     private final LinearLayout head;
     private final TextView name;

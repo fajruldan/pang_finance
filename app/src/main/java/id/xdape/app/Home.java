@@ -104,7 +104,7 @@ final class Home extends Screen.Page {
         else {
             LinearLayout r = Ui.row(a);
             r.setGravity(Gravity.TOP);
-            for (int i = 0; i < 4; i++) Ui.add(r, i < thin.size() ? Hero.drop(a, thin.get(i)) : new android.view.View(a), 0, Ui.W, 1, i == 0 ? 0 : 8, 0, 0, 0);
+            for (int i = 0; i < 4; i++) Ui.add(r, i < thin.size() ? Hero.drop(a, thin.get(i)) : new android.view.View(a), 0, i < thin.size() ? Ui.W : 1, 1, i == 0 ? 0 : 8, 0, 0, 0);
             Ui.add(p, r, 8);
         }
 

@@ -226,7 +226,7 @@ public class MainActivity extends Activity implements Store.Listener {
     boolean back() {
         if (!sheets.isEmpty()) {
             Sheet s = sheets.get(sheets.size() - 1);
-            if (s.locked) toast("Tekan tombol X untuk menutup", true); else close(s);
+            if (s.locked && s.filled.getAsBoolean()) toast("Tekan tombol X untuk menutup", true); else close(s);
             return true;
         }
         if (subs.isEmpty()) return false;

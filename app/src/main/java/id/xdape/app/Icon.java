@@ -21,7 +21,7 @@ final class Icon extends Drawable {
         path = get(name);
         this.size = size;
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(line);
+        p.setStrokeWidth(name.equals("x") ? line : line * .74f);           // garis halus; tombol X tetap tebal
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
         p.setColor(color);

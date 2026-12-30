@@ -46,7 +46,7 @@ final class TxForm {
         wallet = old != null ? old.wallet : v != null && v.wallet.length() > 0 ? v.wallet : "";
         picked = v != null;
         s = new Sheet(a, old != null ? "Ubah transaksi" : fill != null ? "Hasil scan" : "Catat transaksi", true);
-        s.lock();
+        s.lock(() -> fill != null || filled());
         View scan = null;
         if (old == null && fill == null) {
             android.widget.ImageView i = new android.widget.ImageView(a);
@@ -133,6 +133,8 @@ final class TxForm {
         Ui.add(s.body, w, 10);
         chips(); extra(); days(); tint(); fit();
         if (v != null && v.km > 0 && km != null) km.setText(Fmt.num(v.km));
+
+        start = sign();
 
         // ── tombol angka dan simpan ──
         Ui.pad(s.body, 20, 14, 20, 8);
@@ -317,6 +319,11 @@ final class TxForm {
         if (svc.length() > 0 && !o.contains(svc)) o.add(1, svc);
         Sheet.choose(a, car ? "Servis kendaraan" : "Jenis layanan", o.toArray(new String[0]), svc.length() == 0 ? 0 : o.indexOf(svc), i -> { svc = i == 0 ? "" : o.get(i); picked = true; extra(); });
     }
+
+    /** Isi form saat ini; dibandingkan dengan awalnya untuk tahu apakah ada yang diubah. */
+    private String start = "";
+    private boolean filled() { return old != null ? !sign().equals(start) : amt.length() > 0 || desc.getText().toString().trim().length() > 0 || km != null && km.length() > 0; }
+    private String sign() { return income + "|" + Fmt.digits(amt.getText()) + "|" + desc.getText() + "|" + cat + "|" + date + "|" + svc + "|" + Dompet.id(wallet) + "|" + (km == null ? 0 : Fmt.digits(km.getText())); }
 
     private void save(boolean again) {
         if (s.closing) return;
