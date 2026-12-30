@@ -1,10 +1,8 @@
-const { getSql, hit, clearHits } = require('./lib/db');
-const { hashPassword, verifyPassword } = require('./lib/password');
-const { requireUser, startSession } = require('./lib/session');
-const { send, fail, readJson, guard } = require('./lib/http');
-
-// 3-32 karakter: huruf kecil, angka, titik, strip, garis bawah. Tidak boleh '@' (login memotong bagian setelah '@').
-const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
+const { getSql, hit, clearHits } = require('./_lib/db');
+const { hashPassword, verifyPassword } = require('./_lib/password');
+const { requireUser, startSession } = require('./_lib/session');
+const { send, fail, readJson, guard } = require('./_lib/http');
+const { USERNAME_RULE } = require('./_lib/signup');
 
 // Ganti akun: username, password, atau keduanya sekaligus.
 // Body: { currentPassword (wajib), newPassword (opsional), username (opsional) }  — harus sedang login

@@ -1,7 +1,7 @@
 const crypto = require('crypto');
-const { getSql, withTables } = require('./lib/db');
-const { requireUser } = require('./lib/session');
-const { send, fail, readJson, guard } = require('./lib/http');
+const { getSql, withTables } = require('./_lib/db');
+const { requireUser } = require('./_lib/session');
+const { send, fail, readJson, guard } = require('./_lib/http');
 
 // Data per-akun yang disimpan di database:
 //   gasUrl    = URL Google Apps Script (disimpan apa adanya)

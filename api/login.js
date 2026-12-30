@@ -1,8 +1,8 @@
-const { getSql, hitLogin, unhit, clearHits, cleanThrottle } = require('./lib/db');
-const { verifyPassword, verifyDummy } = require('./lib/password');
-const { startSession } = require('./lib/session');
-const { send, fail, readJson, guard, clientIp } = require('./lib/http');
-const { logEvent } = require('./lib/activitylog');
+const { getSql, hitLogin, unhit, clearHits, cleanThrottle } = require('./_lib/db');
+const { verifyPassword, verifyDummy } = require('./_lib/password');
+const { startSession } = require('./_lib/session');
+const { send, fail, readJson, guard, clientIp } = require('./_lib/http');
+const { logEvent } = require('./_lib/activitylog');
 
 // Batas percobaan per 15 menit. Dibuat bertingkat supaya penyerang tidak bisa mengunci akun Anda
 // hanya dengan 5 kali salah password dari komputernya sendiri.
@@ -38,7 +38,10 @@ module.exports = async (req, res) => {
     const ok = user ? await verifyPassword(password, user.password_hash) : await verifyDummy(password);
     const limitReached = pairHits >= MAX_PER_IP_USER || userHits >= MAX_PER_USER;
 
-    if (!ok || user.locked) {             // locked_until: kunci manual oleh admin
+    if (ok && user.locked) {              // dinonaktifkan akun utama; hanya diberi tahu kalau password-nya benar
+      return fail(res, 403, 'account-disabled', 'Akun ini dinonaktifkan. Hubungi yang memberi Anda kode undangan.');
+    }
+    if (!ok) {
       if (user) {
         await logEvent(req, { userId: user.id, username: user.username, kind: limitReached ? 'terkunci' : 'login_gagal',
                               note: limitReached ? 'Percobaan diblokir ' + WINDOW_MINUTES + ' menit' : null });

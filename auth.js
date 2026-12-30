@@ -1,7 +1,5 @@
 (() => {
     const USER_CACHE = 'xdape_user';
-    // data lokal per-user yang ikut dipindahkan dari akun lama
-    const LOCAL_BASES = ['mm_pro_v2', 'mm_hide_bal', 'xdape_notif_sent', 'xdape_openai_key'];
 
     async function api(path, method, body, ms) {
       let res;
@@ -31,7 +29,7 @@
         err.status = res.status;
         err.noBody = !data;
         // sesi berakhir (mis. password diganti di perangkat lain) -> kembali ke halaman login
-        if (res.status === 401 && window._userId && path !== 'login' && path !== 'me') { cacheUser(null); handleAuthChange(null); }
+        if (res.status === 401 && window._userId && path !== 'login' && path !== 'register' && path !== 'me') { cacheUser(null); handleAuthChange(null); }
         throw err;
       }
       return data;
@@ -44,31 +42,9 @@
       try { return JSON.parse(localStorage.getItem(USER_CACHE) || 'null'); } catch (e) { return null; }
     }
 
-    // Data lokal lama tersimpan dengan key <nama>_<id akun lama>. Kalau akun baru belum punya data
-    // dan hanya ada SATU akun lama di perangkat ini, salin datanya (yang lama tidak dihapus).
-    function migrateLegacyLocal(uid) {
-      try {
-        const main = 'mm_pro_v2_';
-        if (localStorage.getItem(main + uid) !== null) return;
-        const legacy = new Set();
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (!k || !k.startsWith(main)) continue;
-          const suffix = k.slice(main.length);
-          if (suffix && suffix !== uid && suffix !== 'default') legacy.add(suffix);
-        }
-        if (legacy.size !== 1) return;
-        const old = Array.from(legacy)[0];
-        LOCAL_BASES.forEach(base => {
-          const v = localStorage.getItem(base + '_' + old);
-          if (v !== null && localStorage.getItem(base + '_' + uid) === null) localStorage.setItem(base + '_' + uid, v);
-        });
-      } catch (e) {}
-    }
-
     // ── Logout otomatis kalau 7 hari tidak dipakai ──
     // "Dipakai" = halaman dibuka, disentuh, diklik, digulir, atau diketik. Sinkron otomatis di latar tidak dihitung,
-    // jadi tab yang ditinggal terbuka tetap ikut keluar. Server menerapkan batas yang sama lewat cookie (api/lib/session.js).
+    // jadi tab yang ditinggal terbuka tetap ikut keluar. Server menerapkan batas yang sama lewat cookie (api/_lib/session.js).
     const IDLE_MS = 7 * 24 * 60 * 60 * 1000;
     const RENEW_MS = 60 * 60 * 1000;                       // selama dipakai, sesi di server diperpanjang tiap ±1 jam
     const LAST_ACTIVE = 'xdape_last_active';
@@ -126,6 +102,21 @@
       handleAuthChange(d.user);
       return d.user;
     };
+    // Daftar dengan kode undangan: akun dibuat lalu langsung masuk.
+    window._authRegister = async (code, username, password) => {
+      await _logoutP;
+      const d = await api('register', 'POST', { code, username, password });
+      try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {}
+      cacheUser(d.user);
+      handleAuthChange(d.user);
+      return d.user;
+    };
+    // Link undangan: https://.../#kode=ABCD-EFGH. Bagian setelah # tidak pernah dikirim ke server.
+    const _inv = /^#kode=([0-9A-Za-z-]{8,12})$/.exec(location.hash);
+    if (_inv) {
+      window._inviteCode = _inv[1].toUpperCase();
+      try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) {}
+    }
     // Halaman login tampil SEGERA; permintaan logout ke server berjalan di latar belakang.
     // Kalau gagal karena offline, ditandai dan diulang saat aplikasi dibuka lagi.
     const LOGOUT_PENDING = 'xdape_logout_pending';
@@ -138,6 +129,45 @@
     function sendLogout() {
       _logoutP = api('logout', 'POST', {}, 8000).then(() => { try { localStorage.removeItem(LOGOUT_PENDING); } catch (e) {} })
         .catch(e => { if (!(e && e.code === 'network-error')) { try { localStorage.removeItem(LOGOUT_PENDING); } catch (x) {} } });
+    }
+    // ── Form masuk dan form daftar memakai kotak yang sama ──
+    const $ = (id) => document.getElementById(id);
+    window.setLoginMode = (daftar) => {
+      const f = $('login-form');
+      f.classList.toggle('daftar', daftar);
+      $('login-title').textContent = daftar ? 'Buat akun dengan kode undangan' : 'Silakan masuk untuk melanjutkan';
+      $('login-go').textContent = daftar ? 'Daftar' : 'Masuk';
+      $('login-swap').textContent = daftar ? 'Sudah punya akun? Masuk' : 'Punya kode undangan? Daftar';
+      $('login-user').placeholder = daftar ? 'Contoh: budi.santoso' : 'Username';
+      $('login-pass').placeholder = daftar ? 'Minimal 10 karakter' : 'Password';
+      $('login-pass').autocomplete = daftar ? 'new-password' : 'current-password';
+      $('login-error').textContent = '';
+      $('login-pass').value = $('login-pass2').value = '';
+      if (daftar && window._inviteCode) { $('login-code').value = window._inviteCode; window._inviteCode = null; }
+    };
+    window.swapLogin = () => window.setLoginMode(!$('login-form').classList.contains('daftar'));
+    window.loginSubmit = () => ($('login-form').classList.contains('daftar') ? doRegister() : doLogin());
+    let _regBusy = false;
+    async function doRegister() {
+      if (_regBusy) return;
+      const code = $('login-code').value.trim(), user = $('login-user').value.trim().toLowerCase();
+      const pass = $('login-pass').value, err = $('login-error'), btn = $('login-go');
+      err.textContent = !code ? 'Isi kode undangan'
+        : !/^[a-z0-9][a-z0-9._-]{2,31}$/.test(user) ? 'Username 3–32 karakter: huruf kecil, angka, titik, strip, atau garis bawah'
+        : pass.length < 10 ? 'Password minimal 10 karakter'
+        : pass !== $('login-pass2').value ? 'Ulangan password tidak sama' : '';
+      if (err.textContent) return;
+      _regBusy = true;
+      btn.classList.add('loading'); btn.disabled = true;
+      btn.innerHTML = '<span class="btn-spin" aria-hidden="true"></span><span>Membuat akun…</span>';
+      let ok = false;
+      try { await window._authRegister(code, user, pass); ok = true; }
+      catch (e) { err.textContent = e.message || 'Server bermasalah, coba lagi'; }
+      setTimeout(() => {
+        _regBusy = false;
+        btn.classList.remove('loading'); btn.disabled = false; btn.textContent = 'Daftar';
+        if (ok) { $('login-code').value = ''; window.setLoginMode(false); }
+      }, ok ? 900 : 0);
     }
     // ganti username dan/atau password dalam satu permintaan
     window._authChangeAccount = async ({ currentPassword, username, newPassword }) => {
@@ -237,7 +267,6 @@
           _renewAt = Date.now() + RENEW_MS;                // baru saja login / dicek ke server
           localStorage.setItem('xdape_session', '1');
           // initial load = auto-login (tanpa welcome screen yg mengganggu refresh)
-          migrateLegacyLocal(user.id);
           masukApp(user, { firstLoad: isInitial });
         } else {
           localStorage.removeItem('xdape_session');
@@ -261,6 +290,7 @@
             app.classList.remove('visible', 'zooming-in', 'zooming-out');
           }, 700);
 
+          if (window._inviteCode) window.setLoginMode(true);
           setTimeout(() => {
             const el = document.getElementById('login-user');
             const isMobile = window.innerWidth < 900 || ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);

@@ -2,14 +2,14 @@
 // (bukan 500 kosong dari Vercel).
 let getSql, withTables, requireUser, send, fail, readJson, guard, ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS = 1, loadErr = null;
 try {
-  ({ getSql, withTables } = require('./lib/db'));
-  ({ requireUser } = require('./lib/session'));
-  ({ send, fail, readJson, guard } = require('./lib/http'));
-  ({ ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS } = require('./lib/activitylog'));
+  ({ getSql, withTables } = require('./_lib/db'));
+  ({ requireUser } = require('./_lib/session'));
+  ({ send, fail, readJson, guard } = require('./_lib/http'));
+  ({ ensureTable, logEvent, LOGIN_KINDS, TX_KINDS, RETENTION_YEARS } = require('./_lib/activitylog'));
   for (const [n, f] of Object.entries({ getSql, withTables, requireUser, send, fail, readJson, guard, ensureTable, logEvent })) {
-    if (typeof f !== 'function') throw new Error('fungsi "' + n + '" tidak ditemukan (file di folder api/lib kemungkinan masih versi lama)');
+    if (typeof f !== 'function') throw new Error('fungsi "' + n + '" tidak ditemukan (file di folder api/_lib kemungkinan masih versi lama)');
   }
-  if (!Array.isArray(LOGIN_KINDS) || !Array.isArray(TX_KINDS)) throw new Error('api/lib/activitylog.js masih versi lama');
+  if (!Array.isArray(LOGIN_KINDS) || !Array.isArray(TX_KINDS)) throw new Error('api/_lib/activitylog.js masih versi lama');
 } catch (e) { loadErr = e; console.error('activity load error:', e); }
 
 const MAX_BATCH = 50;

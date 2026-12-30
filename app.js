@@ -1017,7 +1017,7 @@ async function loadActivity(reset) {
     let msg = e.code === 'network-error' ? 'Tidak ada koneksi internet' : (e.message || 'Gagal memuat');
     // balasan tanpa JSON = bukan dari kode kita, melainkan dari Vercel (file belum ada / gagal dimuat)
     if (e.noBody && e.status === 404) msg = 'Server log belum ditemukan (404). Pastikan file api/activity.js sudah ada di GitHub, lalu tunggu deploy Vercel selesai.';
-    else if (e.noBody && e.status >= 500) msg = 'Server log gagal dimuat (' + e.status + '). Biasanya ada file yang belum diunggah: api/lib/activitylog.js, atau api/activity.js masih versi lama. Cek Vercel → Deployments → Logs.';
+    else if (e.noBody && e.status >= 500) msg = 'Server log gagal dimuat (' + e.status + '). Biasanya ada file yang belum diunggah: api/_lib/activitylog.js, atau api/activity.js masih versi lama. Cek Vercel → Deployments → Logs.';
     if (reset) box.innerHTML = '<div class="act-empty">' + _esc(msg) + '</div>';
     else showToast('Gagal memuat');
   } finally { actLoading = false; }
@@ -1067,6 +1067,137 @@ async function saveChangeAccount() {
   }
 }
 
+// ─── DAFTAR AKUN (akun utama saja) ─────────────────────────────────────────
+// Tombolnya hanya disembunyikan di sini; yang menjaga datanya adalah server (api/admin.js).
+let _accounts = null;
+function setAdmin(on) { document.body.classList.toggle('admin', on); }
+async function checkAdmin() {
+  const uid = window._userId;
+  try {
+    const d = await window._authApi('admin?cek=1');
+    if (window._userId !== uid) return;
+    localStorage.setItem(userStorageKey('xdape_admin'), d.admin ? '1' : '0');
+    setAdmin(d.admin);
+  } catch(e) {}
+}
+async function loadAccounts() {
+  const list = document.getElementById('akun-list');
+  if (!_accounts) list.innerHTML = '<div class="act-empty">Memuat…</div>';
+  try { _accounts = await window._authApi('admin'); paintAccounts(); }
+  catch(e) { if (window._userId) list.innerHTML = '<div class="act-empty">' + _esc(e.message || 'Gagal memuat') + '</div>'; }
+}
+function paintAccounts() {
+  if (!_accounts) return;
+  const { signup: s, users } = _accounts;
+  document.getElementById('akun-kode').innerHTML =
+    '<div class="akun-lbl">' + (s.open ? 'Kode undangan' : 'Pendaftaran sedang ditutup') + '</div>' +
+    '<div class="akun-besar' + (s.open ? '' : ' mati') + '">' + _esc(s.code) + '</div>' +
+    '<div class="akun-lbl">' + s.used + ' dari ' + s.max + ' orang sudah daftar</div>' +
+    '<div class="akun-bar"><i style="width:' + Math.min(100, s.used / s.max * 100) + '%"></i></div>' +
+    '<div class="akun-btns">' +
+      (s.open ? '<button type="button" class="akun-btn kuat" onclick="shareInvite()">Bagikan undangan</button><button type="button" class="akun-btn" onclick="copyText(_accounts.signup.code, \'Kode disalin\')">Salin kode</button>' : '') +
+      '<button type="button" class="akun-btn" onclick="renewCode()">Ganti kode</button>' +
+      '<button type="button" class="akun-btn' + (s.open ? ' merah' : ' kuat') + '" onclick="toggleSignup()">' + (s.open ? 'Tutup pendaftaran' : 'Buka pendaftaran') + '</button>' +
+    '</div>';
+  document.getElementById('akun-cari').style.display = users.length > 8 ? '' : 'none';
+  const q = (document.getElementById('akun-search').value || '').trim().toLowerCase();
+  const rows = users.filter(u => !q || u.username.includes(q));
+  document.getElementById('akun-list').innerHTML = rows.map(u => {
+    const chip = u.admin ? '<span class="act-chip tx_add">Akun utama</span>' : u.locked ? '<span class="act-chip tx_delete">Dinonaktifkan</span>' : '';
+    const id = _esc(u.id);
+    return '<div class="act-row"><div class="act-top"><span class="act-title">' + _esc(u.username) + '</span>' + chip + '</div>' +
+      '<div class="act-sub">' + (u.created ? 'Daftar ' + actWhen(u.created) + '<br>' : '') + (u.lastLogin ? 'Terakhir login ' + actWhen(u.lastLogin) : 'Belum pernah login') + '</div>' +
+      (u.admin ? '' : '<div class="akun-list-btns"><button type="button" class="akun-btn" data-id="' + id + '" onclick="resetAccount(this.dataset.id)">Reset password</button>' +
+        '<button type="button" class="akun-btn' + (u.locked ? '' : ' merah') + '" data-id="' + id + '" onclick="lockAccount(this.dataset.id)">' + (u.locked ? 'Aktifkan lagi' : 'Nonaktifkan') + '</button></div>') +
+      '</div>';
+  }).join('') || '<div class="act-empty">Tidak ada akun yang cocok</div>';
+}
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); showToast('✓ ' + done); }
+  catch(e) { askConfirm({ title: 'Salin manual', message: text, okText: 'OK', cancelText: 'Tutup' }); }
+}
+async function shareInvite() {
+  const c = _accounts.signup.code;
+  const text = 'Yuk pakai x-dape untuk mencatat keuangan.\nDaftar di sini: ' + location.origin + '/#kode=' + c + '\nKode undangan: ' + c;
+  if (navigator.share && navigator.maxTouchPoints > 0) {
+    try { await navigator.share({ text }); return; } catch(e) { if (e && e.name === 'AbortError') return; }
+  }
+  copyText(text, 'Undangan disalin, tinggal ditempel di WhatsApp');
+}
+async function adminDo(body, done) {
+  try {
+    const d = await window._authApi('admin', 'POST', body);
+    if (d.signup && _accounts) { _accounts.signup = d.signup; paintAccounts(); } else await loadAccounts();
+    showToast('✓ ' + done);
+  } catch(e) { showToast(e.message || 'Gagal'); }
+}
+async function renewCode() {
+  if (await askConfirm({ title: 'Ganti kode undangan?', message: 'Kode lama langsung tidak berlaku. Orang yang sudah daftar tidak terpengaruh.', okText: 'Ganti' })) adminDo({ action: 'code' }, 'Kode diganti');
+}
+async function toggleSignup() {
+  const open = !_accounts.signup.open;
+  if (open || await askConfirm({ title: 'Tutup pendaftaran?', message: 'Tidak ada yang bisa daftar sampai Anda membukanya lagi. Akun yang sudah ada tetap jalan.', okText: 'Tutup', danger: true })) adminDo({ action: 'open', open }, open ? 'Pendaftaran dibuka' : 'Pendaftaran ditutup');
+}
+async function lockAccount(id) {
+  const u = _accounts.users.find(x => x.id === id);
+  if (!u) return;
+  if (!u.locked && !await askConfirm({ title: 'Nonaktifkan ' + u.username + '?', message: 'Ia langsung keluar dan tidak bisa login. Datanya tidak dihapus dan bisa diaktifkan lagi kapan saja.', okText: 'Nonaktifkan', danger: true })) return;
+  adminDo({ action: 'lock', id, locked: !u.locked }, u.username + (u.locked ? ' aktif lagi' : ' dinonaktifkan'));
+}
+function resetAccount(id) {
+  const u = _accounts.users.find(x => x.id === id);
+  if (!u) return;
+  askPassword({
+    title: 'Reset password ' + u.username, okText: 'Buat password baru',
+    message: 'Dipakai kalau ia lupa password. Password lamanya tidak berlaku lagi dan ia keluar dari semua perangkat.',
+    run: async (pass) => {
+      const d = await window._authApi('admin', 'POST', { action: 'reset', id, currentPassword: pass });
+      setTimeout(async () => {
+        if (await askConfirm({ title: 'Password baru ' + d.username, message: d.password + '\n\nHanya ditampilkan sekali. Minta ia menggantinya sendiri setelah login, di Pengaturan.', okText: 'Salin', cancelText: 'Tutup' })) copyText(d.password, 'Password disalin');
+      }, 260);
+    }
+  });
+}
+
+// ─── MINTA PASSWORD ────────────────────────────────────────────────────────
+let _pwRun = null, _pwBusy = false, _pwText = '';
+function askPassword({ title, message, okText, danger, run }) {
+  _pwRun = run; _pwText = okText;
+  document.getElementById('pw-title').textContent = title;
+  document.getElementById('pw-msg').textContent = message;
+  document.getElementById('pw-error').textContent = '';
+  document.getElementById('pw-input').value = '';
+  const b = document.getElementById('pw-ok');
+  b.textContent = okText;
+  b.style.cssText = danger ? 'background:var(--red);color:#000;' : '';
+  document.getElementById('pw-overlay').classList.add('open');
+  setTimeout(() => autoFocus(document.getElementById('pw-input')), 300);
+}
+async function pwGo() {
+  const inp = document.getElementById('pw-input'), err = document.getElementById('pw-error'), b = document.getElementById('pw-ok');
+  if (_pwBusy || !_pwRun) return;
+  if (!inp.value) { err.textContent = 'Isi password Anda'; return; }
+  _pwBusy = true; b.disabled = true; b.textContent = 'Memproses…'; err.textContent = '';
+  try {
+    await _pwRun(inp.value);
+    inp.value = '';
+    document.getElementById('pw-overlay').classList.remove('open');
+  } catch(e) { err.textContent = e.code === 'network-error' ? 'Tidak ada koneksi internet' : (e.message || 'Gagal'); }
+  finally { _pwBusy = false; b.disabled = false; b.textContent = _pwText; }
+}
+function openDeleteAccount() {
+  askPassword({
+    title: 'Hapus akun ini?', okText: 'Hapus akun selamanya', danger: true,
+    message: 'Semua transaksi, dompet, budget, tabungan, foto profil, dan log akun "' + (window._userName || '') + '" dihapus dari server. Tidak bisa dikembalikan.\n\nKalau masih butuh, unduh dulu datanya di menu Data.',
+    run: async (pass) => {
+      await window._authApi('delete-account', 'POST', { password: pass });
+      const end = '_' + window._userId;
+      doLogout();
+      try { Object.keys(localStorage).filter(k => k.endsWith(end)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
+    }
+  });
+}
+
 function initPin() {
   setTimeout(() => {
     const u = document.getElementById('login-user');
@@ -1090,7 +1221,8 @@ async function doLogin() {
     ok = true;
   } catch(e) {
     let msg = 'Username atau password salah';
-    if(e.code === 'too-many-requests')      msg = 'Terlalu banyak percobaan, coba lagi nanti';
+    if(e.code === 'account-disabled')       msg = e.message;
+    else if(e.code === 'too-many-requests') msg = 'Terlalu banyak percobaan, coba lagi nanti';
     else if(e.code === 'network-error')     msg = navigator.onLine ? 'Server belum menjawab, coba lagi' : 'Tidak ada koneksi internet';
     else if(e.code !== 'invalid-credentials' && e.code !== 'bad-request') msg = 'Server bermasalah, coba lagi';
     errEl.textContent = msg;
@@ -1135,6 +1267,7 @@ function doLogout() {
     wallets: [],
     moves: []
   };
+  setAdmin(false); _accounts = null;
   historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
   editingTxId = null; _trail.length = 0;
   walFilter = '';
@@ -1330,6 +1463,7 @@ async function bootApp() {
   window._chartsWanted = true;
   [updateUserInfo, walSync, initCharts, renderAll, renderRecurring, checkBudgetAlerts, checkOffline, updateSyncUI, updateNotifToggleUI, loadOpenAIKey, applyBalVis].forEach(step);
 
+  step(() => setAdmin(localStorage.getItem(userStorageKey('xdape_admin')) === '1'));
   step(() => goScreen(localStorage.getItem('xdape_last_screen') || 'home'));
   step(restoreTxModal); // kalau sebelum refresh sedang input transaksi, buka lagi
 
@@ -1346,6 +1480,7 @@ async function bootApp() {
   setTimeout(async () => {
     const keys = syncUserSecrets().then(loadOpenAIKey).catch(() => {});
     photoSync(true);
+    checkAdmin();
     await dbSync('full');            // data utama dari database (Neon)
     await processRecurring();
     await keys;
@@ -1540,7 +1675,7 @@ window.addEventListener('resize', () => {
 });
 
 // ─── NAV ───────────────────────────────────────────────────────────────────
-const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings','wallet']);
+const FAB_HIDDEN_SCREENS = new Set(['budget','goals','recurring','data','log','settings','wallet','akun']);
 
 // Menu bawah di HP hanya 5. Halaman lain (Budget, Tabungan, Terjadwal, Log) dibuka dari Pengaturan > Menu Lainnya
 // atau dari Beranda, dan punya tombol kembali di bilah atas.
@@ -1618,6 +1753,7 @@ function goScreen(name, back) {
     if(name==='recurring') renderRecurring();
     if(name==='log')       openActivityLog();
     if(name==='wallet')    renderWallets();
+    if(name==='akun')      loadAccounts();
     try { localStorage.setItem('xdape_last_screen', name); } catch(e) {}
   }, 0));
 }
@@ -4736,7 +4872,7 @@ document.addEventListener('DOMContentLoaded', syncFabToActiveScreen);
 // ─── TAB & MODAL INPUT: TETAP DI TEMPAT (setelah simpan & setelah refresh) ──
 const LAST_SCREEN_KEY = 'xdape_last_screen';
 const TX_DRAFT_KEY    = 'xdape_tx_modal_draft';
-const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings','wallet'];
+const VALID_SCREENS   = ['home','recap','history','budget','goals','recurring','data','log','settings','wallet','akun'];
 
 function getActiveScreenName() {
   const a = document.querySelector('.screen.active');

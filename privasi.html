@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Kebijakan Privasi x-dape</title>
+<meta name="description" content="Data apa yang disimpan x-dape, siapa yang bisa melihatnya, dan cara menghapus akun."/>
+<meta name="color-scheme" content="light dark"/>
+<style>
+:root { --bg:#fff; --text:#1c1917; --sub:#57534e; --line:#e7e5e4; --box:#f5f5f4; --link:#1d4ed8; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0a0a0a; --text:#fafaf9; --sub:#a8a29e; --line:#292524; --box:#171717; --link:#93b4ff; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { max-width:680px; margin:0 auto; padding:40px 20px 72px; }
+h1 { font-size:30px; line-height:1.2; margin:0 0 6px; }
+h2 { font-size:21px; line-height:1.3; margin:36px 0 8px; }
+p,ul,ol { margin:0 0 14px; } ul,ol { padding-left:22px; } li { margin-bottom:6px; }
+.tgl { color:var(--sub); font-size:15px; }
+.kotak { background:var(--box); border-radius:14px; padding:16px 18px; margin:18px 0; }
+.kotak p:last-child { margin:0; }
+a { color:var(--link); }
+hr { border:0; border-top:1px solid var(--line); margin:52px 0; }
+</style>
+</head>
+<body>
+<main>
+<h1>Kebijakan Privasi <span style="white-space:nowrap">x-dape</span></h1>
+<p class="tgl">Berlaku mulai 30 Desember 2026. <a href="#english">English version below</a>.</p>
+<p>x-dape adalah aplikasi untuk mencatat uang masuk dan keluar, tersedia di web dan Android. Halaman ini menjelaskan data apa yang disimpan, siapa yang bisa melihatnya, dan cara menghapusnya.</p>
+
+<h2>Data yang disimpan</h2>
+<ul>
+<li><b>Akun:</b> username dan password. Password disimpan dalam bentuk acak satu arah, jadi tidak bisa dibaca siapa pun. Kami tidak meminta nama asli, email, atau nomor telepon.</li>
+<li><b>Catatan keuangan yang Anda isi:</b> transaksi, dompet, budget, tabungan, dan transaksi rutin.</li>
+<li><b>Foto profil</b>, kalau Anda memasangnya.</li>
+<li><b>Log aktivitas:</b> kapan akun login atau logout, perubahan transaksi, jenis perangkat, dan alamat IP. Gunanya supaya Anda tahu kalau ada orang lain yang masuk. Log terhapus sendiri setelah 1 tahun.</li>
+<li><b>OpenAI API key</b>, kalau Anda mengisinya untuk scan struk. Disimpan terenkripsi.</li>
+</ul>
+<p>x-dape tidak tersambung ke rekening bank Anda, tidak membaca SMS atau kontak, tidak memakai iklan, dan tidak melacak Anda di aplikasi lain.</p>
+
+<h2>Siapa yang bisa melihat</h2>
+<p>Pengguna lain tidak bisa melihat catatan Anda. Data tidak dijual atau dibagikan untuk iklan.</p>
+<div class="kotak"><p><b>Yang perlu Anda ketahui:</b> data disimpan di database milik pengelola x-dape. Pengelola bisa melihat daftar username, tanggal daftar, dan waktu login terakhir. Pengelola juga bisa mereset password atau menonaktifkan akun. Secara teknis, pemegang database bisa membuka isi catatan karena catatan itu tidak dienkripsi dengan kunci yang hanya Anda miliki.</p></div>
+
+<h2>Layanan yang dipakai</h2>
+<ul>
+<li><b>Vercel</b> menjalankan situs dan server.</li>
+<li><b>Neon</b> menyimpan database.</li>
+<li><b>OpenAI</b> menerima foto struk, hanya saat Anda memakai scan struk dengan API key Anda sendiri.</li>
+<li><b>Google Fonts dan jsDelivr</b> mengirim huruf dan komponen grafik untuk versi web, sehingga menerima alamat IP peramban Anda.</li>
+</ul>
+<p>Semua pengiriman data memakai HTTPS. Situs hanya memakai satu cookie, yaitu untuk menjaga Anda tetap login. Salinan data juga disimpan di perangkat Anda supaya aplikasi bisa dibuka tanpa internet.</p>
+
+<h2>Izin di aplikasi Android</h2>
+<ul>
+<li><b>Notifikasi:</b> pengingat dan pemberitahuan. Bisa dimatikan kapan saja.</li>
+<li><b>Kamera atau foto:</b> hanya saat Anda memilih foto profil atau memindai struk.</li>
+<li><b>Sensor gerak:</b> hanya untuk hiasan air yang ikut miring, dan hanya kalau Anda menyalakannya. Datanya tidak disimpan atau dikirim.</li>
+</ul>
+
+<h2 id="hapus-akun">Menghapus akun</h2>
+<p>Anda bisa menghapus akun sendiri kapan saja, dari aplikasi atau dari web:</p>
+<ol>
+<li>Login di aplikasi, atau di <a href="/">xdape-track.vercel.app</a> kalau aplikasinya sudah dihapus.</li>
+<li>Buka <b>Pengaturan</b>, lalu tekan <b>Hapus akun</b>.</li>
+<li>Isi password Anda untuk memastikan.</li>
+</ol>
+<p>Akun, semua catatan keuangan, foto profil, dan log aktivitas langsung dihapus dari database dan tidak bisa dikembalikan. Cadangan otomatis di Neon hilang sendiri setelah masa simpannya habis. Kalau lupa password, minta orang yang memberi Anda kode undangan untuk meresetnya, lalu hapus akun dengan password baru itu.</p>
+
+<h2>Pertanyaan</h2>
+<p>Hubungi orang yang memberi Anda kode undangan. Kalau kebijakan ini berubah, tanggal di bagian atas ikut diperbarui.</p>
+
+<hr/>
+<section id="english" lang="en">
+<h1><span style="white-space:nowrap">x-dape</span> Privacy Policy</h1>
+<p class="tgl">Effective 30 December 2026.</p>
+<p>x-dape is an app for recording income and expenses, available on the web and Android.</p>
+<h2>What is stored</h2>
+<ul>
+<li><b>Account:</b> your username and a one-way hash of your password. We do not ask for your real name, email or phone number.</li>
+<li><b>Records you enter:</b> transactions, wallets, budgets, savings goals and recurring transactions.</li>
+<li><b>Profile photo</b>, if you add one.</li>
+<li><b>Activity log:</b> logins, logouts, transaction changes, device type and IP address, so you can spot access that was not yours. Entries are deleted after 1 year.</li>
+<li><b>OpenAI API key</b>, if you add one for receipt scanning. It is stored encrypted.</li>
+</ul>
+<p>x-dape does not connect to your bank, read your SMS or contacts, show ads, or track you across other apps.</p>
+<h2>Who can see it</h2>
+<p>Other users cannot see your records, and data is not sold or shared for advertising. The operator can see usernames, sign-up dates and last login times, and can reset a password or disable an account. The records are not encrypted with a key only you hold, so whoever holds the database is technically able to open them.</p>
+<h2>Services used</h2>
+<p>Vercel runs the site and server. Neon stores the database. OpenAI receives receipt photos only when you scan with your own API key. On the web version, Google Fonts and jsDelivr deliver fonts and chart components and so receive your browser's IP address. All transfers use HTTPS, and the site uses one cookie, to keep you logged in.</p>
+<h2>Android permissions</h2>
+<p>Notifications are for reminders and can be turned off. The camera or photos are used only when you choose a profile photo or scan a receipt. The motion sensor is used only for the optional tilting water effect, and its data is never stored or sent.</p>
+<h2 id="delete-account">Deleting your account</h2>
+<p>Log in to the app, or to <a href="/">xdape-track.vercel.app</a> if you no longer have the app. Open <b>Settings</b> (<b>Pengaturan</b> on the web), choose <b>Delete account</b> (<b>Hapus Akun</b>) and enter your password. Your account, records, photo and activity log are removed from the database immediately and cannot be recovered. Automatic Neon backups expire on their own. If you forgot your password, ask the person who invited you to reset it first.</p>
+<h2>Questions</h2>
+<p>Contact the person who gave you your invitation code.</p>
+</section>
+</main>
+</body>
+</html>

@@ -1,7 +1,7 @@
-const { endSession, peekSession, revokeSession } = require('./lib/session');
-const { getSql } = require('./lib/db');
-const { logEvent } = require('./lib/activitylog');
-const { send, guard } = require('./lib/http');
+const { endSession, peekSession, revokeSession } = require('./_lib/session');
+const { getSql } = require('./_lib/db');
+const { logEvent } = require('./_lib/activitylog');
+const { send, guard } = require('./_lib/http');
 
 module.exports = async (req, res) => {
   if (!guard(req, res, ['POST'])) return;

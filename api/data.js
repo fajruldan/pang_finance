@@ -1,6 +1,6 @@
-const { getSql, withTables, once } = require('./lib/db');
-const { requireUser } = require('./lib/session');
-const { send, fail, readJson, guard } = require('./lib/http');
+const { getSql, withTables, once } = require('./_lib/db');
+const { requireUser } = require('./_lib/session');
+const { send, fail, readJson, guard } = require('./_lib/http');
 
 const MAX_PUT = 150;
 const MAX_DEL = 500;
