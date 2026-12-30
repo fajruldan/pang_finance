@@ -67,7 +67,9 @@ final class Scan {
             App.main.post(() -> {
                 if (s.closing || g != Store.gen()) return;       // dibatalkan
                 a.close(s);
-                if (er != null) a.toast(er, true); else TxForm.open(a, null, tx.income, tx);
+                if (er != null) { a.toast(er, true); return; }
+                TxForm.open(a, null, tx.income, tx);
+                Reminder.scan(a, tx);
             });
         });
     }

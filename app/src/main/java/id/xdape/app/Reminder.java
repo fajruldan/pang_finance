@@ -38,6 +38,7 @@ public class Reminder extends JobService {
             else { final int g = Store.gen(); App.main.postDelayed(() -> { if (g == Store.gen() && App.open) a.requestPermissions(new String[]{IZIN}, MainActivity.REQ_NOTIF); else Store.setFlag("notif_tanya", false); }, 1500); return; }
         }
         schedule(a);
+        masuk(a);
     }
     static void schedule(Context c) {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
@@ -138,9 +139,42 @@ public class Reminder extends JobService {
         return l;
     }
 
+    // ── login dan logout: langsung dikirim, juga saat aplikasi terbuka ──
+    private static String login = "";                 // menunggu izin notifikasi pada login pertama
+    static String kapan() { return Fmt.lengkap(Fmt.today()) + " jam " + Fmt.nowTime().replace(':', '.'); }
+    static void login() { login = Store.user + " masuk pada " + kapan() + "."; }
+    /** Kirim kabar login yang tertunda. false = tidak ada. */
+    static boolean masuk(Context c) {
+        if (login.length() == 0 || !on(c)) return false;
+        show(c, 500, "Login berhasil", login);
+        login = "";
+        return true;
+    }
+    /** Dipanggil sebelum akun dilepas dari HP ini. Pengingat lama ikut dibersihkan supaya tidak terbaca setelah logout. */
+    static void logout(Context c, String why) {
+        login = "";
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancelAll();
+        if (on(c)) show(c, 501, why == null ? "Logout berhasil" : "Anda dikeluarkan otomatis", Store.user + " keluar pada " + kapan() + "." + (why == null ? "" : " " + why + (why.endsWith(".") ? "" : ".")));
+    }
+
+    private static int nomor;
+    /** Uang atau transaksi berpindah dompet. Tiap pemindahan punya notifikasinya sendiri. */
+    static void pindah(Context c, String what, String from, String to) {
+        if (on(c)) show(c, 600 + nomor++ % 20, "Pindah dompet berhasil", what + " dari " + from + " ke " + to + " pada " + kapan() + ".");
+    }
+    /** Nota selesai dibaca; berguna juga kalau aplikasi ditinggal selama menunggu. */
+    static void scan(Context c, Tx t) {
+        String n = t.title().length() > 0 ? t.title() : "Nota";
+        if (on(c)) show(c, 700, "Scan nota berhasil", n + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount) + ",") + " terbaca pada " + kapan() + ". Periksa isinya, lalu tekan Simpan.");
+    }
+    static String uang(long n) { return Store.flag("hide") ? "Uang" : Fmt.rp(n); }
+
     static void hello(Context c) { show(c, 1, "Notifikasi x-dape sudah hidup", "Anda diberi tahu soal budget, tabungan, dan catatan harian walau aplikasi tidak dibuka."); }
 
+    static String last = "";                            // yang terakhir dikirim
     private static void show(Context c, int id, String title, String text) {
+        last = title + "|" + text;
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel("tabungan", "Pengingat x-dape", NotificationManager.IMPORTANCE_DEFAULT));

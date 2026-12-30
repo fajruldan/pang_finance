@@ -55,7 +55,7 @@ public class MainActivity extends Activity implements Store.Listener {
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         Store.listener = this;
         boolean known = Store.uid.length() > 0 || Store.restoreUser();
-        if (known && Store.idleExpired()) { logoutServer(); Store.signOut(); showLogin("Anda keluar otomatis karena 7 hari tidak dipakai."); return; }
+        if (known && Store.idleExpired()) { logoutServer(); Reminder.logout(this, "Tidak dipakai selama 7 hari"); Store.signOut(); showLogin("Anda keluar otomatis karena 7 hari tidak dipakai."); return; }
         if (!known) { showLogin(null); return; }
         startApp();
     }
@@ -95,6 +95,7 @@ public class MainActivity extends Activity implements Store.Listener {
     }
     void loggedIn(JSONObject user) {
         Store.setUser(user);
+        Reminder.login();
         lastTab = 0;
         past.clear();
         lastFoto = 0; fotoTry = 0;
@@ -123,6 +124,7 @@ public class MainActivity extends Activity implements Store.Listener {
         });
     }
     private void leave(final String why) {
+        Reminder.logout(this, why);
         Store.persistNow();
         logoutServer();
         Store.signOut();
@@ -349,7 +351,7 @@ public class MainActivity extends Activity implements Store.Listener {
         if (req != REQ_NOTIF) return;
         boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
         Store.setFlag("notif", ok);
-        if (ok) { toast("Notifikasi dinyalakan"); Reminder.schedule(this); Reminder.hello(this); } else toast("Izin notifikasi ditolak. Nyalakan lewat Setelan HP.", true);
+        if (ok) { toast("Notifikasi dinyalakan"); Reminder.schedule(this); if (!Reminder.masuk(this)) Reminder.hello(this); } else toast("Izin notifikasi ditolak. Nyalakan lewat Setelan HP.", true);
         if (cur != null) cur.refresh();
     }
 }

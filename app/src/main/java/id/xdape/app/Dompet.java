@@ -278,7 +278,7 @@ final class Dompet extends Screen.Page {
             } catch (JSONException y) { return; }
             a.close(s);
             if (x <= 0) Store.changed();
-            else if (fromMain[0]) Store.move(null, moveTx(null, MAIN, id, x, Fmt.today()));
+            else if (fromMain[0]) { Store.move(null, moveTx(null, MAIN, id, x, Fmt.today())); Reminder.pindah(a, Reminder.uang(x), name(MAIN), name); }
             else Store.add(new Tx(UUID.randomUUID().toString(), true, (o == null ? "Saldo awal " : "Tambah saldo ") + name, "💵 Pendapatan Lainnya", "💵", x, Fmt.today(), Fmt.nowTime(), 0, "", id, ""), null);
             a.toast(o == null ? "Dompet ditambahkan. Bisa dipilih saat mencatat transaksi" : "Dompet disimpan");
         }), 0);
@@ -320,6 +320,7 @@ final class Dompet extends Screen.Page {
             a.close(s);
             Store.move(m, moveTx(m, v[0], v[1], n, v[2]));
             a.toast(Fmt.rp(n) + " dipindah ke " + name(v[1]));
+            Reminder.pindah(a, Reminder.uang(n), name(v[0]), name(v[1]));
         }), 0);
         s.footer(f);
         a.open(s);
@@ -442,6 +443,7 @@ final class Dompet extends Screen.Page {
             a.close(s);
             Store.rewallet(sel, v[0], v[1]);
             a.toast(Fmt.num(n) + " transaksi dipindah ke " + name(v[1]));
+            Reminder.pindah(a, Fmt.num(n) + " transaksi", name(v[0]), name(v[1]));
         }
     }
 
