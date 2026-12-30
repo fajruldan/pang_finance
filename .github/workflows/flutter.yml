@@ -82,17 +82,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: android, path: x-dape-flutter.apk }
 
-  rilis:
+  # dipisah supaya antrean komputer Mac di GitHub tidak menahan rilis Android
+  rilis-android:
     if: github.ref == 'refs/heads/main'
-    needs: [uji, ios, android]
+    needs: [uji, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: hasil }
+        with: { name: android, path: hasil }
       - name: Taruh di Releases
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          gh release view flutter >/dev/null 2>&1 || gh release create flutter --prerelease --title "x-dape Flutter (percobaan)" --notes "Versi percobaan untuk iPhone dan Android. x-dape-iphone.ipa belum ditandatangani Apple, jadi belum bisa langsung dipasang. Aplikasi Android utama tetap ada di rilis apk."
-          gh release upload flutter hasil/iphone/x-dape-iphone.ipa hasil/android/x-dape-flutter.apk --clobber
+        run: gh release upload flutter hasil/x-dape-flutter.apk --clobber
+
+  rilis-ios:
+    if: github.ref == 'refs/heads/main'
+    needs: [uji, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: iphone, path: hasil }
+      - name: Taruh di Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload flutter hasil/x-dape-iphone.ipa --clobber
