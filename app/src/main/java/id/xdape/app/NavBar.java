@@ -61,7 +61,7 @@ final class NavBar extends LinearLayout {
                 ImageView q = new ImageView(c);
                 q.setImageDrawable(new Icon("plus", Ui.INK, Ui.dp(21), 3.2f));
                 Ui.add(b, q, 21, 21, 0, 0, 0, 5, 0);
-                b.addView(Ui.text(c, "Catat", 17 / Ui.scale, Ui.INK, 8));
+                b.addView(Ui.text(c, L.t("Catat"), 17 / Ui.scale, Ui.INK, 8));
                 add = b;
                 l.addView(b, new LayoutParams(Ui.dp(104), Ui.dp(52)));
                 addView(l, new LayoutParams(Ui.dp(112), Ui.M));
@@ -76,17 +76,17 @@ final class NavBar extends LinearLayout {
                 if (style == Tema.MELAYANG) { q.setElevation(Ui.dp(10)); LayoutParams lp = new LayoutParams(Ui.dp(68), Ui.M); lp.leftMargin = Ui.dp(10); addView(l, lp); l.setClipChildren(false); }
                 else addView(l, new LayoutParams(0, Ui.M, 1));
             }
-            add.setContentDescription("Catat transaksi");
+            add.setContentDescription(L.t("Catat transaksi"));
             Ui.press(add, () -> tap.on(ADD));
             return;
         }
         ic[i] = new ImageView(c);
         ic[i].setImageDrawable(new Icon(ICON[i], Ui.sub, Ui.dp(25), 2.2f));
         ic[i].setScaleType(ImageView.ScaleType.CENTER);
-        tx[i] = Ui.center(Ui.fit(c, NAME[i], 13 / Ui.scale, Ui.sub, 7));     // tidak ikut diperbesar: lebar menu tetap
+        tx[i] = Ui.center(Ui.fit(c, L.t(NAME[i]), 13 / Ui.scale, Ui.sub, 7));     // tidak ikut diperbesar: lebar menu tetap
         l.addView(ic[i], new LayoutParams(Ui.dp(26), Ui.dp(25)));
         Ui.add(l, tx[i], Ui.W, Ui.W, 0, 0, 3, 0, 0);
-        l.setContentDescription(NAME[i]);
+        l.setContentDescription(L.t(NAME[i]));
         Ui.press(l, () -> tap.on(i));
         addView(l, new LayoutParams(0, Ui.M, 1));
     }

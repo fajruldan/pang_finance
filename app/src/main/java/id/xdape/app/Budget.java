@@ -21,17 +21,17 @@ final class Budget extends Screen.Page {
     }
 
     @Override void fill() {
-        body.addView(header("Budget", null));
+        body.addView(header(L.t("Budget"), null));
         final long[] sp = Store.budgetSpent();
         final boolean hide = Store.flag("hide");
         final String t = Fmt.today();
-        if (sp.length == 0) body.addView(Ui.empty(a, "m-budget", "Belum ada budget", "Tentukan batas belanja per kategori supaya pengeluaran terkendali."));
+        if (sp.length == 0) body.addView(Ui.empty(a, "m-budget", L.t("Belum ada budget"), L.t("Tentukan batas belanja per kategori supaya pengeluaran terkendali.")));
         else {
             long lim = 0, used = 0;
             for (int i = 0; i < sp.length; i++) { lim += Store.budgets.optJSONObject(i).optLong("limit"); used += sp[i]; }
             long left = lim - used;
-            String x = left < 0 ? "Lewat " : "Sisa ", y = hide ? "Rp ••••" : Fmt.rp(Math.abs(left));
-            android.text.SpannableString s = new android.text.SpannableString(x + y + " sampai " + Fmt.daysIn(Fmt.year(t), Fmt.month(t)) + " " + Fmt.BULAN[Fmt.month(t)]);
+            String x = left < 0 ? L.t("Lewat ") : L.t("Sisa "), y = hide ? "Rp ••••" : Fmt.rp(Math.abs(left));
+            android.text.SpannableString s = new android.text.SpannableString(x + y + L.t(" sampai ") + Fmt.daysIn(Fmt.year(t), Fmt.month(t)) + " " + Fmt.BULAN[Fmt.month(t)]);
             s.setSpan(new android.text.style.TypefaceSpan(Ui.font(9)), x.length(), x.length() + y.length(), 33);
             s.setSpan(new android.text.style.ForegroundColorSpan(left < 0 ? Ui.red : Ui.text), x.length(), x.length() + y.length(), 33);
             Ui.add(body, Ui.lines(Ui.text(a, s, 16, Ui.sub, 5)), 6);
@@ -42,7 +42,7 @@ final class Budget extends Screen.Page {
             Ui.add(r, tank(i, sp[i], hide), 0, 184, 1, i % 2 == 0 ? 0 : 12, 0, 0, 0);
         }
         if (sp.length % 2 == 1) Ui.add(r, new android.view.View(a), 0, 184, 1, 12, 0, 0, 0);
-        Ui.add(body, Ui.btn(a, "+  Tambah budget", true, () -> edit(-1)), 18);
+        Ui.add(body, Ui.btn(a, L.t("+  Tambah budget"), true, () -> edit(-1)), 18);
     }
     /** Tangki satu kategori: tinggi airnya adalah sisa budget. */
     private android.view.View tank(final int i, long spent, boolean hide) {
@@ -63,40 +63,40 @@ final class Budget extends Screen.Page {
         Ui.grow(h, Ui.fit(a, Cats.brief(b.optString("name")), 16, Ui.text, 7), 0);
         c.addView(h);
         Ui.add(c, Ui.fit(a, hide ? "Rp ••••" : (left < 0 ? "-" : "") + Fmt.rp(Math.abs(left)), 21, left < 0 ? Ui.red : Ui.text, 9), 8);
-        Ui.add(c, Ui.fit(a, hide ? Math.round(part * 100) + "% tersisa" : (left < 0 ? "lewat dari " : "sisa dari ") + Fmt.rp(lim), 14, Ui.text, 5), 1);
+        Ui.add(c, Ui.fit(a, hide ? Math.round(part * 100) + L.t("% tersisa") : (left < 0 ? L.t("lewat dari ") : L.t("sisa dari ")) + Fmt.rp(lim), 14, Ui.text, 5), 1);
         f.addView(c, Ui.fl(Ui.M, Ui.W, 0));
-        f.setContentDescription("Budget " + b.optString("name"));
+        f.setContentDescription(L.t("Budget ") + Cats.say(b.optString("name")));
         Ui.press(f, () -> edit(i));
         return f;
     }
 
     private void edit(final int i) {
         final JSONObject b = i < 0 ? null : Store.budgets.optJSONObject(i);
-        final Sheet s = new Sheet(a, b == null ? "Budget baru" : b.optString("icon") + "  " + b.optString("name"), false);
+        final Sheet s = new Sheet(a, b == null ? L.t("Budget baru") : b.optString("icon") + "  " + Cats.say(b.optString("name")), false);
         final String[] cat = {""};
         if (b == null) {
             final android.widget.TextView[] t = new android.widget.TextView[1];
-            t[0] = Form.picker(s.body, "Kategori", "tag", "Pilih kategori", () -> CatPick.open(a, false, "", v -> { cat[0] = v; t[0].setText(v); }));
+            t[0] = Form.picker(s.body, L.t("Kategori"), "tag", L.t("Pilih kategori"), () -> CatPick.open(a, false, "", v -> { cat[0] = v; t[0].setText(Cats.full(v)); }));
         }
-        final EditText e = Form.money(s.body, "Batas per bulan (Rp)", b == null ? 0 : b.optLong("limit"));
+        final EditText e = Form.money(s.body, L.t("Batas per bulan (Rp)"), b == null ? 0 : b.optLong("limit"));
         LinearLayout r = Ui.row(a);
-        if (b != null) Ui.grow(r, Ui.danger(a, "Hapus", () -> Sheet.confirm(a, "Hapus budget?", b.optString("name") + " tidak dipantau lagi. Transaksinya tetap ada.", "Hapus", true, 0, () -> {
-            a.close(s); Store.budgets = without(Store.budgets, b); Store.changed(); a.toast("Budget dihapus"); })), 0);
-        Ui.grow(r, Ui.btn(a, "Simpan", true, () -> {
+        if (b != null) Ui.grow(r, Ui.danger(a, L.t("Hapus"), () -> Sheet.confirm(a, L.t("Hapus budget?"), Cats.say(b.optString("name")) + L.t(" tidak dipantau lagi. Transaksinya tetap ada."), L.t("Hapus"), true, 0, () -> {
+            a.close(s); Store.budgets = without(Store.budgets, b); Store.changed(); a.toast(L.t("Budget dihapus")); })), 0);
+        Ui.grow(r, Ui.btn(a, L.t("Simpan"), true, () -> {
             long n = Fmt.digits(e.getText());
-            if (b == null && cat[0].length() == 0) { a.toast("Pilih kategori dulu", true); return; }
-            if (n <= 0) { a.toast("Isi batas budget", true); return; }
+            if (b == null && cat[0].length() == 0) { a.toast(L.t("Pilih kategori dulu"), true); return; }
+            if (n <= 0) { a.toast(L.t("Isi batas budget"), true); return; }
             try {
                 if (b != null) b.put("limit", n);
                 else {
                     String name = Cats.name(cat[0]);
-                    for (int k = 0; k < Store.budgets.length(); k++) if (Store.budgets.optJSONObject(k).optString("name").equals(name)) { a.toast("Budget " + name + " sudah ada", true); return; }
+                    for (int k = 0; k < Store.budgets.length(); k++) if (Store.budgets.optJSONObject(k).optString("name").equals(name)) { a.toast(L.t("Budget ") + Cats.say(name) + L.t(" sudah ada"), true); return; }
                     Store.budgets.put(new JSONObject().put("name", name).put("icon", Cats.icon(cat[0])).put("limit", n).put("color", COL[Store.budgets.length() % COL.length]));
                 }
             } catch (JSONException x) { return; }
             a.close(s);
             Store.changed();
-            a.toast("Budget disimpan");
+            a.toast(L.t("Budget disimpan"));
         }), b == null ? 0 : 10);
         s.footer(r);
         a.open(s);

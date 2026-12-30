@@ -59,8 +59,8 @@ final class Hero {
         View dot = new View(a);
         dot.setBackground(Ui.box(w[1] < 0 ? Ui.red : Ui.link, 6));
         Ui.add(r, dot, 12, 12, 0, 0, 0, 10, 0);
-        String s = Store.flag("hide") ? "Budget " + n + (w[1] < 0 ? " lewat batas" : " menipis") : w[1] < 0 ? "Budget " + n + " lewat " + Fmt.rp(-w[1]) : "Budget " + n + " tinggal " + Fmt.rp(w[1]);
-        Ui.grow(r, Ui.fit(a, s + (more > 0 ? ", " + more + " lainnya" : ""), 15, Ui.text, 7), 0);
+        String s = Store.flag("hide") ? L.c("Hero", "Budget ") + n + (w[1] < 0 ? L.c("Hero", " lewat batas") : L.c("Hero", " menipis")) : w[1] < 0 ? L.c("Hero", "Budget ") + n + L.t(" lewat ") + Fmt.rp(-w[1]) : L.c("Hero", "Budget ") + n + L.t(" tinggal ") + Fmt.rp(w[1]);
+        Ui.grow(r, Ui.fit(a, s + (more > 0 ? ", " + more + L.t(" lainnya") : ""), 15, Ui.text, 7), 0);
         Ui.add(r, Ui.icon(a, "chevron-right", Ui.text, 18), 18, 18, 0, 8, 0, 0, 0);
         Ui.press(r, () -> a.openSub(new Budget(a)));
         Ui.add(p, r, 12);
@@ -87,10 +87,10 @@ final class Hero {
         Ui.pad(c, 20, 16, 20, 22);
         c.addView(greet);
         alert(c);
-        Ui.add(c, Ui.center(Ui.text(a, period == 2 ? "Saldo akhir bulan lalu" : "Total saldo", 16, Ui.sub, 7)), 14);
+        Ui.add(c, Ui.center(Ui.text(a, period == 2 ? L.t("Saldo akhir bulan lalu") : L.t("Total saldo"), 16, Ui.sub, 7)), 14);
         TextView amount = Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 42, !hide && bal < 0 ? Ui.red : Ui.text, 9));
         amount.setLetterSpacing(-.02f);
-        if (hide) amount.setContentDescription("Saldo disembunyikan");
+        if (hide) amount.setContentDescription(L.t("Saldo disembunyikan"));
         Ui.add(c, amount, 1);
 
         LinearLayout w = Ui.row(a);
@@ -102,12 +102,12 @@ final class Hero {
         ImageView dn = new ImageView(a);
         dn.setImageDrawable(new Icon("chevron-down", 0xffffffff, Ui.dp(17), 2.6f));
         Ui.add(w, dn, 17, 17, 0, 4, 0, 0, 0);
-        w.setContentDescription("Periode: " + PERIOD[period]);
-        Ui.press(w, () -> Sheet.choose(a, "Periode masuk dan keluar", PERIOD, period, k -> { period = k; changed.run(); }));
+        w.setContentDescription(L.t("Periode: ") + L.t(PERIOD[period]));
+        Ui.press(w, () -> Sheet.choose(a, L.t("Periode masuk dan keluar"), L.all(PERIOD), period, k -> { period = k; changed.run(); }));
         Ui.add(c, w, Ui.M, Ui.W, 0, 0, 43, 0, 0);
         LinearLayout two = Ui.row(a);
-        Ui.grow(two, stat("Masuk", v[0], Ui.green, hide), 0);
-        Ui.grow(two, stat("Keluar", v[1], Ui.red, hide), 10);
+        Ui.grow(two, stat(L.t("Masuk"), v[0], Ui.green, hide), 0);
+        Ui.grow(two, stat(L.t("Keluar"), v[1], Ui.red, hide), 10);
         Ui.add(c, two, 2);
         f.addView(c, Ui.fl(Ui.M, Ui.W, 0));
         // permukaan air tepat di bawah angka saldo, setinggi apa pun isi di atasnya
@@ -116,10 +116,11 @@ final class Hero {
     }
     /** Kalimat di permukaan air: berapa bagian uang masuk yang masih tersisa. */
     static String sisa(long[] v, boolean hide) {
-        String k = KAPAN[period];
-        if (v[0] <= 0) return v[1] > 0 ? "Belum ada uang masuk" + k : "Belum ada catatan" + k;
-        if (v[1] > v[0]) return "Uang keluar" + k + " melebihi uang masuk";
-        return (period == 3 ? "Seluruh uang masuk" : "Uang masuk" + k) + " masih tersisa " + (hide ? "••" : Math.round((v[0] - v[1]) * 100.0 / v[0])) + "%";
+        String k = L.t(KAPAN[period]);
+        if (v[0] <= 0) return v[1] > 0 ? L.t("Belum ada uang masuk") + k : L.t("Belum ada catatan") + k;
+        if (v[1] > v[0]) return L.c("Hero", "Uang keluar") + k + L.t(" melebihi uang masuk");
+        if (L.en) return (hide ? "••" : Math.round((v[0] - v[1]) * 100.0 / v[0])) + "% of " + (period == 3 ? "all " : "") + "income" + k + " is left";
+        return (period == 3 ? "Seluruh uang masuk" : L.t("Uang masuk") + k) + " masih tersisa " + (hide ? "••" : Math.round((v[0] - v[1]) * 100.0 / v[0])) + "%";
     }
     private LinearLayout stat(String label, long v, int color, boolean hide) {
         LinearLayout l = Ui.col(a);

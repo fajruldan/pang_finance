@@ -43,7 +43,7 @@ class Sheet extends FrameLayout {
         head = Ui.row(a);
         Ui.pad(head, 20, full ? 10 : 18, 10, 6);
         name = Ui.grow(head, Ui.text(a, title, 23, Ui.text, 8), 0);
-        shut = Ui.iconBtn(a, "x", Ui.sub, "Tutup", () -> a.close(this));
+        shut = Ui.iconBtn(a, "x", Ui.sub, L.t("Tutup"), () -> a.close(this));
         shut.setImageDrawable(new Icon("x", Ui.red, Ui.dp(27), 4f));          // X merah tebal tanpa kotak
         Ui.add(head, shut, 48, 48, 0, 8, 0, 0, 0);
         panel.addView(head);
@@ -119,7 +119,7 @@ class Sheet extends FrameLayout {
         final Sheet s = new Sheet(a, title, false);
         s.body.addView(Ui.lines(Ui.text(a, msg, 16, Ui.sub, 5)));
         LinearLayout r = Ui.row(a);
-        Ui.grow(r, Ui.btn(a, "Batal", false, a::back), 0);
+        Ui.grow(r, Ui.btn(a, L.t("Batal"), false, a::back), 0);
         final Runnable go = () -> { if (!s.closing) { a.close(s); yes.run(); } };
         final TextView b = danger ? Ui.danger(a, ok, go) : Ui.btn(a, ok, true, go);
         Ui.grow(r, b, 10);

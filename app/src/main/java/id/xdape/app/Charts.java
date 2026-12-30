@@ -68,7 +68,7 @@ final class Charts {
             p.setTextAlign(Paint.Align.LEFT);
             long a = 0, b = 0;
             if (sel >= 0) { a = in[sel]; b = out[sel]; } else for (int i = 0; i < n; i++) { a += in[i]; b += out[i]; }
-            String s = "Masuk ", u = "Keluar ", va = Fmt.shortRp(a);
+            String s = L.t("Masuk "), u = L.t("Keluar "), va = Fmt.shortRp(a);
             float y = Ui.dp(12), d = Ui.dp(4);
             p.setColor(Ui.green); c.drawCircle(d, y - d, d, p);
             p.setColor(Ui.text); c.drawText(s, d * 3, y, p);
@@ -96,7 +96,7 @@ final class Charts {
         Days(Context c, long[] v, String[] lab, int now, String mark, boolean anim) {
             super(c);
             this.v = v; this.lab = lab; this.now = now; this.mark = mark;
-            setContentDescription("Grafik pengeluaran");
+            setContentDescription(L.t("Grafik pengeluaran"));
             if (anim) run(this, f -> t = f, 600);
         }
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -138,7 +138,7 @@ final class Charts {
                 free = x + m + Ui.dp(4);
             }
             if (sel < 0) return;
-            String s = (lab[sel].length() > 0 && n <= 12 ? lab[sel] : "Tgl " + (sel + 1)) + ": " + (Store.flag("hide") ? "Rp ••••" : Fmt.rp(v[sel]));
+            String s = (lab[sel].length() > 0 && n <= 12 ? lab[sel] : L.t("Tgl ") + (sel + 1)) + ": " + (Store.flag("hide") ? "Rp ••••" : Fmt.rp(v[sel]));
             p.setTypeface(Ui.font(7));
             p.setTextSize(Ui.dp(14));
             p.setColor(Ui.text);
@@ -161,7 +161,7 @@ final class Charts {
         /** lab = label sumbu bawah, full = judul kotak rincian. */
         void set(long[] in, long[] out, String[] lab, String[] full, boolean anim) {
             this.in = in; this.out = out; this.lab = lab; this.full = full; sel = -1;
-            setContentDescription("Grafik tren pengeluaran dan pemasukan");
+            setContentDescription(L.t("Grafik tren pengeluaran dan pemasukan"));
             if (anim) run(this, f -> t = f, 700); else { t = 1; invalidate(); }
         }
         private float left, right, top, base;
@@ -182,7 +182,7 @@ final class Charts {
             p.setTypeface(Ui.font(5));
             p.setTextSize(Ui.dp(12));
             // keterangan warna di tengah atas
-            String a = "Pengeluaran", b = "Pemasukan";
+            String a = L.t("Pengeluaran"), b = L.t("Pemasukan");
             float dot = Ui.dp(10), gap = Ui.dp(6), wa = p.measureText(a), wb = p.measureText(b), x = (getWidth() - wa - wb - 2 * (dot + gap) - Ui.dp(18)) / 2;
             p.setTextAlign(Paint.Align.LEFT);
             for (int k = 0; k < 2; k++) {
@@ -249,7 +249,7 @@ final class Charts {
         }
         /** Kotak rincian untuk hari yang disentuh. */
         private void tip(Canvas c, float at) {
-            String o = "Keluar " + Fmt.rp(out[sel]), i = "Masuk " + Fmt.rp(in[sel]);
+            String o = L.t("Keluar ") + Fmt.rp(out[sel]), i = L.t("Masuk ") + Fmt.rp(in[sel]);
             p.setTypeface(Ui.font(7));
             p.setTextSize(Ui.dp(12.5f));
             float w = Math.max(p.measureText(full[sel]), Math.max(p.measureText(o), p.measureText(i))) + Ui.dp(24), x = at + Ui.dp(10);

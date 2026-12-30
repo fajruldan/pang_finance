@@ -53,7 +53,7 @@ final class Api {
             text = read(status >= 400 ? c.getErrorStream() : c.getInputStream());
             keepCookie(c.getHeaderFields());
         } catch (IOException e) {
-            throw new Err("network-error", "Tidak ada koneksi internet", 0);
+            throw new Err("network-error", L.t("Tidak ada koneksi internet"), 0);
         } finally {
             if (c != null) c.disconnect();
         }
@@ -61,7 +61,7 @@ final class Api {
         try { d = new JSONObject(text); } catch (JSONException e) { d = null; }
         if (status < 200 || status >= 300 || d == null) {
             throw new Err(d == null ? "server-error" : d.optString("code", "server-error"),
-                    d == null ? "Server bermasalah (" + status + ")" : d.optString("message", "Terjadi kesalahan"), status);
+                    d == null ? L.t("Server bermasalah (") + status + ")" : d.optString("message", L.t("Terjadi kesalahan")), status);
         }
         return d;
     }

@@ -21,6 +21,7 @@ public class App extends Application {
     @Override public void onCreate() {
         super.onCreate();
         me = this;
+        L.load();
     }
     /** true selama aplikasi ada di layar; saat itu notifikasi tidak dikirim. */
     static boolean open;

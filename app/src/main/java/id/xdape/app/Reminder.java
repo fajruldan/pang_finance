@@ -71,6 +71,7 @@ public class Reminder extends JobService {
 
     /** Ambil data terbaru (paling lama selama `wait` milidetik), lalu kirim yang perlu diberitahukan. */
     static void run(final Context c, final int wait, final Runnable done) {
+        L.load();
         if (App.open || Store.uid.length() == 0 && !Store.restoreUser() || !on(c)) { done.run(); return; }
         final boolean[] once = {false};
         final Runnable end = () -> {
@@ -100,7 +101,7 @@ public class Reminder extends JobService {
         if (hour < 7 || hour >= 22) return l;
         boolean hide = Store.flag("hide");
         if (!Store.made.isEmpty()) {
-            l.add(new String[]{"300", Store.made.size() == 1 ? "Transaksi rutin dicatat" : Store.made.size() + " transaksi rutin dicatat", String.join(", ", Store.made)});
+            l.add(new String[]{"300", Store.made.size() == 1 ? L.t("Transaksi rutin dicatat") : L.n(Store.made.size(), " transaksi rutin dicatat"), String.join(", ", Store.made)});
             Store.made.clear();
         }
 
@@ -115,12 +116,12 @@ public class Reminder extends JobService {
             long[] b = low.get(0);
             JSONObject o = Store.budgets.optJSONObject((int) b[0]);
             String n = Cats.brief(o.optString("name")), lim = Fmt.rp(o.optLong("limit"));
-            l.add(new String[]{"200", b[1] < 0 ? "Budget " + n + " lewat batas" : "Budget " + n + " menipis",
-                    hide ? (b[1] < 0 ? "Pengeluaran bulan ini sudah melebihi batas." : "Tersisa " + b[2] + "% untuk bulan ini.") : b[1] < 0 ? "Lewat " + Fmt.rp(-b[1]) + " dari batas " + lim + "." : "Tinggal " + Fmt.rp(b[1]) + " dari " + lim + "."});
+            l.add(new String[]{"200", b[1] < 0 ? L.t("Budget ") + n + L.t(" lewat batas") : L.t("Budget ") + n + L.t(" menipis"),
+                    hide ? (b[1] < 0 ? L.t("Pengeluaran bulan ini sudah melebihi batas.") : L.t("Tersisa ") + b[2] + L.t("% untuk bulan ini.")) : b[1] < 0 ? L.t("Lewat ") + Fmt.rp(-b[1]) + L.t(" dari batas ") + lim + "." : L.t("Tinggal ") + Fmt.rp(b[1]) + L.c("Reminder", " dari ") + lim + "."});
         } else if (low.size() > 1) {
             StringBuilder s = new StringBuilder();
-            for (long[] b : low) s.append(s.length() > 0 ? ", " : "").append(Cats.brief(Store.budgets.optJSONObject((int) b[0]).optString("name"))).append(b[1] < 0 ? " (lewat)" : "");
-            l.add(new String[]{"200", low.size() + " budget menipis", s.toString()});
+            for (long[] b : low) s.append(s.length() > 0 ? ", " : "").append(Cats.brief(Store.budgets.optJSONObject((int) b[0]).optString("name"))).append(b[1] < 0 ? L.c("Reminder", " (lewat)") : "");
+            l.add(new String[]{"200", L.n(low.size(), " budget menipis"), s.toString()});
         }
 
         for (int i = 0; i < Store.goals.length(); i++) {
@@ -129,26 +130,26 @@ public class Reminder extends JobService {
             if (!Fmt.valid(d)) continue;
             long n = Fmt.epoch(d) - Fmt.epoch(t), cur = g.optLong("current"), tar = g.optLong("target");
             if (n != 30 && n != 7 && n != 3 && n != 1 && n != 0 && n != -1 || sent("" + name.hashCode(), t)) continue;
-            l.add(new String[]{"" + (100 + i), g.optString("icon") + " " + name + (n > 0 ? ": " + n + " hari lagi" : n == 0 ? ": tenggat hari ini" : ": tenggat sudah lewat"),
-                    cur >= tar ? "Target sudah tercapai." : "Terkumpul " + (tar > 0 ? cur * 100 / tar : 0) + "%" + (hide ? "." : ", kurang " + Fmt.rp(tar - cur) + ".")});
+            l.add(new String[]{"" + (100 + i), g.optString("icon") + " " + name + (n > 0 ? ": " + L.n(n, " hari lagi") : n == 0 ? L.t(": tenggat hari ini") : L.t(": tenggat sudah lewat")),
+                    cur >= tar ? L.t("Target sudah tercapai.") : L.t("Terkumpul ") + (tar > 0 ? cur * 100 / tar : 0) + "%" + (hide ? "." : L.t(", kurang ") + Fmt.rp(tar - cur) + ".")});
         }
 
         if (hour >= MALAM - 1 && !Store.flag("tanpa_malam")) {
             boolean any = false;
             for (Tx x : Store.txs) if (x.date.equals(t)) { any = true; break; }
-            if (!any && !sent("malam", t)) l.add(new String[]{"400", "Belum ada catatan hari ini", "Catat uang masuk dan keluar hari ini sebelum lupa."});
+            if (!any && !sent("malam", t)) l.add(new String[]{"400", L.t("Belum ada catatan hari ini"), L.t("Catat uang masuk dan keluar hari ini sebelum lupa.")});
         }
         return l;
     }
 
     // ── login dan logout: langsung dikirim, juga saat aplikasi terbuka ──
     private static String login = "";                 // menunggu izin notifikasi pada login pertama
-    static String kapan() { return Fmt.lengkap(Fmt.today()) + " jam " + Fmt.nowTime().replace(':', '.'); }
-    static void login() { login = Store.user + " masuk pada " + kapan() + "."; }
+    static String kapan() { return Fmt.lengkap(Fmt.today()) + (L.en ? " at " + Fmt.nowTime() : " " + L.jam(Fmt.nowTime())); }
+    static void login() { login = Store.user + L.t(" masuk pada ") + kapan() + "."; }
     /** Kirim kabar login yang tertunda. false = tidak ada. */
     static boolean masuk(Context c) {
         if (login.length() == 0 || !on(c)) return false;
-        show(c, 500, "Login berhasil", login);
+        show(c, 500, L.t("Login berhasil"), login);
         login = "";
         return true;
     }
@@ -157,22 +158,22 @@ public class Reminder extends JobService {
         login = "";
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) nm.cancelAll();
-        if (on(c)) show(c, 501, why == null ? "Logout berhasil" : "Anda dikeluarkan otomatis", Store.user + " keluar pada " + kapan() + "." + (why == null ? "" : " " + why + (why.endsWith(".") ? "" : ".")));
+        if (on(c)) show(c, 501, why == null ? L.t("Logout berhasil") : L.t("Anda dikeluarkan otomatis"), Store.user + L.t(" keluar pada ") + kapan() + "." + (why == null ? "" : " " + why + (why.endsWith(".") ? "" : ".")));
     }
 
     private static int nomor;
     /** Uang atau transaksi berpindah dompet. Tiap pemindahan punya notifikasinya sendiri. */
     static void pindah(Context c, String what, String from, String to) {
-        if (on(c)) show(c, 600 + nomor++ % 20, "Pindah dompet berhasil", what + " dari " + from + " ke " + to + " pada " + kapan() + ".");
+        if (on(c)) show(c, 600 + nomor++ % 20, L.t("Pindah dompet berhasil"), what + L.t(L.en ? " from " : " dari ") + from + L.t(" ke ") + to + L.t(" pada ") + kapan() + ".");
     }
     /** Transaksi baru dicatat. Hanya yang terakhir yang tampil, supaya mencatat banyak sekaligus tidak memenuhi layar. */
     static void catat(Context c, Tx t) {
-        if (on(c)) show(c, 900, t.income ? "Pemasukan berhasil dicatat" : "Pengeluaran berhasil dicatat", t.title() + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount)) + ", dicatat pada " + kapan() + ".");
+        if (on(c)) show(c, 900, t.income ? L.t("Pemasukan berhasil dicatat") : L.t("Pengeluaran berhasil dicatat"), L.title(t.title()) + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount)) + L.t(", dicatat pada ") + kapan() + ".");
     }
     /** Nota selesai dibaca; berguna juga kalau aplikasi ditinggal selama menunggu. */
     static void scan(Context c, Tx t) {
-        String n = t.title().length() > 0 ? t.title() : "Nota";
-        if (on(c)) show(c, 700, "Scan nota berhasil", n + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount) + ",") + " terbaca pada " + kapan() + ". Periksa isinya, lalu tekan Simpan.");
+        String n = t.title().length() > 0 ? t.title() : L.t("Nota");
+        if (on(c)) show(c, 700, L.t("Scan nota berhasil"), n + (Store.flag("hide") ? "" : ", " + Fmt.rp(t.amount) + ",") + L.t(" terbaca pada ") + kapan() + L.t(". Periksa isinya, lalu tekan Simpan."));
     }
     /** Laporan PDF atau Excel selesai dibuat. Diketuk = membuka berkasnya. */
     static void laporan(Context c, String name, String label, int count, boolean saved) {
@@ -181,14 +182,14 @@ public class Reminder extends JobService {
         Intent v = new Intent(Intent.ACTION_VIEW).setDataAndType(FileProv.uri(name), FileProv.mime(name));
         v.setClipData(ClipData.newRawUri("", FileProv.uri(name)));
         v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        Intent i = Intent.createChooser(v, "Buka laporan").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        show(c, id, "Laporan " + (name.endsWith(".pdf") ? "PDF" : "Excel") + " berhasil dibuat",
-                label + ", " + Fmt.num(count) + " transaksi, dibuat pada " + kapan() + "." + (saved ? " Tersimpan di folder Download." : "") + " Ketuk untuk membuka.",
+        Intent i = Intent.createChooser(v, L.t("Buka laporan")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        show(c, id, L.t("Laporan ") + (name.endsWith(".pdf") ? "PDF" : "Excel") + L.t(" berhasil dibuat"),
+                label + ", " + L.n(count, " transaksi, dibuat pada ") + kapan() + "." + (saved ? L.t(" Tersimpan di folder Download.") : "") + L.t(" Ketuk untuk membuka."),
                 PendingIntent.getActivity(c, id, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
-    static String uang(long n) { return Store.flag("hide") ? "Uang" : Fmt.rp(n); }
+    static String uang(long n) { return Store.flag("hide") ? L.t("Uang") : Fmt.rp(n); }
 
-    static void hello(Context c) { show(c, 1, "Notifikasi x-dape sudah hidup", "Anda diberi tahu soal budget, tabungan, dan catatan harian walau aplikasi tidak dibuka."); }
+    static void hello(Context c) { show(c, 1, L.t("Notifikasi x-dape sudah hidup"), L.t("Anda diberi tahu soal budget, tabungan, dan catatan harian walau aplikasi tidak dibuka.")); }
 
     static String last = "";                            // yang terakhir dikirim
     private static void show(Context c, int id, String title, String text) {
@@ -198,7 +199,7 @@ public class Reminder extends JobService {
         last = title + "|" + text;
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         if (nm == null) return;
-        nm.createNotificationChannel(new NotificationChannel("tabungan", "Pengingat x-dape", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel("tabungan", L.t("Pengingat x-dape"), NotificationManager.IMPORTANCE_DEFAULT));
         Tema.load();
         Notification.Builder b = new Notification.Builder(c, "tabungan").setSmallIcon(R.drawable.ic_note).setLargeIcon(Icon.createWithResource(c, R.drawable.ic_uang)).setContentTitle(title).setContentText(text).setAutoCancel(true)
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setColor(Tema.WARNA[Tema.warna][0])

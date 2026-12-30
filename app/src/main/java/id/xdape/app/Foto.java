@@ -90,9 +90,9 @@ final class Foto {
                         });
                     }
                 }
-            } catch (JSONException e) { err = "Foto gagal dikirim"; }
-            catch (Api.Err e) { err = e.offline() ? "Foto tersimpan di HP, dikirim saat online" : e.getMessage(); }
-            catch (IllegalArgumentException e) { err = "Foto dari database tidak terbaca"; }
+            } catch (JSONException e) { err = L.t("Foto gagal dikirim"); }
+            catch (Api.Err e) { err = e.offline() ? L.t("Foto tersimpan di HP, dikirim saat online") : e.getMessage(); }
+            catch (IllegalArgumentException e) { err = L.t("Foto dari database tidak terbaca"); }
             final String er = err;
             if (done != null) App.main.post(() -> { if (g == Store.gen()) done.on(er); });
         });
@@ -100,7 +100,7 @@ final class Foto {
 
     /** Keadaan foto untuk kartu profil: "" kalau tidak ada yang perlu dikatakan. */
     static String state() {
-        if (Store.flag("foto_kirim")) return "Foto belum tersimpan di database, dicoba lagi otomatis";
+        if (Store.flag("foto_kirim")) return L.t("Foto belum tersimpan di database, dicoba lagi otomatis");
         return "";
     }
 
@@ -108,7 +108,7 @@ final class Foto {
     static final class Avatar extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final RectF r = new RectF();
-        Avatar(Context c) { super(c); setContentDescription("Foto profil"); }
+        Avatar(Context c) { super(c); setContentDescription(L.t("Foto profil")); }
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
             r.set(0, 0, w, h);
@@ -134,15 +134,15 @@ final class Foto {
     }
 
     static void menu(final MainActivity a) {
-        final Sheet s = new Sheet(a, "Foto profil", false);
+        final Sheet s = new Sheet(a, L.t("Foto profil"), false);
         LinearLayout c = Ui.col(a);
         c.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
         Ui.add(c, new Avatar(a), 120, 120, 0, 0, 6, 0, 10);
         s.body.addView(c);
-        if (get() != null) Ui.add(s.body, Ui.danger(a, "Hapus foto", () -> { a.close(s); set(null); push(a, "Foto dihapus"); }), 10);
+        if (get() != null) Ui.add(s.body, Ui.danger(a, L.t("Hapus foto"), () -> { a.close(s); set(null); push(a, L.t("Foto dihapus")); }), 10);
         LinearLayout r = Ui.row(a);
-        Ui.grow(r, Ui.btn(a, "Pilih dari galeri", false, () -> { a.close(s); Scan.gallery(a, MainActivity.REQ_FOTO_GALERI); }), 0);
-        Ui.grow(r, Ui.btn(a, "Ambil foto", true, () -> { a.close(s); Scan.camera(a, MainActivity.REQ_FOTO_KAMERA); }), 10);
+        Ui.grow(r, Ui.btn(a, L.t("Pilih dari galeri"), false, () -> { a.close(s); Scan.gallery(a, MainActivity.REQ_FOTO_GALERI); }), 0);
+        Ui.grow(r, Ui.btn(a, L.t("Ambil foto"), true, () -> { a.close(s); Scan.camera(a, MainActivity.REQ_FOTO_KAMERA); }), 10);
         s.footer(r);
         a.open(s);
     }
@@ -156,12 +156,12 @@ final class Foto {
             final Bitmap pic = b;
             App.main.post(() -> {
                 if (Store.uid.length() == 0) return;
-                if (pic == null) { a.toast("Gambar tidak bisa dibuka", true); return; }
-                final Sheet s = new Sheet(a, "Atur foto", true);
+                if (pic == null) { a.toast(L.t("Gambar tidak bisa dibuka"), true); return; }
+                final Sheet s = new Sheet(a, L.t("Atur foto"), true);
                 final Crop c = new Crop(a, pic);
                 Ui.add(s.body, c, Ui.M, 340, 0, 0, 10, 0, 0);
-                Ui.add(s.body, Ui.center(Ui.text(a, "Geser untuk mengatur posisi, cubit untuk memperbesar", 15, Ui.muted, 5)), 16);
-                s.footer(Ui.btn(a, "Pakai foto ini", true, () -> { a.close(s); set(c.result(384)); push(a, "Foto profil disimpan"); }));
+                Ui.add(s.body, Ui.center(Ui.text(a, L.t("Geser untuk mengatur posisi, cubit untuk memperbesar"), 15, Ui.muted, 5)), 16);
+                s.footer(Ui.btn(a, L.t("Pakai foto ini"), true, () -> { a.close(s); set(c.result(384)); push(a, L.t("Foto profil disimpan")); }));
                 a.open(s);
             });
         });
@@ -175,7 +175,7 @@ final class Foto {
         private final Matrix m = new Matrix();
         private final Path hole = new Path();
         private final RectF r = new RectF();
-        Crop(Context c, Bitmap b) { super(c); this.b = b; setContentDescription("Atur posisi foto"); }
+        Crop(Context c, Bitmap b) { super(c); this.b = b; setContentDescription(L.t("Atur posisi foto")); }
 
         private float side() { return Math.min(getWidth(), getHeight()) * .86f; }
         private float scale() { return side() / Math.min(b.getWidth(), b.getHeight()) * zoom; }

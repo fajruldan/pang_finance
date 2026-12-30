@@ -55,7 +55,7 @@ final class Form {
     }
     /** Titik ribuan muncul sendiri saat mengetik. */
     static void thousands(final EditText e, final Change ch) {
-        e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789."));
+        e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789" + Fmt.SEP));
         e.setRawInputType(InputType.TYPE_CLASS_NUMBER);
         e.addTextChangedListener(new TextWatcher() {
             boolean busy;
@@ -66,13 +66,13 @@ final class Form {
                 busy = true;
                 int right = 0;                       // jumlah angka di kanan kursor, supaya kursor tidak melompat
                 int cur = Math.max(0, e.getSelectionEnd());
-                for (int i = cur; i < s.length(); i++) if (s.charAt(i) != '.') right++;
+                for (int i = cur; i < s.length(); i++) if (s.charAt(i) != Fmt.SEP) right++;
                 long n = Fmt.digits(s);
                 String f = n > 0 ? Fmt.num(n) : "";
                 if (!f.contentEquals(s)) {
                     s.replace(0, s.length(), f);
                     int pos = s.length();
-                    while (right > 0 && pos > 0) { pos--; if (s.charAt(pos) != '.') right--; }
+                    while (right > 0 && pos > 0) { pos--; if (s.charAt(pos) != Fmt.SEP) right--; }
                     e.setSelection(Math.min(pos, s.length()));
                 }
                 busy = false;
@@ -98,12 +98,12 @@ final class Form {
         FrameLayout f = new FrameLayout(c);
         f.addView(e, Ui.fl(Ui.M, Ui.W, 0));
         final ImageView eye = Ui.icon(c, "eye", Ui.muted, 21);
-        eye.setContentDescription("Lihat password");
+        eye.setContentDescription(L.t("Lihat password"));
         eye.setOnClickListener(v -> {
             boolean hidden = e.getTransformationMethod() != null;
             e.setTransformationMethod(hidden ? null : android.text.method.PasswordTransformationMethod.getInstance());
             eye.setImageDrawable(new Icon(hidden ? "eye-off" : "eye", hidden ? Ui.link : Ui.muted, Ui.dp(21)));
-            eye.setContentDescription(hidden ? "Sembunyikan password" : "Lihat password");
+            eye.setContentDescription(hidden ? L.t("Sembunyikan password") : L.t("Lihat password"));
             e.setSelection(e.length());
         });
         f.addView(eye, Ui.fl(52, 54, Gravity.END | Gravity.CENTER_VERTICAL));

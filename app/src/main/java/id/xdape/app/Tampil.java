@@ -34,7 +34,7 @@ final class Tampil extends Screen.Page {
         holder.removeAllViews();
         holder.setBackgroundColor(Ui.bg);
         holder.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(16) + low);
-        holder.addView(go = Ui.btn(a, "Pakai tampilan ini", true, this::use), Ui.fl(Ui.M, Ui.W, 0));
+        holder.addView(go = Ui.btn(a, L.t("Pakai tampilan ini"), true, this::use), Ui.fl(Ui.M, Ui.W, 0));
         if (frame != null) frame.setBackgroundColor(Ui.bg);
     }
     private void use() {
@@ -53,9 +53,9 @@ final class Tampil extends Screen.Page {
     }
 
     @Override void fill() {
-        body.addView(header("Tampilan", null));
+        body.addView(header(L.t("Tampilan"), null));
         Ui.add(body, sample(), Ui.M, 308, 0, 0, 12, 0, 0);
-        Ui.add(body, seg(new String[]{"Warna", "Ikon", "Menu bawah"}, tab, k -> { tab = k; refresh(); }), 14);
+        Ui.add(body, seg(new String[]{L.t("Warna"), L.t("Ikon"), L.t("Menu bawah")}, tab, k -> { tab = k; refresh(); }), 14);
         if (tab == 0) colors(); else if (tab == 1) icons(); else bars();
     }
     private LinearLayout seg(String[] n, int on, Sheet.Pick p) {
@@ -89,7 +89,7 @@ final class Tampil extends Screen.Page {
         for (Tx x : Dompet.txs()) bal += x.signed();
         long[] v = Store.sum(Store.range(Fmt.today().substring(0, 7) + "-01", Fmt.today()));
         if (Dompet.on()) for (Tx x : Store.moves) bal += Dompet.flow(x, Dompet.actives());
-        c.addView(Ui.center(Ui.text(a, "Total saldo", 14, Ui.text, 7)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
+        c.addView(Ui.center(Ui.text(a, L.t("Total saldo"), 14, Ui.text, 7)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
         Ui.add(c, Ui.center(Ui.fit(a, hide ? "Rp ••••••••" : Fmt.signed(bal), 31, Ui.text, 9)), 1);
         Ui.add(c, new View(a), Ui.M, 0, 1, 0, 0, 0, 0);
         LinearLayout r = Ui.row(a);
@@ -97,7 +97,7 @@ final class Tampil extends Screen.Page {
             LinearLayout q = Ui.col(a);
             q.setBackground(Ui.box(Ui.tema.card, 17));
             Ui.pad(q, 8, 6, 8, 7);
-            q.addView(Ui.center(Ui.text(a, i == 0 ? "Masuk" : "Keluar", 13, Ui.text, 5)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
+            q.addView(Ui.center(Ui.text(a, i == 0 ? L.t("Masuk") : L.t("Keluar"), 13, Ui.text, 5)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
             q.addView(Ui.center(Ui.fit(a, hide ? "Rp ••••••" : Fmt.rp(v[i]), 15, i == 0 ? Ui.green : Ui.red, 9)), new LinearLayout.LayoutParams(Ui.M, Ui.W));
             Ui.grow(r, q, i * 8);
         }
@@ -110,7 +110,7 @@ final class Tampil extends Screen.Page {
             LinearLayout q = Ui.col(a);
             q.setGravity(Gravity.CENTER_HORIZONTAL);
             q.addView(Cats.badge(a, k[0], 42), new LinearLayout.LayoutParams(Ui.dp(42), Ui.dp(42)));
-            Ui.add(q, Ui.center(Ui.fit(a, k[1], 12, Ui.text, 7)), 3);
+            Ui.add(q, Ui.center(Ui.fit(a, L.t(k[1]), 12, Ui.text, 7)), 3);
             Ui.grow(t, q, 0);
         }
         FrameLayout.LayoutParams lp = Ui.fl(Ui.M, Ui.W, Gravity.TOP);
@@ -156,7 +156,7 @@ final class Tampil extends Screen.Page {
             b.setGravity(Gravity.CENTER);
             b.setBackground(Ui.box(Ui.NOTE, 18));
             Ui.add(b, ico(16, 3.2f), 16, 16, 0, 0, 0, 3, 0);
-            b.addView(Ui.text(a, "Catat", 14, Ui.INK, 8));
+            b.addView(Ui.text(a, L.t("Catat"), 14, Ui.INK, 8));
             f.addView(b, Ui.fl(80, 36, Gravity.CENTER));
         } else {
             ImageView i = ico(20, 3f);
@@ -190,12 +190,12 @@ final class Tampil extends Screen.Page {
             ring.addView(dot, Ui.fl(54, 54, Gravity.CENTER));
             if (i == warna) { ImageView ok = new ImageView(a); ok.setImageDrawable(new Icon("check", 0xffffffff, Ui.dp(27), 3.4f)); ring.addView(ok, Ui.fl(27, 27, Gravity.CENTER)); }
             c.addView(ring, new LinearLayout.LayoutParams(Ui.dp(66), Ui.dp(66)));
-            Ui.add(c, Ui.center(Ui.fit(a, Tema.NAMA[i], 13, Ui.text, 7)), 1);
-            c.setContentDescription("Warna " + Tema.NAMA[i] + (i == warna ? ", dipilih" : ""));
+            Ui.add(c, Ui.center(Ui.fit(a, L.t(Tema.NAMA[i]), 13, Ui.text, 7)), 1);
+            c.setContentDescription(L.t("Warna ") + L.t(Tema.NAMA[i]) + (i == warna ? L.t(", dipilih") : ""));
             Ui.press(c, () -> { warna = k; look(); });
             Ui.grow(r, c, 0);
         }
-        Ui.add(body, seg(new String[]{"Ikut HP", "Terang", "Gelap"}, mode, k -> { mode = k; look(); }), 16);
+        Ui.add(body, seg(new String[]{L.t("Ikut HP"), L.t("Terang"), L.t("Gelap")}, mode, k -> { mode = k; look(); }), 16);
     }
     private LinearLayout option(boolean on, Runnable r) {
         LinearLayout l = Ui.col(a);
@@ -209,10 +209,10 @@ final class Tampil extends Screen.Page {
         for (int i = 0; i < Tema.IKON.length; i++) {
             final int k = i;
             LinearLayout o = option(i == ikon, () -> { ikon = k; look(); }), r = Ui.row(a);
-            o.setContentDescription("Ikon " + Tema.IKON[i] + (i == ikon ? ", dipilih" : ""));
+            o.setContentDescription(L.t("Ikon ") + L.t(Tema.IKON[i]) + (i == ikon ? L.t(", dipilih") : ""));
             r.setMinimumHeight(Ui.dp(60));
             Ui.pad(r, 14, 0, 14, 0);
-            Ui.grow(r, Ui.fit(a, Tema.IKON[i], 16, Ui.text, 7), 0);
+            Ui.grow(r, Ui.fit(a, L.t(Tema.IKON[i]), 16, Ui.text, 7), 0);
             int was = Tema.ikon;
             Tema.ikon = i;
             for (String[] q : KAT) Ui.add(r, Cats.badge(a, q[0], 32), 32, 32, 0, 6, 0, 0, 0);
@@ -225,10 +225,10 @@ final class Tampil extends Screen.Page {
         for (int i = 0; i < Tema.BAR.length; i++) {
             final int k = i;
             LinearLayout o = option(i == bar, () -> { bar = k; refresh(); }), r = Ui.row(a);
-            o.setContentDescription("Menu bawah " + Tema.BAR[i][0] + (i == bar ? ", dipilih" : ""));
+            o.setContentDescription(L.t("Menu bawah ") + L.t(Tema.BAR[i][0]) + (i == bar ? L.t(", dipilih") : ""));
             Ui.pad(o, 12, 10, 12, 12);
-            r.addView(Ui.text(a, Tema.BAR[i][0], 16, Ui.text, 8));
-            Ui.grow(r, Ui.fit(a, Tema.BAR[i][1], 14, Ui.sub, 5), 8);
+            r.addView(Ui.text(a, L.t(Tema.BAR[i][0]), 16, Ui.text, 8));
+            Ui.grow(r, Ui.fit(a, L.t(Tema.BAR[i][1]), 14, Ui.sub, 5), 8);
             Ui.add(o, r, Ui.M, Ui.W, 0, 4, 0, 4, 7);
             View m = mini(i);
             m.setBackground(Ui.box(Ui.bg, 16));

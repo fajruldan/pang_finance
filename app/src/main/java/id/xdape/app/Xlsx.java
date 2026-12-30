@@ -128,7 +128,7 @@ final class Xlsx {
         iso.setTimeZone(TimeZone.getTimeZone("UTC"));
         String now = iso.format(new Date());
         put(z, "docProps/core.xml", "<cp:coreProperties xmlns:cp=\"" + PKG + "metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:creator>x-dape</dc:creator><dcterms:created xsi:type=\"dcterms:W3CDTF\">" + now + "</dcterms:created><dcterms:modified xsi:type=\"dcterms:W3CDTF\">" + now + "</dcterms:modified></cp:coreProperties>");
-        put(z, "xl/workbook.xml", "<workbook xmlns=\"" + MAIN + "\" xmlns:r=\"" + REL + "\"><sheets><sheet sheetId=\"1\" name=\"Rekap\" r:id=\"rId1\"/><sheet sheetId=\"2\" name=\"Transaksi\" r:id=\"rId2\"/></sheets><definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">'Transaksi'!$1:$1</definedName></definedNames></workbook>");
+        put(z, "xl/workbook.xml", "<workbook xmlns=\"" + MAIN + "\" xmlns:r=\"" + REL + "\"><sheets><sheet sheetId=\"1\" name=\"Rekap\" r:id=\"rId1\"/><sheet sheetId=\"2\" name=\"Transaksi\" r:id=\"rId2\"/></sheets><definedNames><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"1\">'Transaksi'!$1:$1</definedName></definedNames></workbook>".replace("Rekap", L.t("Rekap")).replace("Transaksi", L.t("Transaksi")));
         put(z, "xl/_rels/workbook.xml.rels", "<Relationships xmlns=\"" + PKG + "relationships\"><Relationship Id=\"rId1\" Type=\"" + REL + "/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"" + REL + "/worksheet\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Type=\"" + REL + "/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId4\" Type=\"" + REL + "/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>");
         String edge = "";
         for (String s : new String[]{"left", "right", "top", "bottom"}) edge += "<" + s + " style=\"thin\"><color rgb=\"FFB8BEC8\"/></" + s + ">";
@@ -163,20 +163,20 @@ final class Xlsx {
     private String recap(int count, long inc, long exp, List<Map.Entry<String, Long>> cats, String label, boolean pics) {
         StringBuilder s = new StringBuilder(open(false)).append(cols(3, 26, 18, 14, 3)).append("<sheetData>");
         int a = style(13, true, WHITE, NAVY, false, 0, "left", false, 1), b = style(9, false, GRAY, 0, false, 0, "left", false, 1);
-        s.append(row(1, 36)).append(t("B1", a, "x-dape \u2014 Laporan Keuangan (" + label + ")")).append(e("C1", a)).append(e("D1", a)).append("</row>");
-        s.append(row(2, 18)).append(t("B2", b, "Digenerate: " + new SimpleDateFormat("d/M/yyyy, HH.mm.ss", Locale.US).format(new Date()))).append(e("C2", b)).append(e("D2", b)).append("</row>").append(row(3, 10)).append("</row>");
+        s.append(row(1, 36)).append(t("B1", a, L.t("x-dape \u2014 Laporan Keuangan (") + label + ")")).append(e("C1", a)).append(e("D1", a)).append("</row>");
+        s.append(row(2, 18)).append(t("B2", b, L.t("Digenerate: ") + new SimpleDateFormat("d/M/yyyy, HH.mm.ss", Locale.US).format(new Date()))).append(e("C2", b)).append(e("D2", b)).append("</row>").append(row(3, 10)).append("</row>");
         boolean plus = inc - exp >= 0;
-        Object[][] sum = {{"Pemasukan", inc, GREEN, 0xffd1fae5}, {"Pengeluaran", exp, RED, 0xfffee2e2}, {"Selisih", inc - exp, plus ? GREEN : RED, plus ? 0xffd1fae5 : 0xfffee2e2}, {"Jml Transaksi", count, 0xff1d4ed8, 0xffdbeafe}};
+        Object[][] sum = {{L.t("Pemasukan"), inc, GREEN, 0xffd1fae5}, {L.t("Pengeluaran"), exp, RED, 0xfffee2e2}, {L.t("Selisih"), inc - exp, plus ? GREEN : RED, plus ? 0xffd1fae5 : 0xfffee2e2}, {L.t("Jml Transaksi"), count, 0xff1d4ed8, 0xffdbeafe}};
         for (int i = 0; i < 4; i++) {
             int r = 4 + i, c = (Integer) sum[i][2], bg = (Integer) sum[i][3], k = style(10, true, c, bg, true, 0, "left", false, 1);
             s.append(row(r, 26)).append(t("B" + r, k, (String) sum[i][0])).append(e("C" + r, k)).append(n("D" + r, style(11, true, c, bg, true, i < 3 ? 3 : 1, "right", false, 1), sum[i][1])).append("</row>");
         }
         s.append(row(8, 12)).append("</row>").append(row(9, 22));
-        s.append(t("B9", style(10, true, WHITE, 0xff374151, true, 0, "left", false, 1), "Kategori")).append(t("C9", style(10, true, WHITE, 0xff374151, true, 0, "right", false, 1), "Jumlah")).append(t("D9", style(10, true, WHITE, 0xff374151, true, 0, "center", false, 0), "%")).append("</row>");
+        s.append(t("B9", style(10, true, WHITE, 0xff374151, true, 0, "left", false, 1), L.t("Kategori"))).append(t("C9", style(10, true, WHITE, 0xff374151, true, 0, "right", false, 1), L.t("Jumlah"))).append(t("D9", style(10, true, WHITE, 0xff374151, true, 0, "center", false, 0), "%")).append("</row>");
         for (int i = 0; i < cats.size(); i++) {
             int r = 10 + i, bg = i % 2 == 0 ? 0xfff9fafb : WHITE;
             long v = cats.get(i).getValue();
-            s.append(row(r, 20)).append(t("B" + r, style(10, false, 0, bg, true, 0, "left", false, 1), cats.get(i).getKey())).append(n("C" + r, style(10, true, RED, bg, true, 3, "right", false, 1), v))
+            s.append(row(r, 20)).append(t("B" + r, style(10, false, 0, bg, true, 0, "left", false, 1), Cats.full(cats.get(i).getKey()))).append(n("C" + r, style(10, true, RED, bg, true, 3, "right", false, 1), v))
              .append(n("D" + r, style(10, false, 0, bg, true, 9, "center", false, 0), exp > 0 ? v / (double) exp : 0)).append("</row>");
         }
         s.append("</sheetData><mergeCells count=\"6\"><mergeCell ref=\"B1:D1\"/><mergeCell ref=\"B2:D2\"/>");
@@ -192,7 +192,7 @@ final class Xlsx {
         int dw = Math.min(60, Math.max(38, (int) Math.ceil(wide / 7) + 5));          // kolom Keterangan mengikuti isi, 38 sampai 60
         StringBuilder s = new StringBuilder(open(true)).append(cols(14, 9, 15, dw, CAT, 18)).append("<sheetData>").append(row(1, 28));
         int head = style(11, true, WHITE, NAVY, true, 0, "center", false, 0);
-        String[] h = {"Tanggal", "Waktu", "Tipe", "Keterangan", "Kategori", "Jumlah"};
+        String[] h = {L.t("Tanggal"), L.t("Waktu"), L.t("Tipe"), L.t("Keterangan"), L.t("Kategori"), L.t("Jumlah")};
         for (int i = 0; i < 6; i++) s.append(t((char) ('A' + i) + "1", head, h[i]));
         s.append("</row>");
         for (int i = 0; i < l.size(); i++) {
@@ -200,7 +200,7 @@ final class Xlsx {
             int r = i + 2, bg = i % 2 == 0 ? 0xfff8f9fa : WHITE, c = t.income ? GREEN : RED, ink = 0xff1a1a1a;
             int mid = style(10, false, ink, bg, true, 0, "center", false, 0), txt = style(10, false, ink, bg, true, 0, "left", true, 1);
             s.append(row(r, Math.min(409, Math.max(20, Math.max(lines(t.desc, dw), lines(t.cat, CAT)) * 13.5 + 8)))).append(t("A" + r, mid, t.date)).append(t("B" + r, mid, t.time))
-             .append(t("C" + r, style(10, true, c, bg, true, 0, "center", false, 0), t.income ? "Pemasukan" : "Pengeluaran")).append(t("D" + r, txt, t.desc)).append(t("E" + r, txt, t.cat))
+             .append(t("C" + r, style(10, true, c, bg, true, 0, "center", false, 0), t.income ? L.t("Pemasukan") : L.t("Pengeluaran"))).append(t("D" + r, txt, L.title(t.desc))).append(t("E" + r, txt, Cats.full(t.cat)))
              .append(n("F" + r, style(10, true, c, bg, true, 3, "right", false, 1), t.amount)).append("</row>");
         }
         return s.append("</sheetData>").append(PAGE).append("</worksheet>").toString();
@@ -234,7 +234,7 @@ final class Xlsx {
     private static String plain(String c) {
         int i = 0;
         while (i < c.length() && !Character.isLetterOrDigit(c.codePointAt(i))) i += Character.charCount(c.codePointAt(i));
-        return i >= c.length() ? "Lainnya" : c.substring(i);
+        return i >= c.length() ? L.t("Lainnya") : c.substring(i);
     }
 
     private static final class Card {
@@ -278,12 +278,12 @@ final class Xlsx {
         for (int i = 0; i < cats.size(); i++) {
             int k = Math.min(i, n - 1), known = Cats.known(cats.get(i).getKey());
             v[k] += cats.get(i).getValue();
-            name[k] = plain(cats.get(i).getKey());
+            name[k] = plain(Cats.full(cats.get(i).getKey()));
             col[k] = known != 0 ? known : SPARE[i % SPARE.length];
         }
-        if (cats.size() > 9) { name[8] = (cats.size() - 8) + " kategori lain"; col[8] = 0xff9ca3af; }
+        if (cats.size() > 9) { name[8] = (cats.size() - 8) + L.t(" kategori lain"); col[8] = 0xff9ca3af; }
         final int RH = 28, W = 620, H = Math.max(270, 66 + n * RH + 12);
-        Card k = new Card(W, H, "Pengeluaran per Kategori");
+        Card k = new Card(W, H, L.t("Pengeluaran per Kategori"));
         float cx = 136, cy = 44 + (H - 56) / 2f, a = -90;
         RectF big = new RectF(cx - 100, cy - 100, cx + 100, cy + 100), small = new RectF(cx - 64, cy - 64, cx + 64, cy + 64);
         for (int i = 0; i < n; i++) {
@@ -315,13 +315,13 @@ final class Xlsx {
     }
     /** Dua batang mendatar dengan skala yang sama. */
     private static Card inOut(long inc, long exp) {
-        Card k = new Card(620, 172, "Pemasukan dan Pengeluaran");
+        Card k = new Card(620, 172, L.t("Pemasukan dan Pengeluaran"));
         final float X = 124, W = 620 - X - 150;
         long max = Math.max(1, Math.max(inc, exp)), sel = inc - exp;
         for (int i = 0; i < 2; i++) {
             long v = i == 0 ? inc : exp;
             float y = 66 + i * 36, len = v > 0 ? Math.max(3, (float) ((double) v / max * W)) : 0, q = Math.min(4, len);
-            k.text(i == 0 ? "Pemasukan" : "Pengeluaran", 20, y, 13, false, 0xff1f2937, Paint.Align.LEFT);
+            k.text(i == 0 ? L.t("Pemasukan") : L.t("Pengeluaran"), 20, y, 13, false, 0xff1f2937, Paint.Align.LEFT);
             Path b = new Path();
             b.moveTo(X, y - 11); b.lineTo(X + len - q, y - 11); b.quadTo(X + len, y - 11, X + len, y - 11 + q);
             b.lineTo(X + len, y + 11 - q); b.quadTo(X + len, y + 11, X + len - q, y + 11); b.lineTo(X, y + 11); b.close();
@@ -331,7 +331,7 @@ final class Xlsx {
         }
         k.pen(0xff9ca3af, 1);
         k.c.drawLine(X - .5f, 50, X - .5f, 118, k.p);
-        k.text("Selisih", 20, 144, 13, false, GRAY, Paint.Align.LEFT);
+        k.text(L.t("Selisih"), 20, 144, 13, false, GRAY, Paint.Align.LEFT);
         k.text(rp(sel), X, 144, 13, true, sel >= 0 ? GREEN : RED, Paint.Align.LEFT);
         return k;
     }

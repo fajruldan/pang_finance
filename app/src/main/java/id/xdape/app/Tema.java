@@ -21,7 +21,7 @@ final class Tema {
         ikon = Math.floorMod(p.getInt("ikon", 0), IKON.length);
         bar = Math.floorMod(p.getInt("bar", 0), BAR.length);
     }
-    static String ringkas() { int t = App.prefs().getInt("theme", 0); return NAMA[warna] + ", " + (t == 0 ? "ikut HP" : t == 1 ? "mode terang" : "mode gelap"); }
+    static String ringkas() { int t = App.prefs().getInt("theme", 0); return L.t(NAMA[warna]) + ", " + (t == 0 ? L.t("ikut HP") : t == 1 ? L.t("mode terang") : L.t("mode gelap")); }
 
     static int mix(int x, int y, float r) {
         return Color.rgb(Math.round(Color.red(x) + (Color.red(y) - Color.red(x)) * r), Math.round(Color.green(x) + (Color.green(y) - Color.green(x)) * r), Math.round(Color.blue(x) + (Color.blue(y) - Color.blue(x)) * r));

@@ -5,34 +5,45 @@ import java.util.Locale;
 
 /** Format uang dan tanggal. Tanggal selalu teks "yyyy-MM-dd", sama seperti di server. */
 final class Fmt {
-    static final String[] BLN = {"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"};
-    static final String[] BULAN = {"", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"};
-    static final String[] HARI = {"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
-    static final String[] HR = {"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"};
+    /** Nama bulan di data yang juga dibaca situs: selalu Indonesia. */
+    static final String[] BLN_ID = {"", "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"};
+    static String[] BLN, BULAN, HARI, HR;
+    static char SEP = '.';                                 // pemisah ribuan
+    static { lang(); }
+    static void lang() {
+        BLN = L.en ? new String[]{"", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"} : BLN_ID;
+        BULAN = L.en ? new String[]{"", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
+                : new String[]{"", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"};
+        HARI = L.en ? new String[]{"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"} : new String[]{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+        HR = L.en ? new String[]{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"} : new String[]{"Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"};
+        SEP = L.en ? ',' : '.';
+    }
 
     static String num(long n) {
         String s = Long.toString(Math.abs(n));
         StringBuilder b = new StringBuilder(s.length() + 5);
         for (int i = 0; i < s.length(); i++) {
-            if (i > 0 && (s.length() - i) % 3 == 0) b.append('.');
+            if (i > 0 && (s.length() - i) % 3 == 0) b.append(SEP);
             b.append(s.charAt(i));
         }
         return b.toString();
     }
+    /** Untuk data yang juga dibaca situs: selalu bertitik. */
+    static String rpId(long n) { char c = SEP; return "Rp " + num(n).replace(c, '.'); }
     static String rp(long n) { return "Rp " + num(n); }
     static String signed(long n) { return (n < 0 ? "-" : "") + rp(n); }
     static String shortRp(long n) {
         double a = Math.abs((double) n);
         String s = n < 0 ? "-" : "";
-        if (a >= 1e9) return s + dec(a / 1e9) + " M";
-        if (a >= 1e6) return s + dec(a / 1e6) + " jt";
-        if (a >= 1e3) return s + Math.round(a / 1e3) + " rb";
+        if (a >= 1e9) return s + dec(a / 1e9) + (L.en ? "B" : " M");
+        if (a >= 1e6) return s + dec(a / 1e6) + (L.en ? "M" : " jt");
+        if (a >= 1e3) return s + Math.round(a / 1e3) + (L.en ? "K" : " rb");
         return s + Math.round(a);
     }
     private static String dec(double v) {
         String s = String.format(Locale.US, "%.1f", v);
         if (s.endsWith(".0")) s = s.substring(0, s.length() - 2);
-        return s.replace('.', ',');
+        return L.en ? s : s.replace('.', ',');
     }
     static long digits(CharSequence s) {
         long v = 0;
@@ -96,15 +107,15 @@ final class Fmt {
     static String tgl(String d) { return !valid(d) ? "-" : day(d) + " " + BLN[month(d)] + " " + d.substring(0, 4); }
     static String hari(String d) {
         String t = today();
-        if (d.equals(t)) return "Hari ini";
-        if (d.equals(plus(t, -1))) return "Kemarin";
+        if (d.equals(t)) return L.t("Hari ini");
+        if (d.equals(plus(t, -1))) return L.t("Kemarin");
         return HARI[dow(d)] + ", " + day(d) + " " + BLN[month(d)] + (d.substring(0, 4).equals(t.substring(0, 4)) ? "" : " " + d.substring(0, 4));
     }
     /** "Senin, 27 November 2026" */
     static String lengkap(String d) { return HARI[dow(d)] + ", " + day(d) + " " + BULAN[month(d)] + " " + d.substring(0, 4); }
     static String hariPendek(String d) {
         String h = hari(d);
-        return h.startsWith("Hari ini") || h.equals("Kemarin") ? h : day(d) + " " + BLN[month(d)] + (d.substring(0, 4).equals(today().substring(0, 4)) ? "" : " " + d.substring(0, 4));
+        return h.equals(L.t("Hari ini")) || h.equals(L.t("Kemarin")) ? h : day(d) + " " + BLN[month(d)] + (d.substring(0, 4).equals(today().substring(0, 4)) ? "" : " " + d.substring(0, 4));
     }
     static String waktu(long ms) {
         Calendar c = Calendar.getInstance();

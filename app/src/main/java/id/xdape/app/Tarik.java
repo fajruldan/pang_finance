@@ -77,7 +77,7 @@ final class Tarik extends ScrollView {
             boolean now = offset >= gap();
             if (now && !ready) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
             ready = now;
-            text.setText(ready ? "Lepas untuk memperbarui" : "Tarik untuk memperbarui");
+            text.setText(ready ? L.t("Lepas untuk memperbarui") : L.t("Tarik untuk memperbarui"));
             icon.setRotation(offset * 3);
         } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
             pull = false;
@@ -103,7 +103,7 @@ final class Tarik extends ScrollView {
     }
     private void start() {
         busy = true;
-        text.setText("Memperbarui...");
+        text.setText(L.t("Memperbarui..."));
         glide(gap());
         spin = ValueAnimator.ofFloat(0, 360);
         spin.setDuration(800);
@@ -118,7 +118,7 @@ final class Tarik extends ScrollView {
         if (!busy) return;
         if (spin != null) spin.cancel();
         icon.setRotation(0);
-        text.setText(ok ? "Data sudah terbaru" : "Belum berhasil");
+        text.setText(ok ? L.t("Data sudah terbaru") : L.t("Belum berhasil"));
         postDelayed(() -> { busy = false; if (!pull) glide(0); }, ok ? 700 : 300);
     }
     @Override protected void onDetachedFromWindow() {

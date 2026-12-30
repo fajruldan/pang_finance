@@ -45,7 +45,7 @@ final class TxForm {
         svc = v != null ? v.svc : "";
         wallet = old != null ? old.wallet : v != null && v.wallet.length() > 0 ? v.wallet : "";
         picked = v != null;
-        s = new Sheet(a, old != null ? "Ubah transaksi" : fill != null ? "Hasil scan" : "Catat transaksi", true);
+        s = new Sheet(a, old != null ? L.t("Ubah transaksi") : fill != null ? L.t("Hasil scan") : L.t("Catat transaksi"), true);
         s.lock(() -> fill != null || filled());
         View scan = null;
         if (old == null && fill == null) {
@@ -53,12 +53,12 @@ final class TxForm {
             i.setImageDrawable(new Icon("m-scan", Ui.text, Ui.dp(23), 2.2f));
             i.setScaleType(android.widget.ImageView.ScaleType.CENTER);
             i.setBackground(Ui.tap(Ui.tema.card, 23));
-            i.setContentDescription("Scan struk");
+            i.setContentDescription(L.t("Scan struk"));
             Ui.press(i, () -> { a.close(s); Scan.open(a); });
             scan = i;
         }
         LinearLayout top = s.crown(scan);
-        Form.Two two = new Form.Two(a, "Uang keluar", "Uang masuk", income, () -> { income = !income; cat = ""; svc = ""; picked = false; guess(); chips(); extra(); tint(); });
+        Form.Two two = new Form.Two(a, L.t("Uang keluar"), L.t("Uang masuk"), income, () -> { income = !income; cat = ""; svc = ""; picked = false; guess(); chips(); extra(); tint(); });
         two.setBackground(Ui.box(Ui.tema.card, 26));
         Ui.add(top, two, 14);
 
@@ -87,7 +87,7 @@ final class TxForm {
         f.setMinimumHeight(Ui.dp(50));
         Ui.pad(f, 16, 0, 5, 0);
         Ui.add(f, Ui.icon(a, "search", Ui.sub, 20), 21, 21, 0, 0, 0, 10, 0);
-        find = Form.input(a, "Ketik kategori", android.text.InputType.TYPE_CLASS_TEXT, 40);
+        find = Form.input(a, L.t("Ketik kategori"), android.text.InputType.TYPE_CLASS_TEXT, 40);
         find.setBackground(null);
         find.setMinHeight(Ui.dp(50));
         Ui.pad(find, 0, 0, 8, 0);
@@ -98,15 +98,15 @@ final class TxForm {
         all.setBackground(Ui.tap(Ui.raised, 20));
         Ui.pad(all, 12, 0, 13, 0);
         Ui.add(all, Ui.icon(a, "grid", Ui.link, 17), 17, 17, 0, 0, 0, 6, 0);
-        all.addView(Ui.text(a, "Semua", 15, Ui.link, 7));
-        all.setContentDescription("Semua kategori");
+        all.addView(Ui.text(a, L.t("Semua"), 15, Ui.link, 7));
+        all.setContentDescription(L.t("Semua kategori"));
         Ui.press(all, () -> CatPick.open(a, income, cat, c -> { if (!c.equals(cat)) svc = ""; cat = c; picked = true; clear(); chips(); extra(); }));
         Ui.add(f, all, Ui.W, 40, 0, 0, 0, 0, 0);
         s.body.addView(f, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         chips = Ui.col(a);
         Ui.add(s.body, chips, 10);
 
-        desc = Form.input(a, "Untuk apa? Contoh: makan siang", android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, Tx.DESC);
+        desc = Form.input(a, L.t("Untuk apa? Contoh: makan siang"), android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE, Tx.DESC);
         Ui.pad(desc, 16, 13, 16, 13);
         desc.setMinHeight(Ui.dp(50));
         desc.setLineSpacing(0, 1.25f);
@@ -119,16 +119,16 @@ final class TxForm {
 
         LinearLayout w = Ui.row(a);
         days = small(w, "m-riwayat", 0, () -> date(a, date, d -> { date = d; days(); }));
-        ((View) days.getParent()).setContentDescription("Pilih tanggal");
+        ((View) days.getParent()).setContentDescription(L.t("Pilih tanggal"));
         if (Dompet.on() && Dompet.choices(wallet).size() > 1) {
             purse = small(w, "", 10, () -> {
                 final List<String[]> l = Dompet.choices(wallet);
                 String[] o = new String[l.size()];
                 int at = 0;
                 for (int i = 0; i < o.length; i++) { o[i] = l.get(i)[1] + " " + l.get(i)[2]; if (l.get(i)[0].equals(Dompet.id(wallet))) at = i; }
-                Sheet.choose(a, income ? "Masuk ke dompet" : "Pakai dompet", o, at, i -> { wallet = l.get(i)[0]; days(); });
+                Sheet.choose(a, income ? L.t("Masuk ke dompet") : L.t("Pakai dompet"), o, at, i -> { wallet = l.get(i)[0]; days(); });
             });
-            ((View) purse.getParent()).setContentDescription("Pilih dompet");
+            ((View) purse.getParent()).setContentDescription(L.t("Pilih dompet"));
         }
         Ui.add(s.body, w, 10);
         chips(); extra(); days(); tint(); fit();
@@ -150,12 +150,12 @@ final class TxForm {
         }
         LinearLayout g = Ui.row(a);
         if (old != null) {
-            android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, "Hapus transaksi", () -> Sheet.confirm(a, "Hapus transaksi?", old.title() + ", " + Fmt.rp(old.amount) + ". Tindakan ini juga menghapusnya dari database.", "Hapus", true, 0, () -> {
-                a.close(s); Store.remove(old); a.toast("Transaksi dihapus"); }));
+            android.widget.ImageView del = Ui.iconBtn(a, "trash-2", Ui.red, L.t("Hapus transaksi"), () -> Sheet.confirm(a, L.t("Hapus transaksi?"), old.title() + ", " + Fmt.rp(old.amount) + L.t(". Tindakan ini juga menghapusnya dari database."), L.t("Hapus"), true, 0, () -> {
+                a.close(s); Store.remove(old); a.toast(L.t("Transaksi dihapus")); }));
             del.setBackground(Ui.tap(Ui.redBg, 28));
             Ui.add(g, del, 56, 56, 0, 0, 0, 10, 0);
-        } else if (fill == null) Ui.add(g, Ui.btn(a, "Simpan & lagi", false, () -> save(true)), 0, Ui.W, 1, 0, 0, 10, 0);
-        Ui.add(g, Ui.btn(a, "Simpan", true, () -> save(false)), 0, Ui.W, 1.35f, 0, 0, 0, 0);
+        } else if (fill == null) Ui.add(g, Ui.btn(a, L.t("Simpan & lagi"), false, () -> save(true)), 0, Ui.W, 1, 0, 0, 10, 0);
+        Ui.add(g, Ui.btn(a, L.t("Simpan"), true, () -> save(false)), 0, Ui.W, 1.35f, 0, 0, 0, 0);
         Ui.add(s.foot, g, 8);
         s.edges = this::pad;
         pad();
@@ -183,7 +183,7 @@ final class TxForm {
         View v;
         if (k.length() == 0) { android.widget.ImageView i = new android.widget.ImageView(a); i.setImageDrawable(new Icon("backspace", Ui.text, Ui.dp(28), 2.2f)); i.setScaleType(android.widget.ImageView.ScaleType.CENTER); v = i; }
         else v = Ui.center(Ui.text(a, k, 27, Ui.text, 7));
-        v.setContentDescription(k.length() == 0 ? "Hapus satu angka" : k);
+        v.setContentDescription(k.length() == 0 ? L.t("Hapus satu angka") : k);
         v.setBackground(Ui.tap(0, 18));
         Ui.press(v, () -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
@@ -219,7 +219,7 @@ final class TxForm {
     }
     private void days() {
         String t = Fmt.today();
-        days.setText(date.equals(t) ? "Hari ini" : date.equals(Fmt.plus(t, -1)) ? "Kemarin" : Fmt.HR[Fmt.dow(date)] + ", " + Fmt.day(date) + " " + Fmt.BLN[Fmt.month(date)] + (date.startsWith(t.substring(0, 4)) ? "" : " " + date.substring(0, 4)));
+        days.setText(date.equals(t) ? L.t("Hari ini") : date.equals(Fmt.plus(t, -1)) ? L.t("Kemarin") : Fmt.HR[Fmt.dow(date)] + ", " + Fmt.day(date) + " " + Fmt.BLN[Fmt.month(date)] + (date.startsWith(t.substring(0, 4)) ? "" : " " + date.substring(0, 4)));
         if (purse != null) purse.setText(Dompet.label(wallet));
     }
 
@@ -231,7 +231,7 @@ final class TxForm {
             for (Tx t : Store.txs) if (t.income == income && t.desc.toLowerCase().equals(q)) { found = t.cat; break; }
             if (found.length() == 0) for (String w : q.split("[^a-z0-9]+")) {
                 if (w.length() < 3) continue;
-                for (Cats.Cat c : CatPick.all(income)) if (found.length() == 0 && (" " + c.words + " " + c.name.toLowerCase() + " ").contains(" " + w + " ")) found = c.val;
+                for (Cats.Cat c : CatPick.all(income)) if (found.length() == 0 && (" " + Cats.words(c) + " " + c.name.toLowerCase() + " ").contains(" " + w + " ")) found = c.val;
             }
         }
         if (found.equals(cat)) return false;
@@ -250,13 +250,13 @@ final class TxForm {
         List<String> show = new ArrayList<>();
         String q = find.getText().toString().trim().toLowerCase();
         if (q.length() > 0) {
-            for (Cats.Cat c : l) if (c.name.toLowerCase().contains(q)) show.add(c.val);
-            for (Cats.Cat c : l) if (!show.contains(c.val) && (" " + c.words).contains(" " + q)) show.add(c.val);
+            for (Cats.Cat c : l) if (c.name.toLowerCase().contains(q) || Cats.say(c.val).toLowerCase().contains(q)) show.add(c.val);
+            for (Cats.Cat c : l) if (!show.contains(c.val) && (" " + Cats.words(c)).contains(" " + q)) show.add(c.val);
         } else {
             if (cat.length() > 0) show.add(cat);
             for (Cats.Cat c : l) if (show.size() < 7 && !show.contains(c.val)) show.add(c.val);
         }
-        if (show.isEmpty()) { TextView no = Ui.text(a, "Tidak ada kategori yang cocok", 15, Ui.sub, 5); no.setGravity(Gravity.CENTER_VERTICAL); chips.addView(no, new LinearLayout.LayoutParams(Ui.M, Ui.dp(44))); return; }
+        if (show.isEmpty()) { TextView no = Ui.text(a, L.t("Tidak ada kategori yang cocok"), 15, Ui.sub, 5); no.setGravity(Gravity.CENTER_VERTICAL); chips.addView(no, new LinearLayout.LayoutParams(Ui.M, Ui.dp(44))); return; }
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout r = Ui.row(a);
@@ -285,11 +285,11 @@ final class TxForm {
         km = null; hint = null;
         final boolean car = Cats.isVehicle(cat), dig = Cats.isDigital(cat);
         if (!car && !dig) return;
-        Form.picker(extra, car ? "Servis kendaraan (boleh kosong)" : "Jenis layanan (boleh kosong)", car ? "wrench" : "phone", svc.length() > 0 ? svc : car ? "Bukan servis" : "Pilih layanan", () -> pickSvc(car));
+        Form.picker(extra, car ? L.t("Servis kendaraan (boleh kosong)") : L.t("Jenis layanan (boleh kosong)"), car ? "wrench" : "phone", svc.length() > 0 ? L.t(svc) : car ? L.t("Bukan servis") : L.t("Pilih layanan"), () -> pickSvc(car));
         if (svc.length() == 0) return;
         if (car) {
-            Form.label(extra, "Kilometer saat ini");
-            km = Form.input(a, "Contoh: 24.500", android.text.InputType.TYPE_CLASS_NUMBER, 10);
+            Form.label(extra, L.t("Kilometer saat ini"));
+            km = Form.input(a, L.t("Contoh: 24.500"), android.text.InputType.TYPE_CLASS_NUMBER, 10);
             Form.thousands(km, this::hint);
             extra.addView(km, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         }
@@ -305,19 +305,19 @@ final class TxForm {
             if (!t.svc.equals(svc) || old != null && t.id.equals(old.id)) continue;
             if (km != null ? Cats.isVehicle(t.cat) && t.km > 0 && (last == null || t.km > last.km) : Cats.isDigital(t.cat) && last == null) last = t;
         }
-        if (last == null) { hint.setText("Belum ada catatan " + svc + " sebelumnya."); return; }
-        if (km == null) { hint.setText(svc + " terakhir dibayar " + Fmt.tgl(last.date) + ", " + Fmt.rp(last.amount) + "."); return; }
+        if (last == null) { hint.setText(L.t("Belum ada catatan ") + L.t(svc) + L.t(" sebelumnya.")); return; }
+        if (km == null) { hint.setText(L.t(svc) + L.t(" terakhir dibayar ") + Fmt.tgl(last.date) + ", " + Fmt.rp(last.amount) + "."); return; }
         long n = Fmt.digits(km.getText());
-        hint.setText(svc + " terakhir di " + Fmt.num(last.km) + " km (" + Fmt.tgl(last.date) + ")." + (n <= 0 ? "" : n >= last.km ? " Selisih " + Fmt.num(n - last.km) + " km." : " Angka ini lebih kecil dari catatan sebelumnya."));
+        hint.setText(L.t(svc) + L.t(" terakhir di ") + Fmt.num(last.km) + " km (" + Fmt.tgl(last.date) + ")." + (n <= 0 ? "" : n >= last.km ? L.t(" Selisih ") + Fmt.num(n - last.km) + " km." : L.t(" Angka ini lebih kecil dari catatan sebelumnya.")));
         hint.setTextColor(n > 0 && n < last.km ? Ui.amber : Ui.muted);
     }
     private void pickSvc(boolean car) {
         final ArrayList<String> o = new ArrayList<>();
-        o.add(car ? "Bukan servis" : "Tidak diisi");
+        o.add(car ? L.t("Bukan servis") : L.t("Tidak diisi"));
         if (car) Collections.addAll(o, Cats.SERVIS);
         else for (String[] g : Cats.DIGITAL) for (int i = 1; i < g.length; i++) o.add(g[i]);
         if (svc.length() > 0 && !o.contains(svc)) o.add(1, svc);
-        Sheet.choose(a, car ? "Servis kendaraan" : "Jenis layanan", o.toArray(new String[0]), svc.length() == 0 ? 0 : o.indexOf(svc), i -> { svc = i == 0 ? "" : o.get(i); picked = true; extra(); });
+        Sheet.choose(a, car ? L.t("Servis kendaraan") : L.t("Jenis layanan"), L.all(o.toArray(new String[0])), svc.length() == 0 ? 0 : o.indexOf(svc), i -> { svc = i == 0 ? "" : o.get(i); picked = true; extra(); });
     }
 
     /** Isi form saat ini; dibandingkan dengan awalnya untuk tahu apakah ada yang diubah. */
@@ -329,19 +329,19 @@ final class TxForm {
         if (s.closing) return;
         long n = Fmt.digits(amt.getText());
         String d = desc.getText().toString().trim();
-        if (n <= 0) { a.toast("Isi jumlah uangnya", true); return; }
-        if (d.length() == 0) { a.toast("Isi keterangannya", true); s.scroll.smoothScrollTo(0, 0); return; }
-        if (cat.length() == 0) { a.toast("Pilih kategori dulu", true); return; }
+        if (n <= 0) { a.toast(L.t("Isi jumlah uangnya"), true); return; }
+        if (d.length() == 0) { a.toast(L.t("Isi keterangannya"), true); s.scroll.smoothScrollTo(0, 0); return; }
+        if (cat.length() == 0) { a.toast(L.t("Pilih kategori dulu"), true); return; }
         int k = km == null ? 0 : (int) Math.min(9999999, Fmt.digits(km.getText()));
         Tx x = new Tx(old != null ? old.id : UUID.randomUUID().toString(), income, d, cat, Cats.icon(cat), n, date, old != null && old.time.length() > 0 ? old.time : Fmt.nowTime(), k, svc, wallet, "");
         if (old != null) {
-            if (old.hash() != x.hash()) { Store.replace(old, x); a.toast("Perubahan disimpan"); }
+            if (old.hash() != x.hash()) { Store.replace(old, x); a.toast(L.t("Perubahan disimpan")); }
             a.close(s);
             return;
         }
         Store.add(x, note);
         Reminder.catat(a, x);
-        a.toast((income ? "Masuk " : "Keluar ") + Fmt.rp(n) + " dicatat");
+        a.toast((income ? L.c("TxForm", "Masuk ") : L.c("TxForm", "Keluar ")) + Fmt.rp(n) + L.t(" dicatat"));
         if (!again) { a.close(s); return; }
         amt.setText(""); desc.setText(""); find.setText("");
         cat = ""; svc = ""; picked = false;

@@ -257,7 +257,7 @@ final class Store {
         txs = l;
         try {
             queue.put(new JSONObject().put("ckey", UUID.randomUUID().toString()).put("kind", "tx_edit").put("at", iso(System.currentTimeMillis()))
-                    .put("desc", n + " transaksi pindah dompet").put("date", Fmt.today()).put("note", (from.equals(to) ? "Semua" : Dompet.label(from)) + " → " + Dompet.label(to)));
+                    .put("desc", n + " transaksi pindah dompet").put("date", Fmt.today()).put("note", (from.equals(to) ? "Semua" : Dompet.asli(from)) + " → " + Dompet.asli(to)));
         } catch (JSONException e) { /* log tidak boleh menggagalkan */ }
         changed();
     }
@@ -298,13 +298,13 @@ final class Store {
     private static String jenis(Tx t) { return t.income ? "Pemasukan" : "Pengeluaran"; }
     static String diffNote(Tx o, Tx n) {
         ArrayList<String> d = new ArrayList<>();
-        if (o.amount != n.amount) d.add("Jumlah: " + Fmt.rp(o.amount) + " → " + Fmt.rp(n.amount));
+        if (o.amount != n.amount) d.add("Jumlah: " + Fmt.rpId(o.amount) + " → " + Fmt.rpId(n.amount));
         if (o.income != n.income) d.add("Jenis: " + jenis(o) + " → " + jenis(n));
         if (!o.cat.equals(n.cat)) d.add("Kategori: " + o.cat + " → " + n.cat);
         if (!o.desc.equals(n.desc)) d.add("Keterangan: " + o.desc + " → " + n.desc);
         if (!o.date.equals(n.date)) d.add("Tanggal: " + o.date + " → " + n.date);
         if (o.km != n.km) d.add("KM: " + (o.km > 0 ? o.km : "-") + " → " + (n.km > 0 ? n.km : "-"));
-        if (!Dompet.of(o).equals(Dompet.of(n))) d.add("Dompet: " + Dompet.name(o.wallet) + " → " + Dompet.name(n.wallet));
+        if (!Dompet.of(o).equals(Dompet.of(n))) d.add("Dompet: " + Dompet.nama(o.wallet) + " → " + Dompet.nama(n.wallet));
         if (d.isEmpty()) return "Tanpa perubahan data";
         StringBuilder b = new StringBuilder();
         for (String s : d) b.append(b.length() > 0 ? " · " : "").append(s);
@@ -316,8 +316,8 @@ final class Store {
                     .put("txType", t.income ? "income" : "expense").put("amount", t.amount).put("cat", t.cat).put("desc", t.desc).put("date", t.date).put("txId", t.id);
             if (t.move()) {                       // bukan pemasukan / pengeluaran: jumlahnya ditulis di judul
                 o.remove("txType"); o.remove("amount");
-                o.put("desc", "Pindah uang " + Fmt.rp(t.amount)).put("note", Dompet.label(t.wallet) + " → " + Dompet.label(t.to));
-            } else if (note == null && t.wallet.length() > 0 && Dompet.on()) o.put("note", "Dompet: " + Dompet.label(t.wallet));
+                o.put("desc", "Pindah uang " + Fmt.rpId(t.amount)).put("note", Dompet.asli(t.wallet) + " → " + Dompet.asli(t.to));
+            } else if (note == null && t.wallet.length() > 0 && Dompet.on()) o.put("note", "Dompet: " + Dompet.asli(t.wallet));
             if (note != null) o.put("note", note);
             queue.put(o);
         } catch (JSONException e) { /* log tidak boleh menggagalkan transaksi */ }
@@ -340,7 +340,7 @@ final class Store {
             finally { l.countDown(); }
         });
         try { l.await(); } catch (InterruptedException e) { out[1] = "x"; }
-        if (out[1] != null) throw new Api.Err(out[1].equals("x") ? "gone" : "server-error", "Data dari server tidak terbaca", 0);
+        if (out[1] != null) throw new Api.Err(out[1].equals("x") ? "gone" : "server-error", L.t("Data dari server tidak terbaca"), 0);
         @SuppressWarnings("unchecked") T t = (T) out[0];
         return t;
     }
@@ -360,8 +360,8 @@ final class Store {
                 flushLog(g);
             } catch (Api.Err e) {
                 if (e.code.equals("gone")) return;
-                if (e.status == 401) { kicked(g, "Sesi sudah berakhir. Silakan masuk lagi."); return; }
-                err = e.offline() ? "Tidak ada koneksi" : e.getMessage();
+                if (e.status == 401) { kicked(g, L.t("Sesi sudah berakhir. Silakan masuk lagi.")); return; }
+                err = e.offline() ? L.t("Tidak ada koneksi") : e.getMessage();
             }
             final String er = err;
             App.main.post(() -> {
@@ -469,7 +469,7 @@ final class Store {
         for (String id : server.keySet()) if (!ids.contains(id)) gone.add(id);
         syncWarn = "";
         if (gone.size() > 20 && gone.size() > server.size() / 2 && !allowWipe) {   // jaga-jaga: salinan di HP rusak
-            syncWarn = gone.size() + " penghapusan ditahan. Kalau keliru, buka Data lalu Pulihkan dari database.";
+            syncWarn = L.n(gone.size(), " penghapusan ditahan. Kalau keliru, buka Data lalu Pulihkan dari database.");
             gone.clear();
         }
         b.del = gone.size() > 500 ? new ArrayList<>(gone.subList(0, 500)) : gone;
@@ -560,12 +560,12 @@ final class Store {
                     walletAware = true;
                     lastSync = System.currentTimeMillis();
                     mark(); persist();
-                    if (listener != null) { listener.onData(); listener.onSync(); listener.onNote(Fmt.num(txs.size()) + " transaksi dipulihkan"); }
+                    if (listener != null) { listener.onData(); listener.onSync(); listener.onNote(L.n(txs.size(), " transaksi dipulihkan")); }
                     return null;
                 });
             } catch (Api.Err e) {
-                if (e.status == 401) { kicked(g, "Sesi sudah berakhir. Silakan masuk lagi."); return; }
-                App.main.post(() -> { if (g == gen && listener != null) listener.onNote("!" + (e.offline() ? "Tidak ada koneksi internet" : "Gagal memulihkan, coba lagi")); });
+                if (e.status == 401) { kicked(g, L.t("Sesi sudah berakhir. Silakan masuk lagi.")); return; }
+                App.main.post(() -> { if (g == gen && listener != null) listener.onNote("!" + (e.offline() ? L.t("Tidak ada koneksi internet") : L.t("Gagal memulihkan, coba lagi"))); });
             }
         });
     }
@@ -621,7 +621,7 @@ final class Store {
             JSONObject r = recurring.optJSONObject(i);
             if (r != null && due(r, today)) { runOne(r, today, true); n++; if (listener == null || !App.open) made.add(r.optString("desc") + (flag("hide") ? "" : " " + Fmt.rp(r.optLong("amount")))); }
         }
-        if (n > 0) { changed(); if (listener != null) listener.onNote(n + " transaksi terjadwal dicatat"); }
+        if (n > 0) { changed(); if (listener != null) listener.onNote(L.n(n, " transaksi terjadwal dicatat")); }
         else persist();
     }
     static void runOne(JSONObject r, String today, boolean auto) {

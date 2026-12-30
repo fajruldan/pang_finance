@@ -26,7 +26,7 @@ final class Kalender extends View {
     void set(String ym, String sel, long[] in, long[] out, boolean hide) {
         this.ym = ym; this.sel = sel; this.hide = hide;
         if (in != null) { this.in = in; this.out = out; }
-        setContentDescription("Kalender " + Fmt.ymLabel(ym));
+        setContentDescription(L.t("Kalender ") + Fmt.ymLabel(ym));
         requestLayout();
         invalidate();
     }
@@ -105,8 +105,8 @@ final class Kalender extends View {
     }
 
     private static String mini(long n) {
-        if (n >= 1000000) { long d = Math.round(n / 1e5); return d >= 100 || d % 10 == 0 ? d / 10 + "jt" : d / 10 + "," + d % 10 + "jt"; }
-        return n >= 1000 ? Math.round(n / 1e3) + "rb" : Long.toString(n);
+        if (n >= 1000000) { long d = Math.round(n / 1e5); String u = L.en ? "M" : "jt"; return d >= 100 || d % 10 == 0 ? d / 10 + u : d / 10 + (L.en ? "." : ",") + d % 10 + u; }
+        return n >= 1000 ? Math.round(n / 1e3) + (L.en ? "K" : "rb") : Long.toString(n);
     }
     @Override protected void onDraw(Canvas c) {
         float x0 = getPaddingLeft(), w = (getWidth() - x0 - getPaddingRight()) / 7f, y0 = getPaddingTop(), h = cell();
@@ -173,7 +173,7 @@ final class Kalender extends View {
     static void browse(MainActivity a, String ym, String sel, Got g, More whole) { open(a, ym, sel, true, g, whole); }
 
     private static void open(final MainActivity a, final String ym, final String cur, final boolean money, final Got g, final More whole) {
-        final Sheet s = new Sheet(a, "Pilih tanggal", false);
+        final Sheet s = new Sheet(a, L.t("Pilih tanggal"), false);
         final String max = money ? last() : "";                               // pemilih tanggal di form tetap bebas
         final String min = low();
         final String[] m = {max.length() > 0 && ym.compareTo(max) > 0 ? max : ym};
@@ -196,25 +196,25 @@ final class Kalender extends View {
         k[0].swipe = n -> { m[0] = Fmt.ymPlus(m[0], n); show.run(); };
         LinearLayout r = Ui.row(a);
         r.setBackground(Ui.box(Ui.surface, 24));
-        nx[1] = Ui.iconBtn(a, "back", Ui.text, "Bulan sebelumnya", () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); });
+        nx[1] = Ui.iconBtn(a, "back", Ui.text, L.t("Bulan sebelumnya"), () -> { m[0] = Fmt.ymPlus(m[0], -1); show.run(); });
         Ui.add(r, nx[1], 48, 48, 0, 0, 0, 0, 0);
         label.setMinHeight(Ui.dp(48));
         final int y0 = Fmt.year(min + "-01"), y1 = money ? Fmt.year(max + "-01") : Fmt.year(Fmt.today()) + 10;
         final String[] ys = new String[Math.max(1, y1 - y0 + 1)];
         for (int i = 0; i < ys.length; i++) ys[i] = "" + (y0 + i);
-        Ui.press(label, () -> Sheet.choose(a, "Pilih tahun", ys, Fmt.year(m[0] + "-01") - y0, i -> { m[0] = ys[i] + m[0].substring(4); show.run(); }));
+        Ui.press(label, () -> Sheet.choose(a, L.t("Pilih tahun"), ys, Fmt.year(m[0] + "-01") - y0, i -> { m[0] = ys[i] + m[0].substring(4); show.run(); }));
         Ui.grow(r, label, 0);
-        nx[0] = Ui.iconBtn(a, "chevron-right", Ui.text, "Bulan berikutnya", () -> { m[0] = Fmt.ymPlus(m[0], 1); show.run(); });
+        nx[0] = Ui.iconBtn(a, "chevron-right", Ui.text, L.t("Bulan berikutnya"), () -> { m[0] = Fmt.ymPlus(m[0], 1); show.run(); });
         Ui.add(r, nx[0], 48, 48, 0, 0, 0, 0, 0);
         s.body.addView(r, new LinearLayout.LayoutParams(Ui.M, Ui.W));
         Ui.add(s.body, k[0], 12);
         show.run();
         if (whole != null) {
             LinearLayout f = Ui.row(a);
-            Ui.grow(f, Ui.btn(a, "Semua waktu", false, () -> { a.close(s); whole.on(""); }), 0);
-            Ui.grow(f, Ui.btn(a, "Sebulan penuh", true, () -> { a.close(s); whole.on(m[0]); }), 10);
+            Ui.grow(f, Ui.btn(a, L.t("Semua waktu"), false, () -> { a.close(s); whole.on(""); }), 0);
+            Ui.grow(f, Ui.btn(a, L.t("Sebulan penuh"), true, () -> { a.close(s); whole.on(m[0]); }), 10);
             s.footer(f);
-        } else s.footer(Ui.btn(a, "Hari ini", false, () -> { a.close(s); g.on(Fmt.today()); }));
+        } else s.footer(Ui.btn(a, L.t("Hari ini"), false, () -> { a.close(s); g.on(Fmt.today()); }));
         a.open(s);
     }
 }

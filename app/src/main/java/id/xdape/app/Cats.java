@@ -73,8 +73,24 @@ final class Cats {
     static String brief(String cat) {
         String n = name(cat);
         if (!ART.containsKey(n)) return n;
+        n = L.t(n);
         int i = n.indexOf(" & "), j = n.indexOf(" / ");
         return i > 0 ? n.substring(0, i) : j > 0 ? n.substring(0, j) : n;
+    }
+    /** Nama kategori dalam bahasa aplikasi. Kategori buatan sendiri tidak diubah. */
+    static String say(String cat) { String n = name(cat); return ART.containsKey(n) ? L.t(n) : n; }
+    /** Emoji dan namanya. */
+    static String full(String cat) { return L.en && ART.containsKey(name(cat)) && !cat.equals(name(cat)) ? icon(cat) + " " + say(cat) : cat; }
+    private static final String[] WORDS = {"Makanan", "food eat breakfast lunch dinner rice noodle chicken snack restaurant meal bread", "Minuman", "drink coffee tea milk juice water", "Transport", "gas fuel petrol taxi parking toll bus train car motorcycle bike oil tire",
+        "Belanja", "shopping clothes shoes bag market grocery groceries", "Kesehatan", "doctor medicine hospital clinic pharmacy vitamins", "Olahraga", "sport gym running swimming badminton basketball", "Perawatan Diri", "haircut barber soap shampoo cosmetics",
+        "Hiburan", "movie cinema game concert", "Digital & Subscription", "internet data subscription phone credit app", "Pendidikan", "school course book tuition college", "Rumah", "rent house furniture", "Tagihan & Utilitas", "bill electricity water wifi",
+        "Keuangan / Finansial", "tax loan bank insurance fee installment", "Perjalanan & Liburan", "ticket hotel flight holiday vacation trip", "Keluarga", "family kids wife husband parents child", "Gaji", "salary wage paycheck", "Lembur", "overtime", "Bonus & Tunjangan", "bonus allowance",
+        "Freelance & Proyek", "freelance project", "Bisnis & Usaha", "business sales store", "Hadiah & Pemberian", "gift present", "Pendapatan Lainnya", "income", "Tabungan", "savings saving", "Dana Darurat", "emergency", "Investasi", "stock stocks crypto fund bonds", "Emas", "gold", "Hasil Investasi", "dividend interest return"};
+    /** Kata kunci untuk mencari dan menebak kategori; dalam bahasa Inggris ditambah kata Inggrisnya. */
+    static String words(Cat c) {
+        if (!L.en) return c.words;
+        for (int i = 0; i < WORDS.length; i += 2) if (WORDS[i].equals(c.name)) return c.words + " " + WORDS[i + 1];
+        return c.words;
     }
     /** Nama ikon garis, "" kalau tidak dikenal. */
     static String art(String cat) { Object[] v = ART.get(name(cat)); return v == null ? "" : (String) v[0]; }

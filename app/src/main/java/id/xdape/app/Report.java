@@ -38,9 +38,9 @@ final class Report {
         return b.toString().replaceAll("\\s+", " ").trim();
     }
     private static String shortRp(long n) {
-        return n >= 1000000 ? "Rp " + String.format(java.util.Locale.US, "%.1f", n / 1e6) + "jt" : n >= 1000 ? "Rp " + Math.round(n / 1e3) + "rb" : "Rp " + n;
+        return n >= 1000000 ? "Rp " + String.format(java.util.Locale.US, "%.1f", n / 1e6) + (L.en ? "M" : "jt") : n >= 1000 ? "Rp " + Math.round(n / 1e3) + (L.en ? "K" : "rb") : "Rp " + n;
     }
-    private static String cat(Tx t) { String s = plain(t.cat); return s.length() > 0 ? s : "Lainnya"; }
+    private static String cat(Tx t) { String s = plain(Cats.full(t.cat)); return s.length() > 0 ? s : L.t("Lainnya"); }
 
     private void font(float s, int c, boolean b) { doc.font(s, c, b); }
     private void text(String s, float x, float yy) { doc.text(s, x, yy, 0); }
@@ -58,19 +58,19 @@ final class Report {
         long[] v = Store.sum(l);
         String u = plain(user);
         font(18, NAVY, true); text("x-dape", M, y + 14);
-        font(9, SUB, false); text("Laporan Keuangan" + (u.length() > 0 ? "  \u00b7  " + (u.length() > 30 ? u.substring(0, 30) : u) : ""), M, y + 28);
+        font(9, SUB, false); text(L.t("Laporan Keuangan") + (u.length() > 0 ? "  \u00b7  " + (u.length() > 30 ? u.substring(0, 30) : u) : ""), M, y + 28);
         font(11, INK, true); right(label, W - M, y + 14);
         font(9, SUB, false); right(Fmt.tgl(from) + " - " + Fmt.tgl(to), W - M, y + 28);
         box(M, y + 36, CW, 2, NAVY, 0);
         y += 48;
         if (recap) {
             long bal = v[0] - v[1];
-            card(0, "Pemasukan", v[0], GREEN, 0xd3f5df, 0x4fb87a);
-            card(1, "Pengeluaran", v[1], RED, 0xfddcdc, 0xe58080);
-            card(2, "Selisih", bal, bal >= 0 ? BLUE : RED, 0xd9e6fd, 0x7d9fe6);
+            card(0, L.t("Pemasukan"), v[0], GREEN, 0xd3f5df, 0x4fb87a);
+            card(1, L.t("Pengeluaran"), v[1], RED, 0xfddcdc, 0xe58080);
+            card(2, L.t("Selisih"), bal, bal >= 0 ? BLUE : RED, 0xd9e6fd, 0x7d9fe6);
             y += 52;
             font(8.5f, SUB, false);
-            text(l.size() + " transaksi" + (v[0] > 0 ? "  \u00b7  Rate tabungan " + Math.round(bal * 100.0 / v[0]) + "%" : ""), M, y);
+            text(L.n(l.size(), " transaksi") + (v[0] > 0 ? L.t("  \u00b7  Rate tabungan ") + Math.round(bal * 100.0 / v[0]) + "%" : ""), M, y);
             y += 14;
             bars(l, from, to);
             cats(l, v[1]);
@@ -80,7 +80,7 @@ final class Report {
         for (int i = 0; i < n; i++) {
             doc.page(i);
             font(8, 0x6b7280, false);
-            text("x-dape  \u00b7  dibuat " + Fmt.tgl(Fmt.today()), M, H - 14);
+            text(L.t("x-dape  \u00b7  dibuat ") + Fmt.tgl(Fmt.today()), M, H - 14);
             right((i + 1) + " / " + n, W - M, H - 14);
         }
     }
@@ -117,9 +117,9 @@ final class Report {
             max = Math.max(max, Math.max(in[i], out[i]));
         }
         float ch = 100;
-        heading(daily ? "Arus Kas Harian" : "Arus Kas Bulanan" + (cut ? " (13 bulan terakhir)" : ""), ch + 36);
-        box(M, y, 7, 7, IN, 1.5); font(8.5f, SUB, false); text("Pemasukan", M + 11, y + 6.5f);
-        box(M + 70, y, 7, 7, OUT, 1.5); text("Pengeluaran", M + 81, y + 6.5f);
+        heading(daily ? L.t("Arus Kas Harian") : L.t("Arus Kas Bulanan") + (cut ? L.t(" (13 bulan terakhir)") : ""), ch + 36);
+        box(M, y, 7, 7, IN, 1.5); font(8.5f, SUB, false); text(L.t("Pemasukan"), M + 11, y + 6.5f);
+        box(M + 70, y, 7, 7, OUT, 1.5); text(L.t("Pengeluaran"), M + 81, y + 6.5f);
         y += 16;
         float left = M + 42, cw = CW - 42, base = y + ch;
         for (int i = 0; i <= 4; i++) {
@@ -140,7 +140,7 @@ final class Report {
 
     private void cats(List<Tx> l, long exp) {
         Map<String, Long> m = new LinkedHashMap<>();
-        for (Tx t : l) if (!t.income) { String c = t.cat.length() > 0 ? t.cat : "Lainnya"; Long o = m.get(c); m.put(c, (o == null ? 0 : o) + t.amount); }
+        for (Tx t : l) if (!t.income) { String c = t.cat.length() > 0 ? t.cat : L.t("Lainnya"); Long o = m.get(c); m.put(c, (o == null ? 0 : o) + t.amount); }
         if (m.isEmpty() || exp <= 0) return;
         final Map<String, Long> f = m;
         ArrayList<String> k = new ArrayList<>(m.keySet());
@@ -148,7 +148,7 @@ final class Report {
         int[] col = new int[k.size()];
         for (int i = 0; i < col.length; i++) { int c = Cats.known(k.get(i)); col[i] = c != 0 ? c & 0xffffff : FALLBACK[i % FALLBACK.length]; }
         float R = 56, rowH = 15;
-        heading("Pengeluaran per Kategori", Math.min(Math.max(k.size() * rowH, R * 2), 200) + 4);
+        heading(L.t("Pengeluaran per Kategori"), Math.min(Math.max(k.size() * rowH, R * 2), 200) + 4);
         float top = y, cx = M + R, cy = top + R + 2, r = R * .62f;
         int page = doc.count();
         double a = -Math.PI / 2;
@@ -171,9 +171,9 @@ final class Report {
         for (int i = 0; i < col.length; i++) {
             need(rowH);
             long n = f.get(k.get(i));
-            String s = plain(k.get(i));
+            String s = plain(Cats.full(k.get(i)));
             box(x, y + 3, 7, 7, col[i], 1.5);
-            font(9, INK, false); text(doc.wrap(s.length() > 0 ? s : "Lainnya", 108).get(0), x + 12, y + 9.5f);
+            font(9, INK, false); text(doc.wrap(s.length() > 0 ? s : L.t("Lainnya"), 108).get(0), x + 12, y + 9.5f);
             font(9, INK, true); right(Fmt.rp(n), W - M - 28, y + 9.5f);
             font(8.5f, SUB, false); right(n * 100.0 / exp < 1 ? "<1%" : Math.round(n * 100.0 / exp) + "%", W - M, y + 9.5f);
             y += rowH;
@@ -186,19 +186,19 @@ final class Report {
     private void tableHead() {
         box(M, y, CW, 18, NAVY, 0);
         font(8.5f, 0xffffff, true);
-        text("Tanggal", DATE, y + 12); text("Keterangan", DESC, y + 12); text("Kategori", CAT, y + 12); right("Jumlah", END, y + 12);
+        text(L.t("Tanggal"), DATE, y + 12); text(L.t("Keterangan"), DESC, y + 12); text(L.t("Kategori"), CAT, y + 12); right(L.t("Jumlah"), END, y + 12);
         y += 18;
     }
     private void rows(List<Tx> l) {
-        heading("Daftar Transaksi (" + l.size() + ")", 120);
+        heading(L.t("Daftar Transaksi (") + l.size() + ")", 120);
         tableHead();
         for (int i = 0; i < l.size(); i++) {
             Tx t = l.get(i);
             font(9.5f, INK, false);
-            String d = plain(t.desc), e = plain(t.svc);
+            String d = plain(L.title(t.desc)), e = plain(L.t(t.svc));
             List<String> desc = new ArrayList<>();
-            for (String p : t.desc.split("\n")) if (plain(p).length() > 0) desc.addAll(doc.wrap(plain(p), 138));
-            if (desc.isEmpty() || desc.size() > 40) desc = doc.wrap(d.length() > 0 ? d : "Tanpa keterangan", 138);   // terlalu panjang untuk satu halaman: disambung
+            for (String p : L.title(t.desc).split("\n")) if (plain(p).length() > 0) desc.addAll(doc.wrap(plain(p), 138));
+            if (desc.isEmpty() || desc.size() > 40) desc = doc.wrap(d.length() > 0 ? d : L.t("Tanpa keterangan"), 138);   // terlalu panjang untuk satu halaman: disambung
             if (t.km > 0) e += (e.length() > 0 ? "  \u00b7  " : "") + Fmt.num(t.km) + " km";
             font(8.5f, INK, false);
             List<String> cat = doc.wrap(cat(t), 70);

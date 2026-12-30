@@ -37,13 +37,13 @@ final class Home extends Screen.Page {
     private void finish(boolean ok) {
         asked = false;
         tarik.done(ok);
-        if (!ok && a.shows(this)) a.toast(Store.syncError.length() > 0 ? Store.syncError : "Belum berhasil, coba lagi", true);
+        if (!ok && a.shows(this)) a.toast(Store.syncError.length() > 0 ? Store.syncError : L.t("Belum berhasil, coba lagi"), true);
     }
 
     /** Baris kecil di bawah tanggal, hanya muncul kalau data belum bisa terkirim. */
     private void problem() {
         int n = Store.pending();
-        state.setText(Store.syncError + (n > 0 ? ", " + n + " belum terkirim" : ""));
+        state.setText(Store.syncError + (n > 0 ? ", " + n + L.t(" belum terkirim") : ""));
         state.setVisibility(Store.syncError.length() > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
     }
     @Override void sync() {
@@ -73,7 +73,7 @@ final class Home extends Screen.Page {
 
     @Override void fill() {
         LinearLayout h = Ui.row(a), n = Ui.col(a);
-        n.addView(Ui.fit(a, "Halo, " + Store.user, 16, Ui.text, 8));
+        n.addView(Ui.fit(a, L.t("Halo, ") + Store.user, 16, Ui.text, 8));
         Ui.add(n, Ui.fit(a, Fmt.lengkap(Fmt.today()), 13, Ui.sub, 5), 1);
         state = Ui.fit(a, "", 13, Ui.amber, 7);
         problem();
@@ -82,12 +82,12 @@ final class Home extends Screen.Page {
         Ui.add(h, av, 46, 46, 0, 0, 0, 12, 0);
         Ui.grow(h, n, 0);
         final int next = Ui.dark ? 1 : 2;
-        round(h, Ui.dark ? "sun" : "moon", Ui.dark ? "Ganti ke mode terang" : "Ganti ke mode gelap", () -> {
+        round(h, Ui.dark ? "sun" : "moon", Ui.dark ? L.t("Ganti ke mode terang") : L.t("Ganti ke mode gelap"), () -> {
             App.prefs().edit().putInt("theme", next).apply();
             a.recreate();
         });
         final boolean hide = Store.flag("hide");
-        round(h, hide ? "eye-off" : "eye", hide ? "Tampilkan saldo" : "Sembunyikan saldo", () -> { Store.setFlag("hide", !hide); refresh(); });
+        round(h, hide ? "eye-off" : "eye", hide ? L.t("Tampilkan saldo") : L.t("Sembunyikan saldo"), () -> { Store.setFlag("hide", !hide); refresh(); });
 
         android.view.View[] v = Hero.build(a, h, this::refresh);
         top = (LinearLayout) v[1];
@@ -99,8 +99,8 @@ final class Home extends Screen.Page {
         Ui.pad(p, 20, 0, 20, 0);
         body.addView(p);
         // ── menu cepat ──
-        String[][] menu = {{"file-text", "Rekap PDF"}, {"file-spreadsheet", "Rekap Excel"}, {"m-scan", "Scan struk"}, {"m-riwayat", "Kalender"},
-                {"m-budget", "Budget"}, {"m-tabungan", "Tabungan"}, {"repeat", "Terjadwal"}, {"c-dompet", "Dompet"}};
+        String[][] menu = {{"file-text", L.t("Rekap PDF")}, {"file-spreadsheet", L.t("Rekap Excel")}, {"m-scan", L.t("Scan struk")}, {"m-riwayat", L.t("Kalender")},
+                {"m-budget", L.t("Budget")}, {"m-tabungan", L.t("Tabungan")}, {"repeat", L.t("Terjadwal")}, {"c-dompet", L.t("Dompet")}};
         Runnable[] go = {() -> new DataPage(a).quick(true), () -> new DataPage(a).quick(false), () -> Scan.open(a), () -> { Store.setFlag("kalender", true); Store.setFlag("kal_tutup", false); a.showTab(1); },
                 () -> a.openSub(new Budget(a)), () -> a.openSub(new Goals(a)), () -> a.openSub(new Recurring(a)), () -> a.openSub(new Dompet(a))};
         LinearLayout r = null;
@@ -115,9 +115,9 @@ final class Home extends Screen.Page {
             Ui.add(r, q, 0, Ui.W, 1, i % 4 == 0 ? 0 : 6, 0, 0, 0);
         }
 
-        title(p, "Terbaru", "Riwayat", () -> a.showTab(1));
+        title(p, L.t("Terbaru"), L.t("Riwayat"), () -> a.showTab(1));
         final List<Tx> recent = Dompet.txs();
-        if (recent.isEmpty()) p.addView(Ui.empty(a, "c-dompet", "Belum ada catatan", "Tekan tombol tambah di bawah untuk mencatat transaksi pertama."));
+        if (recent.isEmpty()) p.addView(Ui.empty(a, "c-dompet", L.t("Belum ada catatan"), L.t("Tekan tombol tambah di bawah untuk mencatat transaksi pertama.")));
         for (int i = 0; i < Math.min(5, recent.size()); i++) {
             final Tx x = recent.get(i);
             TxRow w = new TxRow(a);
@@ -127,8 +127,8 @@ final class Home extends Screen.Page {
         }
 
         LinearLayout t = Ui.row(a);
-        Ui.grow(t, Ui.fit(a, "Arus kas", 19, Ui.text, 8), 0);
-        String[] nm = {"Minggu", "Bulan", "Tahun"};
+        Ui.grow(t, Ui.fit(a, L.t("Arus kas"), 19, Ui.text, 8), 0);
+        String[] nm = {L.t("Minggu"), L.t("Bulan"), L.t("Tahun")};
         for (int i = 0; i < 3; i++) {
             final int k = i;
             TextView x = Ui.center(Ui.text(a, nm[i], 14, i == chart ? Ui.INK : Ui.sub, 7));

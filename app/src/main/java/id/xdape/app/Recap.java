@@ -62,7 +62,7 @@ final class Recap extends Screen.Page {
         }
         String[] o = new String[l.size()];
         for (int i = 0; i < o.length; i++) o[i] = name(span(l.get(i)));
-        Sheet.choose(a, mode == 2 ? "Pilih tahun" : mode == 1 ? "Pilih bulan" : "Pilih 7 hari", o, l.indexOf(off), i -> { off = l.get(i); first = true; refresh(); });
+        Sheet.choose(a, mode == 2 ? L.t("Pilih tahun") : mode == 1 ? L.t("Pilih bulan") : L.t("Pilih 7 hari"), o, l.indexOf(off), i -> { off = l.get(i); first = true; refresh(); });
     }
 
     @Override void fill() {
@@ -76,15 +76,15 @@ final class Recap extends Screen.Page {
         ImageView dn = new ImageView(a);
         dn.setImageDrawable(new Icon("chevron-down", Ui.text, Ui.dp(19), 2.6f));
         Ui.add(now, dn, 19, 19, 0, 4, 0, 0, 0);
-        now.setContentDescription("Pilih periode, sekarang " + name(s));
+        now.setContentDescription(L.t("Pilih periode, sekarang ") + name(s));
         Ui.press(now, this::pick);
-        body.addView(header("Rekap", now));
+        body.addView(header(L.t("Rekap"), now));
 
         LinearLayout c = Ui.row(a);
         c.setBackground(Ui.box(Ui.raised, 24));
         Ui.pad(c, 3, 3, 3, 3);
-        c.addView(arrow("back", "Sebelumnya", move(-1) != off, () -> { if (move(-1) == off) return; off = move(-1); first = true; refresh(); }));
-        String[] n = {"7 hari", "Bulan", "Tahun"};
+        c.addView(arrow("back", L.t("Sebelumnya"), move(-1) != off, () -> { if (move(-1) == off) return; off = move(-1); first = true; refresh(); }));
+        String[] n = {L.t("7 hari"), L.t("Bulan"), L.t("Tahun")};
         for (int i = 0; i < 3; i++) {
             final int k = i;
             TextView t = Ui.center(Ui.fit(a, n[i], 15, i == mode ? Ui.INK : Ui.text, 7));
@@ -92,7 +92,7 @@ final class Recap extends Screen.Page {
             Ui.press(t, () -> { mode = k; off = 0; first = true; refresh(); });
             Ui.add(c, t, 0, 42, 1, 0, 0, 0, 0);
         }
-        c.addView(arrow("chevron-right", "Berikutnya", off < 0, () -> { if (off < 0) { off = move(1); first = true; refresh(); } }));
+        c.addView(arrow("chevron-right", L.t("Berikutnya"), off < 0, () -> { if (off < 0) { off = move(1); first = true; refresh(); } }));
         Ui.add(body, c, 10);
 
         final boolean hide = Store.flag("hide");
@@ -102,24 +102,24 @@ final class Recap extends Screen.Page {
         LinearLayout k = Ui.add(body, Ui.col(a), 12);
         k.setBackground(Ui.box(Ui.tema.box, 30));
         Ui.pad(k, 18, 16, 18, 16);
-        k.addView(Ui.text(a, "Uang masuk", 16, Ui.text, 7));
+        k.addView(Ui.text(a, L.c("Recap", "Uang masuk"), 16, Ui.text, 7));
         Ui.add(k, Ui.fit(a, rp(v[0], hide), 30, Ui.green, 9), 1);
         Ui.add(k, new Split(a, v[0], v[1], first), Ui.M, 34, 0, 0, 10, 0, 10);
         LinearLayout r = Ui.row(a);
-        Ui.grow(r, fig("Keluar", rp(v[1], hide), Ui.red, Gravity.START), 0);
-        Ui.grow(r, fig(net < 0 ? "Kurang" : "Sisa", rp(Math.abs(net), hide), net < 0 ? Ui.red : Ui.link, Gravity.END), 12);
+        Ui.grow(r, fig(L.c("Recap", "Keluar"), rp(v[1], hide), Ui.red, Gravity.START), 0);
+        Ui.grow(r, fig(net < 0 ? L.t("Kurang") : L.t("Sisa"), rp(Math.abs(net), hide), net < 0 ? Ui.red : Ui.link, Gravity.END), 12);
         k.addView(r);
         if (was[1] > 0 && v[1] > 0) {
             long d = Math.round((v[1] - was[1]) * 100.0 / was[1]);
-            String p = mode == 0 ? "7 hari sebelumnya" : mode == 1 ? Fmt.BULAN[Fmt.month(span(off - 1)[0])] : span(off - 1)[0].substring(0, 4);
+            String p = mode == 0 ? L.t("7 hari sebelumnya") : mode == 1 ? Fmt.BULAN[Fmt.month(span(off - 1)[0])] : span(off - 1)[0].substring(0, 4);
             boolean running = off == 0 && mode > 0;
-            String t = d == 0 ? "Pengeluaran sama dengan " + p : "Pengeluaran " + (d > 0 ? "naik " : "turun ") + Math.abs(d) + "% dibanding " + p + (running ? " (periode ini belum selesai)" : "");
+            String t = d == 0 ? L.t("Pengeluaran sama dengan ") + p : L.t("Pengeluaran ") + (d > 0 ? L.t("naik ") : L.t("turun ")) + Math.abs(d) + L.t("% dibanding ") + p + (running ? L.t(" (periode ini belum selesai)") : "");
             LinearLayout z = Ui.row(a);
             Ui.add(z, Ui.icon(a, d > 0 ? "arrow-up" : "arrow-down", d > 0 ? Ui.red : Ui.green, 17), 17, 17, 0, 0, 0, 8, 0);
             Ui.grow(z, Ui.lines(Ui.text(a, t, 14, Ui.text, 7)), 0);
             Ui.add(k, z, 12);
         }
-        if (l.isEmpty()) { body.addView(Ui.empty(a, "m-rekap", "Belum ada data", "Tidak ada transaksi pada periode ini.")); return; }
+        if (l.isEmpty()) { body.addView(Ui.empty(a, "m-rekap", L.t("Belum ada data"), L.t("Tidak ada transaksi pada periode ini."))); return; }
 
         where(l, s, false, v[1], hide);
 
@@ -141,21 +141,21 @@ final class Recap extends Screen.Page {
         }
         if (v[1] > 0) {
             LinearLayout q = Ui.row(a);
-            Ui.grow(q, Ui.fit(a, mode == 2 ? "Keluar per bulan" : "Keluar per hari", 19, Ui.text, 8), 0);
-            Ui.add(q, Ui.fit(a, "Tertinggi " + (mode == 2 ? Fmt.BLN[top + 1] : Fmt.day(Fmt.fromEpoch(z + top)) + " " + Fmt.BLN[Fmt.month(Fmt.fromEpoch(z + top))]) + ", " + rp(to[top], hide), 14, Ui.sub, 5), Ui.W, Ui.W, 0, 10, 0, 0, 0);
+            Ui.grow(q, Ui.fit(a, mode == 2 ? L.t("Keluar per bulan") : L.t("Keluar per hari"), 19, Ui.text, 8), 0);
+            Ui.add(q, Ui.fit(a, L.t("Tertinggi ") + (mode == 2 ? Fmt.BLN[top + 1] : Fmt.day(Fmt.fromEpoch(z + top)) + " " + Fmt.BLN[Fmt.month(Fmt.fromEpoch(z + top))]) + ", " + rp(to[top], hide), 14, Ui.sub, 5), Ui.W, Ui.W, 0, 10, 0, 0, 0);
             Ui.add(body, q, 20);
-            Ui.add(body, new Charts.Days(a, to, few, at, mode == 2 ? "" : "Hari ini", first), Ui.M, 158, 0, 0, 10, 0, 0);
+            Ui.add(body, new Charts.Days(a, to, few, at, mode == 2 ? "" : L.t("Hari ini"), first), Ui.M, 158, 0, 0, 10, 0, 0);
         }
 
         where(l, s, true, v[0], hide);
 
         // ── tren rinci ──
-        Ui.add(body, Ui.text(a, mode == 2 ? "Tren per bulan — " + s[0].substring(0, 4) : mode == 1 ? "Tren harian — " + Fmt.BULAN[Fmt.month(s[0])] : "Tren harian", 19, Ui.text, 8), 24);
+        Ui.add(body, Ui.text(a, mode == 2 ? L.t("Tren per bulan — ") + s[0].substring(0, 4) : mode == 1 ? L.t("Tren harian — ") + Fmt.BULAN[Fmt.month(s[0])] : L.t("Tren harian"), 19, Ui.text, 8), 24);
         Charts.Lines g = new Charts.Lines(a);
         Ui.add(body, g, Ui.M, 250, 0, 0, 12, 0, 0);
         g.set(ti, to, lab, full, first);
 
-        Ui.add(body, Ui.btn(a, "Buat laporan PDF atau Excel", false, () -> a.openSub(new DataPage(a))), 18);
+        Ui.add(body, Ui.btn(a, L.t("Buat laporan PDF atau Excel"), false, () -> a.openSub(new DataPage(a))), 18);
     }
     private static String rp(long n, boolean hide) { return hide ? "Rp ••••••" : Fmt.rp(n); }
 
@@ -166,7 +166,7 @@ final class Recap extends Screen.Page {
         if (map.isEmpty()) return;
         ArrayList<String> cats = new ArrayList<>(map.keySet());
         Collections.sort(cats, (x, y) -> Long.compare(map.get(y), map.get(x)));
-        Ui.add(body, Ui.text(a, income ? "Dari mana uang masuk" : "Ke mana uang pergi", 19, Ui.text, 8), Ui.M, Ui.W, 0, 0, 20, 0, 4);
+        Ui.add(body, Ui.text(a, income ? L.t("Dari mana uang masuk") : L.t("Ke mana uang pergi"), 19, Ui.text, 8), Ui.M, Ui.W, 0, 0, 20, 0, 4);
         long most = map.get(cats.get(0));
         for (final String cat : cats) {
             long n = map.get(cat);
@@ -181,7 +181,7 @@ final class Recap extends Screen.Page {
             w.addView(v, new LinearLayout.LayoutParams(Ui.M, Ui.W));
             w.addView(p, new LinearLayout.LayoutParams(Ui.M, Ui.W));
             Ui.add(q, w, 100, Ui.W, 0, 0, 0, 0, 0);
-            Ui.press(q, () -> { History.only(Cats.name(cat), mode == 1 ? s[0].substring(0, 7) : ""); a.showTab(1); });
+            Ui.press(q, () -> { History.only(Cats.say(cat), mode == 1 ? s[0].substring(0, 7) : ""); a.showTab(1); });
             body.addView(q);
         }
     }
@@ -213,7 +213,7 @@ final class Recap extends Screen.Page {
         Split(MainActivity a, long in, long out, boolean anim) {
             super(a);
             part = in <= 0 ? out > 0 ? 1 : -1 : Math.min(1, out / (float) in);
-            setContentDescription(in > 0 ? "Keluar " + Math.round(out * 100.0 / in) + " persen dari uang masuk" : "Belum ada uang masuk");
+            setContentDescription(in > 0 ? L.c("Recap", "Keluar ") + Math.round(out * 100.0 / in) + L.t(" persen dari uang masuk") : L.t("Belum ada uang masuk"));
             if (anim) Charts.run(this, f -> t = f, 600);
         }
         private void piece(android.graphics.Canvas c, float x, float y, float a, float b, int color) {

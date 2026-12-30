@@ -26,11 +26,11 @@ import java.net.URL;
 /** Scan struk: foto dikirim ke OpenAI memakai API key akun, hasilnya diperiksa dulu di form sebelum disimpan. */
 final class Scan {
     static void open(final MainActivity a) {
-        final Sheet s = new Sheet(a, "Scan struk", false);
-        s.body.addView(Ui.lines(Ui.text(a, "Foto nota dengan cahaya cukup dan pastikan total belanja terlihat. Hasilnya bisa Anda periksa sebelum disimpan.", 14.5f, Ui.sub, 5)));
+        final Sheet s = new Sheet(a, L.t("Scan struk"), false);
+        s.body.addView(Ui.lines(Ui.text(a, L.t("Foto nota dengan cahaya cukup dan pastikan total belanja terlihat. Hasilnya bisa Anda periksa sebelum disimpan."), 14.5f, Ui.sub, 5)));
         android.widget.LinearLayout r = Ui.row(a);
-        Ui.grow(r, Ui.btn(a, "Pilih gambar", false, () -> { a.close(s); gallery(a, MainActivity.REQ_GALLERY); }), 0);
-        Ui.grow(r, Ui.btn(a, "Ambil foto", true, () -> { a.close(s); camera(a, MainActivity.REQ_CAMERA); }), 10);
+        Ui.grow(r, Ui.btn(a, L.t("Pilih gambar"), false, () -> { a.close(s); gallery(a, MainActivity.REQ_GALLERY); }), 0);
+        Ui.grow(r, Ui.btn(a, L.t("Ambil foto"), true, () -> { a.close(s); camera(a, MainActivity.REQ_CAMERA); }), 10);
         s.footer(r);
         a.open(s);
     }
@@ -39,18 +39,18 @@ final class Scan {
         Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u);
         i.setClipData(ClipData.newRawUri("", u));
         i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try { a.startActivityForResult(i, req); } catch (ActivityNotFoundException e) { a.toast("Aplikasi kamera tidak ditemukan", true); }
+        try { a.startActivityForResult(i, req); } catch (ActivityNotFoundException e) { a.toast(L.t("Aplikasi kamera tidak ditemukan"), true); }
     }
     static void gallery(MainActivity a, int req) {
         try { a.startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), req); }
-        catch (ActivityNotFoundException e) { a.toast("Aplikasi galeri tidak ditemukan", true); }
+        catch (ActivityNotFoundException e) { a.toast(L.t("Aplikasi galeri tidak ditemukan"), true); }
     }
 
     static final class Fail extends Exception { Fail(String m) { super(m); } }
 
     static void read(final MainActivity a, final Uri u) {
-        final Sheet s = new Sheet(a, "Membaca struk...", false);
-        s.body.addView(Ui.lines(Ui.text(a, "Biasanya selesai dalam beberapa detik.", 14.5f, Ui.sub, 5)));
+        final Sheet s = new Sheet(a, L.t("Membaca struk..."), false);
+        s.body.addView(Ui.lines(Ui.text(a, L.t("Biasanya selesai dalam beberapa detik."), 14.5f, Ui.sub, 5)));
         final int g = Store.gen();
         a.open(s);
         App.web.execute(() -> {
@@ -58,11 +58,11 @@ final class Scan {
             String err = null;
             try {
                 String key = Api.call("user-doc", "GET", null).getJSONObject("doc").optString("openaiKey");
-                if (key.length() == 0) throw new Fail("Isi OpenAI API key di Pengaturan dulu");
+                if (key.length() == 0) throw new Fail(L.t("Isi OpenAI API key di Pengaturan dulu"));
                 t = ask(key, image(u));
             } catch (Fail e) { err = e.getMessage(); }
             catch (Api.Err e) { err = e.getMessage(); }
-            catch (Exception e) { err = "Struk gagal dibaca, coba foto ulang"; }
+            catch (Exception e) { err = L.t("Struk gagal dibaca, coba foto ulang"); }
             final Tx tx = t; final String er = err;
             App.main.post(() -> {
                 if (s.closing || g != Store.gen()) return;       // dibatalkan
@@ -78,7 +78,7 @@ final class Scan {
     static Bitmap load(Uri u, int max) throws IOException, Fail {
         File f = FileProv.file("baca.jpg");
         try (InputStream in = App.ctx().getContentResolver().openInputStream(u); FileOutputStream o = new FileOutputStream(f)) {
-            if (in == null) throw new Fail("Gambar tidak bisa dibuka");
+            if (in == null) throw new Fail(L.t("Gambar tidak bisa dibuka"));
             byte[] b = new byte[16384];
             int n;
             while ((n = in.read(b)) > 0) o.write(b, 0, n);
@@ -88,11 +88,11 @@ final class Scan {
             q.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(f.getPath(), q);
             int big = Math.max(q.outWidth, q.outHeight);
-            if (big <= 0) throw new Fail("Gambar tidak bisa dibuka");
+            if (big <= 0) throw new Fail(L.t("Gambar tidak bisa dibuka"));
             q.inJustDecodeBounds = false;
             q.inSampleSize = Integer.highestOneBit(Math.max(1, big / max));
             Bitmap b = BitmapFactory.decodeFile(f.getPath(), q);
-            if (b == null) throw new Fail("Gambar tidak bisa dibuka");
+            if (b == null) throw new Fail(L.t("Gambar tidak bisa dibuka"));
             int o = new ExifInterface(f.getPath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
             Matrix m = new Matrix();
             float k = Math.min(1f, max / (float) Math.max(b.getWidth(), b.getHeight()));
@@ -131,15 +131,15 @@ final class Scan {
             c.setFixedLengthStreamingMode(body.length);
             c.getOutputStream().write(body);
             int st = c.getResponseCode();
-            if (st == 401) throw new Fail("OpenAI API key ditolak, periksa di Pengaturan");
-            if (st == 429) throw new Fail("Kuota OpenAI habis atau terlalu sering, coba lagi nanti");
-            if (st != 200) throw new Fail("OpenAI sedang bermasalah (" + st + ")");
+            if (st == 401) throw new Fail(L.t("OpenAI API key ditolak, periksa di Pengaturan"));
+            if (st == 429) throw new Fail(L.t("Kuota OpenAI habis atau terlalu sering, coba lagi nanti"));
+            if (st != 200) throw new Fail(L.t("OpenAI sedang bermasalah (") + st + ")");
             return parse(new JSONObject(Api.read(c.getInputStream())).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content"));
         } finally { c.disconnect(); }
     }
     static Tx parse(String text) throws JSONException, Fail {
         JSONObject r = new JSONObject(text.replace("```json", "").replace("```", "").trim());
-        if (r.has("error")) throw new Fail("Gambar ini bukan struk atau nota");
+        if (r.has("error")) throw new Fail(L.t("Gambar ini bukan struk atau nota"));
         boolean in = "income".equals(r.optString("type"));
         String cat = "", want = r.optString("cat");
         for (Cats.Cat k : in ? Cats.IN : Cats.OUT) if (k.val.equals(want) || want.length() > 3 && want.contains(k.name)) cat = k.val;

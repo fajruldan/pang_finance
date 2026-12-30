@@ -41,6 +41,7 @@ public class MainActivity extends Activity implements Store.Listener {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        L.load();                                       // bahasa HP bisa saja baru diganti; layar dibuat ulang oleh Android
         Ui.init(this);
         getWindow().setBackgroundDrawable(new ColorDrawable(Ui.bg));
         getWindow().setNavigationBarContrastEnforced(false);
@@ -55,7 +56,7 @@ public class MainActivity extends Activity implements Store.Listener {
         getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         Store.listener = this;
         boolean known = Store.uid.length() > 0 || Store.restoreUser();
-        if (known && Store.idleExpired()) { logoutServer(); Reminder.logout(this, "Tidak dipakai selama 7 hari"); Store.signOut(); showLogin("Anda keluar otomatis karena 7 hari tidak dipakai."); return; }
+        if (known && Store.idleExpired()) { logoutServer(); Reminder.logout(this, L.t("Tidak dipakai selama 7 hari")); Store.signOut(); showLogin(L.t("Anda keluar otomatis karena 7 hari tidak dipakai.")); return; }
         if (!known) { showLogin(null); return; }
         startApp();
     }
@@ -102,7 +103,7 @@ public class MainActivity extends Activity implements Store.Listener {
         lastRenew = System.currentTimeMillis();                  // sesi baru saja dibuat, tidak perlu diperpanjang dulu
         Hero.period = 1;
         Form.hide(root);
-        final Curtain c = new Curtain(this, true, "Selamat datang", Store.user);
+        final Curtain c = new Curtain(this, true, L.t("Selamat datang"), Store.user);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
         bars(true);
         c.play(() -> {
@@ -113,9 +114,9 @@ public class MainActivity extends Activity implements Store.Listener {
         }, () -> { root.removeView(c); bars(!Ui.dark); });
     }
     void logout() {
-        Sheet.confirm(this, "Keluar dari x-dape?", Store.pending() > 0
-                ? Store.pending() + " perubahan belum terkirim ke database. Data itu tetap disimpan di HP ini dan dikirim saat Anda masuk lagi."
-                : "Data Anda aman di database dan muncul lagi saat masuk.", "Logout", true, 0, () -> leave(null));
+        Sheet.confirm(this, L.t("Logout"), Store.pending() > 0
+                ? L.n(Store.pending(), " perubahan belum terkirim ke database. Data itu tetap disimpan di HP ini dan dikirim saat Anda masuk lagi.")
+                : L.t("Data Anda aman di database dan muncul lagi saat masuk."), L.t("Logout"), true, 0, () -> leave(null));
     }
     private void logoutServer() {
         App.net.execute(() -> {
@@ -129,7 +130,7 @@ public class MainActivity extends Activity implements Store.Listener {
         logoutServer();
         Store.signOut();
         Form.hide(root);
-        final Curtain c = new Curtain(this, false, "Sampai jumpa", why == null ? "Anda sudah logout" : why);
+        final Curtain c = new Curtain(this, false, L.t("Sampai jumpa"), why == null ? L.t("Anda sudah logout") : why);
         root.addView(c, Ui.fl(Ui.M, Ui.M, 0));
         c.bringToFront();
         bars(false);
@@ -218,7 +219,7 @@ public class MainActivity extends Activity implements Store.Listener {
         else if (System.currentTimeMillis() - lastBack < 2400) { lastBack = 0; moveTaskToBack(true); }
         else {
             lastBack = System.currentTimeMillis();
-            toast("Tekan sekali lagi untuk keluar", "log-out", Ui.sub, Ui.raised, 2400);
+            toast(L.t("Tekan sekali lagi untuk keluar"), "log-out", Ui.sub, Ui.raised, 2400);
         }
     }
     /** Cadangan untuk HP yang masih memakai jalur tombol kembali lama. */
@@ -228,7 +229,7 @@ public class MainActivity extends Activity implements Store.Listener {
     boolean back() {
         if (!sheets.isEmpty()) {
             Sheet s = sheets.get(sheets.size() - 1);
-            if (s.locked && s.filled.getAsBoolean()) toast("Tekan tombol X untuk menutup", true); else close(s);
+            if (s.locked && s.filled.getAsBoolean()) toast(L.t("Tekan tombol X untuk menutup"), true); else close(s);
             return true;
         }
         if (subs.isEmpty()) return false;
@@ -269,7 +270,7 @@ public class MainActivity extends Activity implements Store.Listener {
         final int g = Store.gen();
         App.net.execute(() -> {
             try { Api.call("me", "GET", null); }
-            catch (Api.Err e) { if (e.status == 401) Store.kicked(g, "Sesi sudah berakhir. Silakan masuk lagi."); else lastRenew = 0; }
+            catch (Api.Err e) { if (e.status == 401) Store.kicked(g, L.t("Sesi sudah berakhir. Silakan masuk lagi.")); else lastRenew = 0; }
         });
     }
     private final Runnable tick = new Runnable() {
@@ -285,7 +286,7 @@ public class MainActivity extends Activity implements Store.Listener {
         Air.awake(true);
         Store.listener = this;
         if (login == null && Store.uid.length() > 0) {
-            if (Store.idleExpired()) { leave("Keluar otomatis karena 7 hari tidak dipakai"); return; }
+            if (Store.idleExpired()) { leave(L.t("Keluar otomatis karena 7 hari tidak dipakai")); return; }
             Store.touch();
         }
         App.main.removeCallbacks(tick);
@@ -351,7 +352,7 @@ public class MainActivity extends Activity implements Store.Listener {
         if (req != REQ_NOTIF) return;
         boolean ok = r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED;
         Store.setFlag("notif", ok);
-        if (ok) { toast("Notifikasi dinyalakan"); Reminder.schedule(this); if (!Reminder.masuk(this)) Reminder.hello(this); } else toast("Izin notifikasi ditolak. Nyalakan lewat Setelan HP.", true);
+        if (ok) { toast(L.t("Notifikasi dinyalakan")); Reminder.schedule(this); if (!Reminder.masuk(this)) Reminder.hello(this); } else toast(L.t("Izin notifikasi ditolak. Nyalakan lewat Setelan HP."), true);
         if (cur != null) cur.refresh();
     }
 }

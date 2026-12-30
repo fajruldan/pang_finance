@@ -21,16 +21,16 @@ final class DataPage extends Screen.Page {
     @Override void sync() { refresh(); }
 
     @Override void fill() {
-        body.addView(header("Laporan & data", null));
-        section("Buat laporan");
-        item(body, "file-text", "Export PDF", "Ringkasan, grafik, dan daftar transaksi", null, () -> ask(true));
-        item(body, "file-spreadsheet", "Export Excel", "Rekap, grafik, dan daftar transaksi", null, () -> ask(false));
-        if (Dompet.note().length() > 0) Ui.add(body, Ui.lines(Ui.text(a, Dompet.note() + " Nyalakan dompet lain kalau ingin ikut masuk laporan.", 14, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
+        body.addView(header(L.t("Laporan & data"), null));
+        section(L.t("Buat laporan"));
+        item(body, "file-text", L.t("Export PDF"), L.t("Ringkasan, grafik, dan daftar transaksi"), null, () -> ask(true));
+        item(body, "file-spreadsheet", L.t("Export Excel"), L.t("Rekap, grafik, dan daftar transaksi"), null, () -> ask(false));
+        if (Dompet.note().length() > 0) Ui.add(body, Ui.lines(Ui.text(a, Dompet.note() + L.t(" Nyalakan dompet lain kalau ingin ikut masuk laporan."), 14, Ui.muted, 5)), Ui.M, Ui.W, 0, 4, 10, 4, 0);
 
         section("Database");
         int p = Store.pending();
-        String s = Store.syncing ? "Menyinkronkan..." : Store.syncError.length() > 0 ? Store.syncError : Fmt.num(Store.txs.size()) + " transaksi" + (Store.lastSync > 0 ? ", sinkron " + Fmt.waktu(Store.lastSync) : "");
-        item(body, "refresh-cw", "Sinkronkan sekarang", s + (p > 0 && !Store.syncing ? ". " + p + " perubahan menunggu dikirim" : ""), null, a::pull);
+        String s = Store.syncing ? L.t("Menyinkronkan...") : Store.syncError.length() > 0 ? Store.syncError : L.n(Store.txs.size(), " transaksi") + (Store.lastSync > 0 ? L.t(", sinkron ") + Fmt.waktu(Store.lastSync) : "");
+        item(body, "refresh-cw", L.t("Sinkronkan sekarang"), s + (p > 0 && !Store.syncing ? ". " + L.n(p, " perubahan menunggu dikirim") : ""), null, a::pull);
         if (Store.syncWarn.length() > 0) {
             LinearLayout w = Ui.row(a);
             w.setBackground(Ui.box(Ui.amberBg, 16));
@@ -38,19 +38,19 @@ final class DataPage extends Screen.Page {
             Ui.grow(w, Ui.lines(Ui.text(a, Store.syncWarn, 15, Ui.amber, 7)), 0);
             Ui.add(body, w, 8);
         }
-        item(body, "cloud-download", "Pulihkan dari database", "Ganti isi HP ini dengan data di database", null, () -> {
-            if (!App.online()) { a.toast("Tidak ada koneksi internet", true); return; }
-            Sheet.confirm(a, "Pulihkan dari database?", "Isi di HP ini diganti dengan data di database. Perubahan yang belum terkirim akan hilang.", "Pulihkan", true, 0, () -> { a.busy("Mengambil data..."); Store.restore(); });
+        item(body, "cloud-download", L.t("Pulihkan dari database"), L.t("Ganti isi HP ini dengan data di database"), null, () -> {
+            if (!App.online()) { a.toast(L.t("Tidak ada koneksi internet"), true); return; }
+            Sheet.confirm(a, L.t("Pulihkan dari database?"), L.t("Isi di HP ini diganti dengan data di database. Perubahan yang belum terkirim akan hilang."), L.t("Pulihkan"), true, 0, () -> { a.busy(L.t("Mengambil data...")); Store.restore(); });
         });
 
-        section("Zona berbahaya");
-        Ui.add(body, Ui.danger(a, "Hapus semua transaksi", this::wipe), 8);
+        section(L.t("Zona berbahaya"));
+        Ui.add(body, Ui.danger(a, L.t("Hapus semua transaksi"), this::wipe), 8);
     }
     private void wipe() {
         final int n = Store.txs.size();
-        if (n == 0) { a.toast("Tidak ada transaksi untuk dihapus", true); return; }
-        Sheet.confirm(a, "Hapus semua transaksi?", Fmt.num(n) + " transaksi akan dihapus dari HP ini dan dari database, jadi hilang di semua perangkat. Buat laporan Excel dulu kalau masih diperlukan.\n\nBudget, tabungan, dan jadwal tidak ikut terhapus.", "Lanjutkan", true, 0, () ->
-                Sheet.confirm(a, "Benar-benar hapus?", "Tindakan ini tidak bisa dibatalkan.", "Hapus", true, 3, () -> { Store.wipe(); a.toast(Fmt.num(n) + " transaksi dihapus"); }));
+        if (n == 0) { a.toast(L.t("Tidak ada transaksi untuk dihapus"), true); return; }
+        Sheet.confirm(a, L.t("Hapus semua transaksi?"), L.n(n, " transaksi akan dihapus dari HP ini dan dari database, jadi hilang di semua perangkat. Buat laporan Excel dulu kalau masih diperlukan.\n\nBudget, tabungan, dan jadwal tidak ikut terhapus."), L.t("Lanjutkan"), true, 0, () ->
+                Sheet.confirm(a, L.t("Benar-benar hapus?"), L.t("Tindakan ini tidak bisa dibatalkan."), L.t("Hapus"), true, 3, () -> { Store.wipe(); a.toast(L.n(n, " transaksi dihapus")); }));
     }
 
     static final String[] PERIOD = {"Bulan Ini", "Bulan Lalu", "2 Minggu Terakhir", "3 Bulan Terakhir", "1 Tahun Terakhir", "Semua Data"};
@@ -73,16 +73,16 @@ final class DataPage extends Screen.Page {
     private static int period;
 
     private void ask(final boolean pdf) {
-        final Sheet s = new Sheet(a, pdf ? "Export PDF" : "Export Excel", false);
+        final Sheet s = new Sheet(a, pdf ? L.t("Export PDF") : L.t("Export Excel"), false);
         final Charts.Toggle list = toggle(true), recap = toggle(true);
         if (pdf) {
-            option(s.body, "Daftar transaksi", "Semua transaksi pada periode ini", list);
-            option(s.body, "Ringkasan", "Total, grafik, dan pengeluaran per kategori", recap);
+            option(s.body, L.t("Daftar transaksi"), L.t("Semua transaksi pada periode ini"), list);
+            option(s.body, L.t("Ringkasan"), L.t("Total, grafik, dan pengeluaran per kategori"), recap);
         }
         final android.widget.TextView[] t = new android.widget.TextView[1];
-        t[0] = Form.picker(s.body, "Periode", "calendar", PERIOD[period], () -> Sheet.choose(a, "Periode", PERIOD, period, i -> { period = i; t[0].setText(PERIOD[i]); }));
-        s.footer(Ui.btn(a, pdf ? "Buat PDF" : "Buat Excel", true, () -> {
-            if (pdf && !list.on && !recap.on) { a.toast("Pilih minimal satu isi laporan", true); return; }
+        t[0] = Form.picker(s.body, L.t("Periode"), "calendar", L.t(PERIOD[period]), () -> Sheet.choose(a, L.t("Periode"), L.all(PERIOD), period, i -> { period = i; t[0].setText(L.t(PERIOD[i])); }));
+        s.footer(Ui.btn(a, pdf ? L.t("Buat PDF") : L.t("Buat Excel"), true, () -> {
+            if (pdf && !list.on && !recap.on) { a.toast(L.t("Pilih minimal satu isi laporan"), true); return; }
             if (make(pdf, period, recap.on, list.on)) a.close(s);
         }));
         a.open(s);
@@ -104,23 +104,23 @@ final class DataPage extends Screen.Page {
     void quick(final boolean pdf) {
         java.util.TreeSet<String> ym = new java.util.TreeSet<>(java.util.Collections.reverseOrder()), yr = new java.util.TreeSet<>(java.util.Collections.reverseOrder());
         for (Tx x : Dompet.txs()) { ym.add(x.date.substring(0, 7)); yr.add(x.date.substring(0, 4)); }
-        if (ym.isEmpty()) { a.toast("Belum ada transaksi untuk direkap", true); return; }
+        if (ym.isEmpty()) { a.toast(L.t("Belum ada transaksi untuk direkap"), true); return; }
         final java.util.ArrayList<String[]> l = new java.util.ArrayList<>();
         for (String m : ym) l.add(new String[]{m + "-01", Fmt.ymLast(m), Fmt.ymLabel(m)});
-        for (String y : yr) l.add(new String[]{y + "-01-01", y + "-12-31", "Tahun " + y});
+        for (String y : yr) l.add(new String[]{y + "-01-01", y + "-12-31", L.t("Tahun ") + y});
         String[] all = span(5);
-        l.add(new String[]{all[0], all[1], "Semua waktu"});
+        l.add(new String[]{all[0], all[1], L.t("Semua waktu")});
         String[] o = new String[l.size()];
         for (int i = 0; i < o.length; i++) o[i] = l.get(i)[2];
-        Sheet.choose(a, pdf ? "Rekap PDF" : "Rekap Excel", o, -1, i -> make(pdf, l.get(i), o[i], o[i].replace(' ', '-'), true, true));
+        Sheet.choose(a, pdf ? L.t("Rekap PDF") : L.t("Rekap Excel"), o, -1, i -> make(pdf, l.get(i), o[i], o[i].replace(' ', '-'), true, true));
     }
-    private boolean make(boolean pdf, int i, boolean recap, boolean list) { return make(pdf, span(i), PERIOD[i], SHORT[i], recap, list); }
+    private boolean make(boolean pdf, int i, boolean recap, boolean list) { return make(pdf, span(i), L.t(PERIOD[i]), L.t(SHORT[i]), recap, list); }
     private boolean make(final boolean pdf, final String[] s, final String label, final String part, final boolean recap, final boolean list) {
         final List<Tx> l = Store.range(s[0], s[1]);
-        if (l.isEmpty()) { a.toast("Tidak ada transaksi pada periode ini", true); return false; }
-        a.busy("Menyiapkan laporan...");
+        if (l.isEmpty()) { a.toast(L.t("Tidak ada transaksi pada periode ini"), true); return false; }
+        a.busy(L.t("Menyiapkan laporan..."));
         final int gen = Store.gen();
-        final String user = Store.user, name = (pdf ? "xdape-laporan-" : "xdape-") + part + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
+        final String user = Store.user, name = (pdf ? L.t("xdape-laporan-") : "xdape-") + part + "-" + Fmt.today() + (pdf ? ".pdf" : ".xlsx");
         App.web.execute(() -> {
             boolean ok = true, kept = false;
             File f = FileProv.file(name);
@@ -133,17 +133,17 @@ final class DataPage extends Screen.Page {
             App.main.post(() -> {
                 if (good && gen == Store.gen()) Reminder.laporan(App.ctx(), name, label, l.size(), saved);   // juga kalau aplikasi sudah ditinggal
                 if (a.isFinishing()) return;
-                if (good) ready(name, saved); else a.toast("Laporan gagal dibuat, coba lagi", true);
+                if (good) ready(name, saved); else a.toast(L.t("Laporan gagal dibuat, coba lagi"), true);
             });
         });
         return true;
     }
     private void ready(final String name, boolean saved) {
-        final Sheet s = new Sheet(a, "Laporan siap", false);
-        s.body.addView(Ui.lines(Ui.text(a, name + (saved ? "\nTersimpan di folder Download." : ""), 14.5f, Ui.sub, 5)));
+        final Sheet s = new Sheet(a, L.t("Laporan siap"), false);
+        s.body.addView(Ui.lines(Ui.text(a, name + (saved ? L.t("\nTersimpan di folder Download.") : ""), 14.5f, Ui.sub, 5)));
         LinearLayout r = Ui.row(a);
-        Ui.grow(r, Ui.btn(a, "Bagikan", false, () -> { a.close(s); go(name, true); }), 0);
-        Ui.grow(r, Ui.btn(a, "Buka", true, () -> { a.close(s); go(name, false); }), 10);
+        Ui.grow(r, Ui.btn(a, L.t("Bagikan"), false, () -> { a.close(s); go(name, true); }), 0);
+        Ui.grow(r, Ui.btn(a, L.t("Buka"), true, () -> { a.close(s); go(name, false); }), 10);
         s.footer(r);
         a.open(s);
     }
@@ -152,8 +152,8 @@ final class DataPage extends Screen.Page {
         Intent i = share ? new Intent(Intent.ACTION_SEND).setType(FileProv.mime(name)).putExtra(Intent.EXTRA_STREAM, u) : new Intent(Intent.ACTION_VIEW).setDataAndType(u, FileProv.mime(name));
         i.setClipData(ClipData.newRawUri("", u));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try { a.startActivity(share ? Intent.createChooser(i, "Bagikan laporan").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) : i); }
-        catch (ActivityNotFoundException e) { a.toast("Belum ada aplikasi untuk membuka file ini", true); }
+        try { a.startActivity(share ? Intent.createChooser(i, L.t("Bagikan laporan")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) : i); }
+        catch (ActivityNotFoundException e) { a.toast(L.t("Belum ada aplikasi untuk membuka file ini"), true); }
     }
     /** Simpan ke folder Download (tanpa izin tambahan). */
     private static boolean download(File f, String name) {

@@ -77,7 +77,7 @@ final class Tx {
     String items() { int i = desc.indexOf('\n'); return i < 0 ? "" : desc.substring(i + 1).trim().replaceAll("\\s*\\n\\s*", ", "); }
 
     boolean matches(String q) {
-        return desc.toLowerCase().contains(q) || cat.toLowerCase().contains(q) || svc.toLowerCase().contains(q) || Dompet.on() && wallet.length() > 0 && Dompet.name(wallet).toLowerCase().contains(q)
-                || (q.length() > 2 && Long.toString(amount).contains(q.replace(".", "")));
+        return desc.toLowerCase().contains(q) || cat.toLowerCase().contains(q) || L.en && (Cats.say(cat) + " " + L.t(svc)).toLowerCase().contains(q) || svc.toLowerCase().contains(q) || Dompet.on() && wallet.length() > 0 && Dompet.name(wallet).toLowerCase().contains(q)
+                || (q.length() > 2 && Long.toString(amount).contains(q.replace(".", "").replace(",", "")));
     }
 }

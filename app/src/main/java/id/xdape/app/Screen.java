@@ -40,7 +40,7 @@ abstract class Screen {
         i.setImageDrawable(new Icon("back", Ui.text, Ui.dp(23), 2.6f));
         i.setScaleType(android.widget.ImageView.ScaleType.CENTER);
         i.setBackground(Ui.tap(Ui.raised, 23));
-        i.setContentDescription("Kembali");
+        i.setContentDescription(L.t("Kembali"));
         Ui.press(i, a::back);
         return i;
     }
