@@ -1136,7 +1136,7 @@ function doLogout() {
     moves: []
   };
   historyDateFrom = ''; historyDateTo = ''; historyDateAuto = true;
-  editingTxId = null;
+  editingTxId = null; _trail.length = 0;
   walFilter = '';
   currentPeriod = 'all'; currentFilter = 'all'; currentRecapPeriod = 'week';
   localStorage.removeItem('xdape_last_screen');
@@ -1560,7 +1560,7 @@ function markNav(name) {
   document.getElementById('bottom-nav')?.style.setProperty('--i', MAIN_TABS.indexOf(tab));
   document.body.classList.toggle('sub-screen', !isMain);
 }
-function goBack() { goScreen(_lastTab); }
+function goBack() { goScreen(_trail.length ? _trail.pop() : _lastTab, true); }
 
 // Keyboard HP terbuka: menu bawah & tombol + disembunyikan supaya tidak naik menutupi kolom isian
 (function() {
@@ -1577,7 +1577,13 @@ function goBack() { goScreen(_lastTab); }
 })();
 
 let _navToken = 0;
-function goScreen(name) {
+function goScreen(name, back) {
+  const from = getActiveScreenName();
+  if (!back && from !== name) {                          // ingat halaman sebelumnya; Beranda memulai dari awal lagi
+    const i = _trail.indexOf(name);
+    if (name === 'home') _trail.length = 0; else if (i >= 0) _trail.length = i; else _trail.push(from);
+    if (window._armBack) _armBack();
+  }
   if (name === 'settings' && typeof renderDbStatus === 'function') renderDbStatus();
   document.querySelector('.topbar')?.classList.remove('topbar-hidden');
 
@@ -2516,6 +2522,7 @@ function openEditTx(id) {
   if(dateEl) dateEl.value = tx.date || todayStr();
   setTxType(tx.type || 'expense');
   document.getElementById('modal-title-tx').textContent = 'Edit Transaksi';
+  txStart = txSign();
   document.getElementById('tx-overlay').classList.add('open');
   setTimeout(() => { autoFocus(inp); }, 300);
 }
@@ -4910,3 +4917,51 @@ async function closeTxModal() {
   if (typeof txDrafts !== 'undefined') { txDrafts = []; renderDrafts(); }
   closeEditMode();
 }
+
+
+// ─── TOMBOL KEMBALI (HP: tombol atau geser kembali; komputer: tombol kembali browser dan Esc) ───
+// Form transaksi yang masih kosong, atau belum diubah, langsung tertutup. Kalau sudah ada isinya hanya lewat tombol X.
+let txStart = '';
+const _val = id => document.getElementById(id)?.value || '';
+function txSign() { return [txType, getRaw('tx-amount-input'), _val('tx-desc'), _val('tx-cat'), _val('tx-date'), _val('tx-wallet'), _val('tx-svc'), _val('tx-km')].join('|'); }
+function txFilled() {
+  return editingTxId ? txSign() !== txStart : !!(_val('tx-amount-input').trim() || _val('tx-desc').trim() || _val('tx-km').trim() || txDrafts.length);
+}
+const _trail = [];                                      // halaman yang dibuka sebelum halaman ini
+function topWindow() {
+  const d = [...document.querySelectorAll('body > [id$="-dialog"]')].pop();
+  return d || [...document.querySelectorAll('.overlay.open')].sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0)).pop() || null;
+}
+function closeTop(w) {
+  if (w.id.endsWith('-dialog')) w.remove();
+  else if (w.id === 'tx-overlay') { if (txFilled()) showToast('Tekan tombol X untuk menutup'); else closeTxModal(); }
+  else if (w.id === 'scan-overlay') closeScanModal();
+  else if (!w.id) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));      // kotak konfirmasi: sama dengan Batal
+  else w.classList.remove('open');
+}
+(function () {
+  let armed = !!(history.state && history.state.xd);
+  const inApp = () => document.body.classList.contains('app-ready');
+  const arm = () => { if (!armed && inApp() && (topWindow() || _trail.length || getActiveScreenName() !== 'home')) { armed = true; history.pushState({ xd: 1 }, ''); } };
+  window._armBack = arm;
+  window.addEventListener('popstate', e => {
+    if (e.state && e.state.xd) { armed = true; return; }
+    armed = false;
+    if (!inApp()) return;
+    const w = topWindow();
+    if (w) closeTop(w);
+    else if (_trail.length) goScreen(_trail.pop(), true);
+    else if (getActiveScreenName() !== 'home') goScreen('home', true);
+    else { history.back(); return; }                     // tidak ada yang bisa ditutup: keluar seperti biasa
+    arm();
+  });
+  const mo = new MutationObserver(arm);
+  document.querySelectorAll('.overlay').forEach(o => mo.observe(o, { attributes: true, attributeFilter: ['class'] }));
+  mo.observe(document.body, { childList: true });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.target.closest?.('.cat-picker')) return;
+    const w = topWindow();
+    if (w && w.id) closeTop(w);
+  });
+  document.getElementById('tx-overlay').addEventListener('mousedown', e => { if (e.target.id === 'tx-overlay' && !txFilled()) closeTxModal(); });
+})();
