@@ -79,9 +79,8 @@ class _BerandaState extends State<Beranda> {
     Pantau.on(c);
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _ukur(); });
     final hide = Store.flag('hide'); final (a, b) = Store.sum(Beranda.isiPeriode()); final saldo = Beranda.saldo(Beranda.per), n = Store.pending(), baru = Dompet.txs().take(5).toList(); final (l, ga, gb) = Beranda.arus(_grafik);
-    final menu = [('file-text', L.t('Rekap PDF'), () => rekapCepat(true)), ('file-spreadsheet', L.t('Rekap Excel'), () => rekapCepat(false)), ('m-scan', L.t('Scan struk'), bukaScan),
-      ('m-riwayat', L.t('Kalender'), () { Store.setFlag('kalender', true); Store.setFlag('kal_tutup', false); Inti.tab(1); }), ('m-budget', L.t('Budget'), () => Inti.buka(const LayarBudget())), ('m-tabungan', L.t('Tabungan'), () => Inti.buka(const LayarTabungan())),
-      ('repeat', L.t('Terjadwal'), () => Inti.buka(const LayarTerjadwal())), ('c-dompet', L.t('Dompet'), () => Inti.buka(const LayarDompet()))];
+    final menu = [('file-text', L.t('Rekap PDF'), () => rekapCepat(true)), ('m-scan', L.t('Scan struk'), bukaScan),
+      ('c-dompet', L.t('Dompet'), () => Inti.buka(const LayarDompet())), ('m-riwayat', L.t('Kalender'), () { Store.setFlag('kalender', true); Store.setFlag('kal_tutup', false); Inti.tab(1); })];
     final kepala = Stack(key: _kepala, children: [
       Positioned.fill(child: ValueListenableBuilder(valueListenable: _muka, builder: (_, m, __) => airTema(key: _air, muka: m))),
       Padding(padding: EdgeInsets.fromLTRB(20, MediaQuery.of(c).padding.top + 12, 20, 22), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -102,7 +101,7 @@ class _BerandaState extends State<Beranda> {
     return Halaman(penuh: true, tarik: () async { await Inti.tarik(paksa: true); if (Store.syncError.isNotEmpty) pesan(Store.syncError, true); }, [
       kepala,
       Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        for (var i = 0; i < 8; i += 4) Padding(padding: EdgeInsets.only(top: i == 0 ? 20 : 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var j = i; j < i + 4; j++) ...[if (j > i) gx(6), Expanded(child: Tap(label: menu[j].$2, on: menu[j].$3, child: Column(children: [tanda(menu[j].$1, 54), gy(7), fit(menu[j].$2, 12.5, w.text, 7, at: Alignment.center)])))]])),
+        for (var i = 0; i < menu.length; i += 4) Padding(padding: EdgeInsets.only(top: i == 0 ? 20 : 16), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (var j = i; j < i + 4; j++) ...[if (j > i) gx(6), Expanded(child: Tap(label: menu[j].$2, on: menu[j].$3, child: Column(children: [tanda(menu[j].$1, 54), gy(7), fit(menu[j].$2, 12.5, w.text, 7, at: Alignment.center)])))]])),
         judulBagian(L.t('Terbaru'), Tap(on: () => Inti.tab(1), child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 0, 8), child: txt(L.t('Riwayat'), 15, w.link, 7)))),
         if (baru.isEmpty) hampa('c-dompet', L.t('Belum ada catatan'), L.t('Tekan tombol tambah di bawah untuk mencatat transaksi pertama.')),
         for (final t in baru) barisTx(t, tgl: true, on: () => bukaForm(lama: t)),

@@ -99,10 +99,9 @@ final class Home extends Screen.Page {
         Ui.pad(p, 20, 0, 20, 0);
         body.addView(p);
         // ── menu cepat ──
-        String[][] menu = {{"file-text", L.t("Rekap PDF")}, {"file-spreadsheet", L.t("Rekap Excel")}, {"m-scan", L.t("Scan struk")}, {"m-riwayat", L.t("Kalender")},
-                {"m-budget", L.t("Budget")}, {"m-tabungan", L.t("Tabungan")}, {"repeat", L.t("Terjadwal")}, {"c-dompet", L.t("Dompet")}};
-        Runnable[] go = {() -> new DataPage(a).quick(true), () -> new DataPage(a).quick(false), () -> Scan.open(a), () -> { Store.setFlag("kalender", true); Store.setFlag("kal_tutup", false); a.showTab(1); },
-                () -> a.openSub(new Budget(a)), () -> a.openSub(new Goals(a)), () -> a.openSub(new Recurring(a)), () -> a.openSub(new Dompet(a))};
+        String[][] menu = {{"file-text", L.t("Rekap PDF")}, {"m-scan", L.t("Scan struk")}, {"c-dompet", L.t("Dompet")}, {"m-riwayat", L.t("Kalender")}};
+        Runnable[] go = {() -> new DataPage(a).quick(true), () -> Scan.open(a), () -> a.openSub(new Dompet(a)),
+                () -> { Store.setFlag("kalender", true); Store.setFlag("kal_tutup", false); a.showTab(1); }};
         LinearLayout r = null;
         for (int i = 0; i < menu.length; i++) {
             if (i % 4 == 0) { r = Ui.row(a); r.setGravity(Gravity.TOP); Ui.add(p, r, i == 0 ? 20 : 16); }

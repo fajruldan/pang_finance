@@ -7,7 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'l.dart';
 import 'tx.dart';
 
-const versi = '3.2';
+const versi = '3.3';
 
 class Err implements Exception {
   final String code, message; final int status;
