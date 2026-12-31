@@ -176,6 +176,7 @@ final class Air extends View {
         float w = getWidth(), h = getHeight();
         if (w <= 0) return;
         if (w != madeW || h != madeH) make(w, h);
+        if (!inks.isEmpty() && keyNow() != lastKey) post(inkRun);    // tulisan baru (misal setelah ganti tema) ikut menyesuaikan walau air diam
         p.setShader(null);
         p.setColor(back);
         c.drawPath(clip, p);
@@ -292,14 +293,18 @@ final class Air extends View {
     private void fixed(float x, float y, float lean) { still.setRotate(-(float) Math.toDegrees(lean), getWidth() / 2f, getHeight() / 2f); still.postTranslate(x, y); }
 
     // ── tulisan di atas air: bagian yang terendam berganti warna supaya tetap terbaca saat airnya berpindah ──
-    private static final class Ink { TextView t; Shader s; Matrix m; }
+    /** Warna satu huruf; diganti sesuai letak hurufnya terhadap permukaan air. */
+    private static final class Tone extends android.text.style.CharacterStyle {
+        int c;
+        @Override public void updateDrawState(android.text.TextPaint p) { p.setColor(c); }
+    }
+    private static final class Ink { TextView t; Tone[] tone; String made; float[] edge; float size; int base, dry, wet; }
     private final ArrayList<Ink> inks = new ArrayList<>();
     private boolean inked;
     private float inkLean, inkLine;
     void ink(TextView t, int dry, int wet) {
         Ink k = new Ink();
-        k.t = t; k.m = new Matrix();
-        k.s = new LinearGradient(0, -.5f, 0, .5f, dry, wet, Shader.TileMode.CLAMP);
+        k.t = t; k.base = t.getCurrentTextColor(); k.dry = dry; k.wet = wet;
         inks.add(k);
     }
     private android.widget.ImageView mark;
@@ -311,7 +316,11 @@ final class Air extends View {
         for (View q = v; q != null && q != getParent(); q = q.getParent() instanceof View ? (View) q.getParent() : null) { x += q.getLeft(); y += q.getTop(); }
         return y * Math.cos(inkLean) - x * Math.sin(inkLean) + madeH / 2 > inkLine;
     }
+    private float lastKey = Float.NaN;
+    private final Runnable inkRun = new Runnable() { @Override public void run() { ink(); } };
+    private float keyNow() { return tilt * 1000 + fall * 77 + level + madeW * .01f + madeH * .02f; }
     private void ink() {
+        lastKey = keyNow();
         boolean old = fall >= 0 && fall < .6f;             // selama tumpah: ikut genangan yang lebih banyak airnya
         inkLean = old ? from : tilt;
         inkLine = line(madeW, madeH, inkLean, fall < 0 ? 1 : old ? 1 - gone() : back());
@@ -320,18 +329,47 @@ final class Air extends View {
         inked = yes;
         if (mark != null) mark.setImageDrawable(!yes || under(mark) ? markWet : markDry);
         for (Ink k : inks) {
-            if (yes) {
-                float x = k.t.getTotalPaddingLeft(), y = k.t.getTotalPaddingTop();
-                View v = k.t;
-                while (v != null && v != getParent()) { x += v.getLeft(); y += v.getTop(); v = v.getParent() instanceof View ? (View) v.getParent() : null; }
-                k.m.setTranslate(0, inkLine);
-                k.m.postRotate((float) Math.toDegrees(inkLean), madeW / 2, madeH / 2);
-                k.m.postTranslate(getLeft() - x, getTop() - y);
-                k.s.setLocalMatrix(k.m);
-            }
-            k.t.getPaint().setShader(yes ? k.s : null);
-            k.t.invalidate();
+            if (!yes) { if (k.tone != null) paint(k, k.base, -1, -1); continue; }
+            float x = k.t.getTotalPaddingLeft(), y = k.t.getTotalPaddingTop();
+            View v = k.t;
+            while (v != null && v != getParent()) { x += v.getLeft(); y += v.getTop(); v = v.getParent() instanceof View ? (View) v.getParent() : null; }
+            paint(k, 0, x - getLeft(), y - getTop());
         }
+    }
+    /** Mewarnai tulisan huruf demi huruf: yang berada di bawah permukaan air putih, sisanya warna biasa. Tanpa shader, jadi sama di semua HP. */
+    private void paint(Ink k, int all, float ox, float oy) {
+        TextView t = k.t;
+        String s = t.getText().toString();
+        int n = s.length();
+        if (n == 0) return;
+        if (k.tone == null || !s.equals(k.made) || !(t.getText() instanceof android.text.Spanned)) {
+            android.text.SpannableString sp = new android.text.SpannableString(s);
+            k.tone = new Tone[n];
+            for (int i = 0; i < n; i++) { k.tone[i] = new Tone(); k.tone[i].c = k.base; sp.setSpan(k.tone[i], i, i + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); }
+            k.made = s; k.edge = null;
+            t.setText(sp);
+        }
+        if (k.edge == null || k.size != t.getTextSize()) {
+            k.size = t.getTextSize();
+            k.edge = new float[n + 1];
+            for (int i = 1; i <= n; i++) k.edge[i] = t.getPaint().measureText(s.substring(0, i));
+        }
+        boolean changed = false;
+        float room = t.getWidth() - t.getTotalPaddingLeft() - t.getPaddingRight(), left = (t.getGravity() & 7) == 1 ? (room - k.edge[n]) / 2 : 0;
+        float top = k.size * .08f, high = k.size * .98f, cos = (float) Math.cos(inkLean), sin = (float) Math.sin(inkLean);
+        for (int i = 0; i < n; i++) {
+            int c = all;
+            if (ox >= 0 || oy >= 0 || all == 0) {
+                int wet = 0;
+                for (int a = 0; a < 3; a++) for (int b = 0; b < 5; b++) {
+                    float px = ox + left + k.edge[i] + (k.edge[i + 1] - k.edge[i]) * (a + .5f) / 3 - madeW / 2, py = oy + top + high * (b + .5f) / 5 - madeH / 2;
+                    if (py * cos - px * sin + madeH / 2 > inkLine) wet++;
+                }
+                c = wet * 2 > 15 ? k.wet : k.dry;
+            }
+            if (k.tone[i].c != c) { k.tone[i].c = c; changed = true; }
+        }
+        if (changed) t.invalidate();
     }
     @Override public void invalidate() { super.invalidate(); if (inks != null) ink(); }
 }
