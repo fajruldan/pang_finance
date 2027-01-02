@@ -25,6 +25,9 @@ final class Settings extends Screen.Page {
 
     @Override void fill() {
         body.addView(header(L.t("Pengaturan"), null));
+        final String[] bahasa = {L.t("Ikut bahasa HP"), "Bahasa Indonesia", "English"};
+        item(body, "globe", L.t("Bahasa"), bahasa[L.pilihan()], null,
+                () -> Sheet.choose(a, L.t("Bahasa"), bahasa, L.pilihan(), i -> { if (i != L.pilihan()) { L.pilihan(i); a.recreate(); } }));
         flag("eye-off", L.t("Sembunyikan nominal"), L.t("Saldo dan jumlah ditutup titik"), "hide");
         flag("coins", L.t("Kategori investasi"), L.t("Tabungan, emas, saham, deposito"), "invest");
 

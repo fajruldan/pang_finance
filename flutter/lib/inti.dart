@@ -70,7 +70,7 @@ class _IntiState extends State<Inti> with WidgetsBindingObserver {
     }
   }
   @override void didChangePlatformBrightness() { if (Tema.mode == 0) Inti.gantiTema(); }
-  @override void didChangeLocales(List<Locale>? l) { L.set(L.pilih(l ?? const [])); Store.lonceng.bunyi(); }
+  @override void didChangeLocales(List<Locale>? l) { L.pakai(Store.prefs.getInt('bahasa') ?? 0, l ?? const []); Store.lonceng.bunyi(); }
 
   // ── data ──
   Future<void> _muat() async {

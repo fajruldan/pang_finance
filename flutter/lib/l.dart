@@ -4,7 +4,7 @@ import 'cats.dart';
 import 'fmt.dart';
 import 'kamus.dart';
 
-/// Bahasa aplikasi, otomatis mengikuti bahasa HP. Teks Indonesia di kode menjadi kuncinya; data tetap disimpan berbahasa Indonesia.
+/// Bahasa aplikasi, mengikuti bahasa HP atau pilihan di Pengaturan. Teks Indonesia di kode menjadi kuncinya; data tetap disimpan berbahasa Indonesia.
 class L {
   static bool en = false;
 
@@ -18,6 +18,9 @@ class L {
   }
 
   static void set(bool e) { en = e; Fmt.lang(); }
+
+  /// Pilihan di menu Pengaturan: 0 ikut HP, 1 Indonesia, 2 English.
+  static void pakai(int pilihan, List<Locale> hp) => set(pilihan == 0 ? pilih(hp) : pilihan == 2);
 
   static String t(String s) => en ? kamus[s] ?? s : s;
   static String c(String where, String s) => en ? kamus['$where:$s'] ?? t(s) : s;

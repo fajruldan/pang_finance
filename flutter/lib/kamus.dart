@@ -267,6 +267,8 @@ const Map<String, String> kamus = {
   'Semua perubahan tercatat': 'Every change is recorded',
   'Tampilan': 'Theme',
   'Pengaturan': 'Settings',
+  'Bahasa': 'Language',
+  'Ikut bahasa HP': 'Follow phone language',
   'Pengingat, scan struk, dan akun': 'Reminders, receipt scan, and account',
   'Keluar dari akun ini': 'Logout from this account',
   'Sinkron ': 'Synced ',

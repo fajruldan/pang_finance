@@ -258,8 +258,17 @@ class _LayarPengaturanState extends State<LayarPengaturan> {
   @override Widget build(BuildContext c) {
     Pantau.on(c);
     final oli = Kabar.oliAkhir(), n = Kabar.bulanOli;
+    final pilihanBahasa = Store.prefs.getInt('bahasa') ?? 0, bahasa = [L.t('Ikut bahasa HP'), 'Bahasa Indonesia', 'English'];
     return Halaman([
       judul(c, L.t('Pengaturan')),
+      butir('globe', L.t('Bahasa'), bahasa[pilihanBahasa], () async {
+        final i = await pilihSatu(L.t('Bahasa'), bahasa, pilihanBahasa);
+        if (i == null || !mounted) return;
+        await Store.prefs.setInt('bahasa', i);
+        L.pakai(i, WidgetsBinding.instance.platformDispatcher.locales);
+        Store.lonceng.bunyi();
+        unawaited(Kabar.jadwalkan());                     // pengingat yang sudah dijadwalkan ikut berganti bahasa
+      }),
       _tanda('eye-off', L.t('Sembunyikan nominal'), L.t('Saldo dan jumlah ditutup titik'), 'hide'),
       _tanda('coins', L.t('Kategori investasi'), L.t('Tabungan, emas, saham, deposito'), 'invest'),
       _saklar('m-tampil', L.t('Gelombang bergerak'), L.t('Air di Beranda dan Budget'), Air.bergerak, () => setState(() => Air.bergerak = !Air.bergerak)),

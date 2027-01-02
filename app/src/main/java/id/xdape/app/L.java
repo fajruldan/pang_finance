@@ -5,15 +5,21 @@ import android.os.LocaleList;
 import java.util.HashMap;
 
 /**
- * Bahasa aplikasi, otomatis mengikuti bahasa HP: Indonesia atau Inggris. Teks Indonesia di kode menjadi kuncinya.
+ * Bahasa aplikasi: Indonesia atau Inggris, mengikuti bahasa HP atau pilihan di Pengaturan. Teks Indonesia di kode menjadi kuncinya.
  * Data (kategori, catatan, log) tetap disimpan dalam bahasa Indonesia supaya cocok dengan situs, hanya tampilannya yang diterjemahkan.
  */
 final class L {
     static boolean en;
     private static final HashMap<String, String> MAP = new HashMap<>();
 
-    /** Baca ulang bahasa HP: bahasa pertama di daftar bahasa HP yang dikenal. Selain Indonesia dan serumpunnya, dipakai Inggris. */
+    /** Pilihan di menu Pengaturan: 0 ikut HP, 1 Indonesia, 2 English. Disimpan per HP, jadi berlaku juga di halaman masuk. */
+    static int pilihan() { return App.prefs().getInt("bahasa", 0); }
+    static void pilihan(int p) { App.prefs().edit().putInt("bahasa", p).apply(); load(); }
+
+    /** Pasang bahasa pilihan. Kalau ikut HP: bahasa pertama di daftar bahasa HP yang dikenal. Selain Indonesia dan serumpunnya, dipakai Inggris. */
     static void load() {
+        int p = pilihan();
+        if (p != 0) { set(p == 2); return; }
         boolean e = true;
         LocaleList l = LocaleList.getDefault();
         for (int i = 0; i < l.size(); i++) {
@@ -359,6 +365,8 @@ final class L {
         "Semua perubahan tercatat", "Every change is recorded",
         "Tampilan", "Theme",
         "Pengaturan", "Settings",
+        "Bahasa", "Language",
+        "Ikut bahasa HP", "Follow phone language",
         "Pengingat, scan struk, dan akun", "Reminders, receipt scan, and account",
         "Keluar dari akun ini", "Logout from this account",
         "Sinkron ", "Synced ",

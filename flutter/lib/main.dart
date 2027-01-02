@@ -19,7 +19,7 @@ Future<void> main() async {
   Store.prefs = await SharedPreferences.getInstance();
   Store.dir = await getApplicationSupportDirectory();
   await Sesi.muat();
-  L.set(L.pilih(b.platformDispatcher.locales));
+  L.pakai(Store.prefs.getInt('bahasa') ?? 0, b.platformDispatcher.locales);
   Tema.muat();
   pasangTema();
   await Kabar.mulai();
