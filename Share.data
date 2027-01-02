@@ -1,0 +1,159 @@
+diff --git a/app/src/main/java/id/xdape/app/IconData.java b/app/src/main/java/id/xdape/app/IconData.java
+index f81e42e..6800986 100644
+--- a/app/src/main/java/id/xdape/app/IconData.java
++++ b/app/src/main/java/id/xdape/app/IconData.java
+@@ -17,6 +17,7 @@ final class IconData {
+         D.put("c-dompet", "M4 6L18 6C18.35 6 18.7 6.09 19 6.27C19.3 6.44 19.56 6.7 19.73 7C19.91 7.3 20 7.65 20 8L20 18C20 18.35 19.91 18.7 19.73 19C19.56 19.3 19.3 19.56 19 19.73C18.7 19.91 18.35 20 18 20L5 20C4.65 20 4.3 19.91 4 19.73C3.7 19.56 3.44 19.3 3.27 19C3.09 18.7 3 18.35 3 18L3 6C3 5.65 3.09 5.3 3.27 5C3.44 4.7 3.7 4.44 4 4.27C4.3 4.09 4.65 4 5 4L16 4M16 13L16.01 13");
+         D.put("m-riwayat", "M5 5L19 5C19.35 5 19.7 5.09 20 5.27C20.3 5.44 20.56 5.7 20.73 6C20.91 6.3 21 6.65 21 7L21 19C21 19.35 20.91 19.7 20.73 20C20.56 20.3 20.3 20.56 20 20.73C19.7 20.91 19.35 21 19 21L5 21C4.65 21 4.3 20.91 4 20.73C3.7 20.56 3.44 20.3 3.27 20C3.09 19.7 3 19.35 3 19L3 7C3 6.65 3.09 6.3 3.27 6C3.44 5.7 3.7 5.44 4 5.27C4.3 5.09 4.65 5 5 5ZM8 3L8 7M16 3L16 7M3 11L21 11");
+         D.put("m-rekap", "M3 17C6 17 6 8 9 8C12 8 12 14 15 14C18 14 18 6 21 6M3 21L21 21");
++        D.put("globe", "M12 2C17.52 2 22 6.48 22 12C22 17.52 17.52 22 12 22C6.48 22 2 17.52 2 12C2 6.48 6.48 2 12 2ZM2 12L22 12M12 2C14.5 4.74 15.92 8.29 16 12C15.92 15.71 14.5 19.26 12 22C9.5 19.26 8.08 15.71 8 12C8.08 8.29 9.5 4.74 12 2Z");
+         D.put("m-menu", "M4 7L20 7M4 12L20 12M4 17L20 17");
+         D.put("m-budget", "M5 4L19 4L17.5 19C17.5 19.35 17.41 19.7 17.23 20C17.06 20.3 16.8 20.56 16.5 20.73C16.2 20.91 15.85 21 15.5 21L8.5 21C8.15 21 7.8 20.91 7.5 20.73C7.2 20.56 6.94 20.3 6.77 20C6.59 19.7 6.5 19.35 6.5 19ZM5.8 12C7.8 10.5 9.8 13.5 12 12C14.2 10.5 16.2 13.5 18.2 12");
+         D.put("m-tabungan", "M12 3C10.42 3 8.87 3.42 7.5 4.21C6.13 5 5 6.13 4.21 7.5C3.42 8.87 3 10.42 3 12C3 13.58 3.42 15.13 4.21 16.5C5 17.87 6.13 19 7.5 19.79C8.87 20.58 10.42 21 12 21C13.58 21 15.13 20.58 16.5 19.79C17.87 19 19 17.87 19.79 16.5C20.58 15.13 21 13.58 21 12C21 10.42 20.58 8.87 19.79 7.5C19 6.13 17.87 5 16.5 4.21C15.13 3.42 13.58 3 12 3ZM12 8C11.3 8 10.61 8.18 10 8.54C9.39 8.89 8.89 9.39 8.54 10C8.18 10.61 8 11.3 8 12C8 12.7 8.18 13.39 8.54 14C8.89 14.61 9.39 15.11 10 15.46C10.61 15.82 11.3 16 12 16C12.7 16 13.39 15.82 14 15.46C14.61 15.11 15.11 14.61 15.46 14C15.82 13.39 16 12.7 16 12C16 11.3 15.82 10.61 15.46 10C15.11 9.39 14.61 8.89 14 8.54C13.39 8.18 12.7 8 12 8ZM12 12L12.01 12");
+diff --git a/app/src/main/java/id/xdape/app/L.java b/app/src/main/java/id/xdape/app/L.java
+index de3b9dc..8644c68 100644
+--- a/app/src/main/java/id/xdape/app/L.java
++++ b/app/src/main/java/id/xdape/app/L.java
+@@ -5,15 +5,21 @@ import android.os.LocaleList;
+ import java.util.HashMap;
+ 
+ /**
+- * Bahasa aplikasi, otomatis mengikuti bahasa HP: Indonesia atau Inggris. Teks Indonesia di kode menjadi kuncinya.
++ * Bahasa aplikasi: Indonesia atau Inggris, mengikuti bahasa HP atau pilihan di Pengaturan. Teks Indonesia di kode menjadi kuncinya.
+  * Data (kategori, catatan, log) tetap disimpan dalam bahasa Indonesia supaya cocok dengan situs, hanya tampilannya yang diterjemahkan.
+  */
+ final class L {
+     static boolean en;
+     private static final HashMap<String, String> MAP = new HashMap<>();
+ 
+-    /** Baca ulang bahasa HP: bahasa pertama di daftar bahasa HP yang dikenal. Selain Indonesia dan serumpunnya, dipakai Inggris. */
++    /** Pilihan di menu Pengaturan: 0 ikut HP, 1 Indonesia, 2 English. Disimpan per HP, jadi berlaku juga di halaman masuk. */
++    static int pilihan() { return App.prefs().getInt("bahasa", 0); }
++    static void pilihan(int p) { App.prefs().edit().putInt("bahasa", p).apply(); load(); }
++
++    /** Pasang bahasa pilihan. Kalau ikut HP: bahasa pertama di daftar bahasa HP yang dikenal. Selain Indonesia dan serumpunnya, dipakai Inggris. */
+     static void load() {
++        int p = pilihan();
++        if (p != 0) { set(p == 2); return; }
+         boolean e = true;
+         LocaleList l = LocaleList.getDefault();
+         for (int i = 0; i < l.size(); i++) {
+@@ -359,6 +365,8 @@ final class L {
+         "Semua perubahan tercatat", "Every change is recorded",
+         "Tampilan", "Theme",
+         "Pengaturan", "Settings",
++        "Bahasa", "Language",
++        "Ikut bahasa HP", "Follow phone language",
+         "Pengingat, scan struk, dan akun", "Reminders, receipt scan, and account",
+         "Keluar dari akun ini", "Logout from this account",
+         "Sinkron ", "Synced ",
+diff --git a/app/src/main/java/id/xdape/app/Settings.java b/app/src/main/java/id/xdape/app/Settings.java
+index 040f669..cd4aeb1 100644
+--- a/app/src/main/java/id/xdape/app/Settings.java
++++ b/app/src/main/java/id/xdape/app/Settings.java
+@@ -25,6 +25,9 @@ final class Settings extends Screen.Page {
+ 
+     @Override void fill() {
+         body.addView(header(L.t("Pengaturan"), null));
++        final String[] bahasa = {L.t("Ikut bahasa HP"), "Bahasa Indonesia", "English"};
++        item(body, "globe", L.t("Bahasa"), bahasa[L.pilihan()], null,
++                () -> Sheet.choose(a, L.t("Bahasa"), bahasa, L.pilihan(), i -> { if (i != L.pilihan()) { L.pilihan(i); a.recreate(); } }));
+         flag("eye-off", L.t("Sembunyikan nominal"), L.t("Saldo dan jumlah ditutup titik"), "hide");
+         flag("coins", L.t("Kategori investasi"), L.t("Tabungan, emas, saham, deposito"), "invest");
+ 
+diff --git a/flutter/lib/ikon_data.dart b/flutter/lib/ikon_data.dart
+index 99c2424..2909701 100644
+--- a/flutter/lib/ikon_data.dart
++++ b/flutter/lib/ikon_data.dart
+@@ -101,6 +101,7 @@ const Map<String, String> ikonData = {
+   'user': 'M19 21L19 19C19 16.79 17.21 15 15 15L9 15C6.79 15 5 16.79 5 19L5 21M8 7C8 9.21 9.79 11 12 11C14.21 11 16 9.21 16 7C16 4.79 14.21 3 12 3C9.79 3 8 4.79 8 7Z',
+   'wallet': 'M19 7L19 4C19 3.45 18.55 3 18 3L5 3C3.9 3 3 3.9 3 5C3 6.1 3.9 7 5 7L20 7C20.55 7 21 7.45 21 8L21 12L18 12C16.9 12 16 12.9 16 14C16 15.1 16.9 16 18 16L21 16C21.55 16 22 15.55 22 15L22 13C22 12.45 21.55 12 21 12M3 5L3 19C3 20.1 3.9 21 5 21L20 21C20.55 21 21 20.55 21 20L21 16',
+   'wifi-off': 'M12 20L12.01 20M8.5 16.43C10.44 14.52 13.56 14.52 15.5 16.43M5 12.86C6.42 11.47 8.22 10.53 10.17 10.17M19 12.86C18.4 12.27 17.72 11.76 16.99 11.34M2 8.82C3.24 7.71 4.65 6.82 6.18 6.18M22 8.82C18.92 6.06 14.83 4.7 10.71 5.06M2 2L22 22',
++  'globe': 'M12 2C17.52 2 22 6.48 22 12C22 17.52 17.52 22 12 22C6.48 22 2 17.52 2 12C2 6.48 6.48 2 12 2ZM2 12L22 12M12 2C14.5 4.74 15.92 8.29 16 12C15.92 15.71 14.5 19.26 12 22C9.5 19.26 8.08 15.71 8 12C8.08 8.29 9.5 4.74 12 2Z',
+   'wrench': 'M14.7 6.3C14.32 6.69 14.32 7.31 14.7 7.7L16.3 9.3C16.69 9.68 17.31 9.68 17.7 9.3L21.47 5.53C22.5 7.81 22.01 10.48 20.25 12.25C18.48 14.01 15.81 14.5 13.53 13.47L6.62 20.38C5.79 21.21 4.45 21.21 3.62 20.38C2.79 19.55 2.79 18.21 3.62 17.38L10.53 10.47C9.5 8.19 9.99 5.52 11.75 3.75C13.52 1.99 16.19 1.5 18.47 2.53L14.71 6.29L14.7 6.3Z',
+   'x': 'M18 6L6 18M6 6L18 18',
+ };
+diff --git a/flutter/lib/inti.dart b/flutter/lib/inti.dart
+index b19b585..0d7cdff 100644
+--- a/flutter/lib/inti.dart
++++ b/flutter/lib/inti.dart
+@@ -70,7 +70,7 @@ class _IntiState extends State<Inti> with WidgetsBindingObserver {
+     }
+   }
+   @override void didChangePlatformBrightness() { if (Tema.mode == 0) Inti.gantiTema(); }
+-  @override void didChangeLocales(List<Locale>? l) { L.set(L.pilih(l ?? const [])); Store.lonceng.bunyi(); }
++  @override void didChangeLocales(List<Locale>? l) { L.pakai(Store.prefs.getInt('bahasa') ?? 0, l ?? const []); Store.lonceng.bunyi(); }
+ 
+   // ── data ──
+   Future<void> _muat() async {
+diff --git a/flutter/lib/kamus.dart b/flutter/lib/kamus.dart
+index 05f21b9..b961958 100644
+--- a/flutter/lib/kamus.dart
++++ b/flutter/lib/kamus.dart
+@@ -267,6 +267,8 @@ const Map<String, String> kamus = {
+   'Semua perubahan tercatat': 'Every change is recorded',
+   'Tampilan': 'Theme',
+   'Pengaturan': 'Settings',
++  'Bahasa': 'Language',
++  'Ikut bahasa HP': 'Follow phone language',
+   'Pengingat, scan struk, dan akun': 'Reminders, receipt scan, and account',
+   'Keluar dari akun ini': 'Logout from this account',
+   'Sinkron ': 'Synced ',
+diff --git a/flutter/lib/l.dart b/flutter/lib/l.dart
+index 10bf885..a120f87 100644
+--- a/flutter/lib/l.dart
++++ b/flutter/lib/l.dart
+@@ -4,7 +4,7 @@ import 'cats.dart';
+ import 'fmt.dart';
+ import 'kamus.dart';
+ 
+-/// Bahasa aplikasi, otomatis mengikuti bahasa HP. Teks Indonesia di kode menjadi kuncinya; data tetap disimpan berbahasa Indonesia.
++/// Bahasa aplikasi, mengikuti bahasa HP atau pilihan di Pengaturan. Teks Indonesia di kode menjadi kuncinya; data tetap disimpan berbahasa Indonesia.
+ class L {
+   static bool en = false;
+ 
+@@ -19,6 +19,9 @@ class L {
+ 
+   static void set(bool e) { en = e; Fmt.lang(); }
+ 
++  /// Pilihan di menu Pengaturan: 0 ikut HP, 1 Indonesia, 2 English.
++  static void pakai(int pilihan, List<Locale> hp) => set(pilihan == 0 ? pilih(hp) : pilihan == 2);
++
+   static String t(String s) => en ? kamus[s] ?? s : s;
+   static String c(String where, String s) => en ? kamus['$where:$s'] ?? t(s) : s;
+   static List<String> all(List<String> s) => [for (final x in s) t(x)];
+diff --git a/flutter/lib/lain.dart b/flutter/lib/lain.dart
+index d770349..b60bba7 100644
+--- a/flutter/lib/lain.dart
++++ b/flutter/lib/lain.dart
+@@ -258,8 +258,17 @@ class _LayarPengaturanState extends State<LayarPengaturan> {
+   @override Widget build(BuildContext c) {
+     Pantau.on(c);
+     final oli = Kabar.oliAkhir(), n = Kabar.bulanOli;
++    final pilihanBahasa = Store.prefs.getInt('bahasa') ?? 0, bahasa = [L.t('Ikut bahasa HP'), 'Bahasa Indonesia', 'English'];
+     return Halaman([
+       judul(c, L.t('Pengaturan')),
++      butir('globe', L.t('Bahasa'), bahasa[pilihanBahasa], () async {
++        final i = await pilihSatu(L.t('Bahasa'), bahasa, pilihanBahasa);
++        if (i == null || !mounted) return;
++        await Store.prefs.setInt('bahasa', i);
++        L.pakai(i, WidgetsBinding.instance.platformDispatcher.locales);
++        Store.lonceng.bunyi();
++        unawaited(Kabar.jadwalkan());                     // pengingat yang sudah dijadwalkan ikut berganti bahasa
++      }),
+       _tanda('eye-off', L.t('Sembunyikan nominal'), L.t('Saldo dan jumlah ditutup titik'), 'hide'),
+       _tanda('coins', L.t('Kategori investasi'), L.t('Tabungan, emas, saham, deposito'), 'invest'),
+       _saklar('m-tampil', L.t('Gelombang bergerak'), L.t('Air di Beranda dan Budget'), Air.bergerak, () => setState(() => Air.bergerak = !Air.bergerak)),
+diff --git a/flutter/lib/main.dart b/flutter/lib/main.dart
+index d252453..bd063b7 100644
+--- a/flutter/lib/main.dart
++++ b/flutter/lib/main.dart
+@@ -19,7 +19,7 @@ Future<void> main() async {
+   Store.prefs = await SharedPreferences.getInstance();
+   Store.dir = await getApplicationSupportDirectory();
+   await Sesi.muat();
+-  L.set(L.pilih(b.platformDispatcher.locales));
++  L.pakai(Store.prefs.getInt('bahasa') ?? 0, b.platformDispatcher.locales);
+   Tema.muat();
+   pasangTema();
+   await Kabar.mulai();
